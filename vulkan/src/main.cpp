@@ -5,6 +5,7 @@
 #include "main.h"
 #include <cstring>
 #include "helpers.h"
+#include <set>
 
 // Creating definitions of app functions
 bool QVR::TriangleApplication::checkValidationLayerSupport()
@@ -104,6 +105,7 @@ void QVR::TriangleApplication::initVulkan()
 {
     createInstance();
 	setupDebugMessenger();
+	createSurface();
 	pickPhysicalDevice();
 	createLogicalDevice();
 }
@@ -120,6 +122,7 @@ void QVR::TriangleApplication::cleanup()
     {
 		DestroyDebugUtilsMessengerEXT(m_VulkanInstance, m_DebugMessenger, nullptr);
 	}
+	vkDestroySurfaceKHR(m_VulkanInstance, m_Surface, nullptr);
 	vkDestroyInstance(m_VulkanInstance, nullptr);
 
 	glfwDestroyWindow(m_pWindow);
@@ -196,6 +199,12 @@ QVR::QueueFamilyIndices QVR::TriangleApplication::findQueueFamilies(VkPhysicalDe
         if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) {
             indices.graphicsFamily = i;
         }
+        VkBool32 presentSupport = false;
+        vkGetPhysicalDeviceSurfaceSupportKHR(device, i, m_Surface, &presentSupport);
+
+		if (presentSupport) {
+			indices.presentFamily = i;
+		}
 
         //early exit
 		if (indices.isComplete()) 
@@ -245,6 +254,34 @@ void QVR::TriangleApplication::createLogicalDevice()
 
 	//retrieve graphics queue handle
     vkGetDeviceQueue(m_Device, indices.graphicsFamily.value(), 0, &m_GraphicsQueue);
+
+	//retrieve present queue handle
+    QueueFamilyIndices indices = findQueueFamilies(m_PhysicalDevice);
+
+    std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
+    std::set<uint32_t> uniqueQueueFamilies = { indices.graphicsFamily.value(), indices.presentFamily.value() };
+
+    float queuePriority = 1.0f;
+    for (uint32_t queueFamily : uniqueQueueFamilies) {
+        VkDeviceQueueCreateInfo queueCreateInfo{};
+        queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        queueCreateInfo.queueFamilyIndex = queueFamily;
+        queueCreateInfo.queueCount = 1;
+        queueCreateInfo.pQueuePriorities = &queuePriority;
+        queueCreateInfos.push_back(queueCreateInfo);
+    }
+
+    createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
+    createInfo.pQueueCreateInfos = queueCreateInfos.data();
+
+    vkGetDeviceQueue(m_Device, indices.presentFamily.value(), 0, &m_PresentQueue);
+}
+
+void QVR::TriangleApplication::createSurface()
+{
+	if (glfwCreateWindowSurface(m_VulkanInstance, m_pWindow, nullptr, &m_Surface) != VK_SUCCESS) {
+		throw std::runtime_error("failed to create window surface!");
+	}
 }
 
 void QVR::TriangleApplication::populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo)

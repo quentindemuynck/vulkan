@@ -5,16 +5,21 @@
 #include <vector>
 #include <optional>
 
+#define VK_USE_PLATFORM_WIN32_KHR
+#define GLFW_INCLUDE_VULKAN
+#include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+
 // Main header file for the Vulkan application
 namespace QVR
 {
-    struct QueueFamilyIndices 
-    {
+    struct QueueFamilyIndices {
         std::optional<uint32_t> graphicsFamily;
+        std::optional<uint32_t> presentFamily;
 
-        bool isComplete() 
-        {
-            return graphicsFamily.has_value();
+        bool isComplete() {
+            return graphicsFamily.has_value() && presentFamily.has_value();
         }
     };
 
@@ -55,6 +60,9 @@ namespace QVR
 
 		// Logical Device
 		void createLogicalDevice();
+
+		// Surface
+		void createSurface();
         
 
 		std::vector<const char*> getRequiredExtensions();
@@ -69,6 +77,7 @@ namespace QVR
         VkPhysicalDevice m_PhysicalDevice{};
         VkDevice m_Device;
         VkQueue m_GraphicsQueue;
+        VkSurfaceKHR m_Surface;
 		
 
 
