@@ -3,12 +3,19 @@
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 #include <vector>
+#include <optional>
+
 // Main header file for the Vulkan application
 namespace QVR
 {
     struct QueueFamilyIndices 
     {
-        uint32_t graphicsFamily;
+        std::optional<uint32_t> graphicsFamily;
+
+        bool isComplete() 
+        {
+            return graphicsFamily.has_value();
+        }
     };
 
     class TriangleApplication 
@@ -44,8 +51,10 @@ namespace QVR
         bool isDeviceSuitable(VkPhysicalDevice device);
 
 		// Queue families
-        QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device, VkSurfaceKHR surface);
+        QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
 
+		// Logical Device
+		void createLogicalDevice();
         
 
 		std::vector<const char*> getRequiredExtensions();
@@ -56,9 +65,11 @@ namespace QVR
 		GLFWwindow* m_pWindow{};
 		VkInstance m_VulkanInstance{};
         VkDebugUtilsMessengerEXT m_DebugMessenger;
-
-		// gets destroyed when the instance is destroyed
-		VkPhysicalDevice m_PhysicalDevice{};
+        // gets destroyed when the instance is destroyed
+        VkPhysicalDevice m_PhysicalDevice{};
+        VkDevice m_Device;
+        VkQueue m_GraphicsQueue;
+		
 
 
 		//Validation layers

@@ -105,6 +105,7 @@ void QVR::TriangleApplication::initVulkan()
     createInstance();
 	setupDebugMessenger();
 	pickPhysicalDevice();
+	createLogicalDevice();
 }
 void QVR::TriangleApplication::mainLoop()
 {
@@ -114,6 +115,7 @@ void QVR::TriangleApplication::mainLoop()
 }
 void QVR::TriangleApplication::cleanup() 
 {
+	vkDestroyDevice(m_Device, nullptr);
 	if (m_EnableValidationLayers)
     {
 		DestroyDebugUtilsMessengerEXT(m_VulkanInstance, m_DebugMessenger, nullptr);
@@ -205,6 +207,44 @@ QVR::QueueFamilyIndices QVR::TriangleApplication::findQueueFamilies(VkPhysicalDe
     }
 
     return indices;
+}
+
+void QVR::TriangleApplication::createLogicalDevice()
+{
+    QueueFamilyIndices indices = findQueueFamilies(m_PhysicalDevice);
+
+    VkDeviceQueueCreateInfo queueCreateInfo{};
+    queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queueCreateInfo.queueFamilyIndex = indices.graphicsFamily.value();
+    queueCreateInfo.queueCount = 1;
+
+    float queuePriority = 1.0f;
+    queueCreateInfo.pQueuePriorities = &queuePriority;
+
+	VkPhysicalDeviceFeatures deviceFeatures{};
+
+    VkDeviceCreateInfo createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+
+    createInfo.pQueueCreateInfos = &queueCreateInfo;
+    createInfo.queueCreateInfoCount = 1;
+
+    createInfo.pEnabledFeatures = &deviceFeatures;
+
+    if (m_EnableValidationLayers) {
+        createInfo.enabledLayerCount = static_cast<uint32_t>(m_ValidationLayers.size());
+        createInfo.ppEnabledLayerNames = m_ValidationLayers.data();
+    }
+    else {
+        createInfo.enabledLayerCount = 0;
+    }
+
+	if (vkCreateDevice(m_PhysicalDevice, &createInfo, nullptr, &m_Device) != VK_SUCCESS) {
+		throw std::runtime_error("failed to create logical device!");
+	}
+
+	//retrieve graphics queue handle
+    vkGetDeviceQueue(m_Device, indices.graphicsFamily.value(), 0, &m_GraphicsQueue);
 }
 
 void QVR::TriangleApplication::populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo)
