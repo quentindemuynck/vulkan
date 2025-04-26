@@ -6,6 +6,11 @@
 // Main header file for the Vulkan application
 namespace QVR
 {
+    struct QueueFamilyIndices 
+    {
+        uint32_t graphicsFamily;
+    };
+
     class TriangleApplication 
     {
     public:
@@ -20,20 +25,40 @@ namespace QVR
 		GLFWwindow* getWindow() const { return m_pWindow; }
 
     private:
+		// Validation layers
 		bool checkValidationLayerSupport();
+
+        // main instance
 		void createInstance();
         void initWindow();
         void initVulkan();
         void mainLoop();
         void cleanup();
 
+		// Debug messenger
+		void setupDebugMessenger();
+		void populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo);
+
+		// PhysicalDevice (actual gpu)
+		void pickPhysicalDevice();
+        bool isDeviceSuitable(VkPhysicalDevice device);
+
+		// Queue families
+        QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device, VkSurfaceKHR surface);
+
+        
+
+		std::vector<const char*> getRequiredExtensions();
+
         const uint32_t WIDTH = 800;
         const uint32_t HEIGHT = 600;
 
 		GLFWwindow* m_pWindow{};
 		VkInstance m_VulkanInstance{};
+        VkDebugUtilsMessengerEXT m_DebugMessenger;
 
-
+		// gets destroyed when the instance is destroyed
+		VkPhysicalDevice m_PhysicalDevice{};
 
 
 		//Validation layers
