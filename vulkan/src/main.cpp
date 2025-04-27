@@ -128,6 +128,8 @@ void QVR::TriangleApplication::mainLoop()
         glfwPollEvents();
 		drawFrame();
     }
+
+	vkDeviceWaitIdle(m_Device);
 }
 void QVR::TriangleApplication::cleanup() 
 {
