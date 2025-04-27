@@ -3,6 +3,8 @@
 #include <GLFW/glfw3.h>
 #include <vector>
 #include <iostream>
+#include <fstream>
+#include <filesystem>
 
 namespace QVR
 {
@@ -39,5 +41,22 @@ namespace QVR
         if (func != nullptr) {
             func(instance, debugMessenger, pAllocator);
         }
+    }
+
+    static std::vector<char> readFile(const std::string& filename) 
+    {
+        std::ifstream file(filename, std::ios::ate | std::ios::binary);
+
+        if (!file.is_open()) {
+            throw std::runtime_error("failed to open file!");
+        }
+
+        size_t fileSize = (size_t)file.tellg();
+		std::vector<char> buffer(fileSize);
+		file.seekg(0);
+		file.read(buffer.data(), fileSize);
+		file.close();
+		std::cout << "File size: " << fileSize << std::endl;
+		return buffer;
     }
 }

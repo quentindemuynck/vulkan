@@ -77,6 +77,11 @@ namespace QVR
 		VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
 		VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
 		void createSwapChain();
+		void createImageViews();
+        // Graphic pipeline
+
+		void createGraphicsPipeline();
+        VkShaderModule createShaderModule(const std::vector<char>& code);
 
 		std::vector<const char*> getRequiredExtensions();
 
@@ -93,6 +98,10 @@ namespace QVR
         VkSurfaceKHR m_Surface;
 		VkQueue m_PresentQueue;
 		VkSwapchainKHR m_SwapChain;
+		std::vector<VkImage> m_SwapChainImages;
+		VkFormat m_SwapChainImageFormat;
+		VkExtent2D m_SwapChainExtent;
+		std::vector<VkImageView> m_SwapChainImageViews;
 
 
 		//Validation layers

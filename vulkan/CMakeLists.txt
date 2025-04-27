@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.31.5)
+﻿cmake_minimum_required(VERSION 3.31.5)
 
 # Workaround for third-party CMakeLists that declare <3.5
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE INTERNAL
@@ -63,6 +63,67 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(vma)
 target_include_directories(${PROJECT_NAME} PUBLIC ${vma_SOURCE_DIR}/include)
+
+# Shader Compiler (glslc)
+set(GLSLC "${VULKAN_SDK_PATH}/Bin/glslc.exe")
+message(STATUS "Using glslc: ${GLSLC}")
+
+if (NOT EXISTS ${GLSLC})
+    message(FATAL_ERROR "glslc.exe not found at ${GLSLC}. Check your Vulkan SDK installation.")
+endif()
+
+# Shader paths
+set(SHADER_DIR "${CMAKE_SOURCE_DIR}/vulkan/shaders")
+set(SPIRV_OUTPUT_DIR "${CMAKE_BINARY_DIR}/shaders")
+file(MAKE_DIRECTORY ${SPIRV_OUTPUT_DIR})
+
+set(SHADER_FILES
+    "${SHADER_DIR}/shader.vert"
+    "${SHADER_DIR}/shader.frag"
+)
+
+# Compiled shader output
+set(VERT_SPV "${SPIRV_OUTPUT_DIR}/shader.vert.spv")
+set(FRAG_SPV "${SPIRV_OUTPUT_DIR}/shader.frag.spv")
+
+# Custom commands to compile shaders
+add_custom_command(
+    OUTPUT ${VERT_SPV}
+    COMMAND ${GLSLC} ${SHADER_DIR}/shader.vert -o ${VERT_SPV}
+    DEPENDS ${SHADER_DIR}/shader.vert
+    COMMENT "Compiling vertex shader: shader.vert -> shader.vert.spv"
+)
+
+add_custom_command(
+    OUTPUT ${FRAG_SPV}
+    COMMAND ${GLSLC} ${SHADER_DIR}/shader.frag -o ${FRAG_SPV}
+    DEPENDS ${SHADER_DIR}/shader.frag
+    COMMENT "Compiling fragment shader: shader.frag -> shader.frag.spv"
+)
+
+# Custom target for shaders
+add_custom_target(Shaders ALL
+    DEPENDS ${VERT_SPV} ${FRAG_SPV}
+)
+
+# Copy SPIR-V shaders next to the executable so
+# `<exe-dir>/shaders/...` really exists at run-time.
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    # make sure the shaders/ folder exists in the exe directory
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
+    # copy both SPV files there
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/"
+    COMMENT "Copying SPIR-V shaders into the executable directory"
+)
+
+
+# Ensure shaders compile before building the application
+add_dependencies(${PROJECT_NAME} Shaders)
+
 
    
 
