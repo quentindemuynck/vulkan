@@ -23,6 +23,12 @@ namespace QVR
         }
     };
 
+    struct SwapChainSupportDetails {
+        VkSurfaceCapabilitiesKHR capabilities;
+        std::vector<VkSurfaceFormatKHR> formats;
+        std::vector<VkPresentModeKHR> presentModes;
+    };
+
     class TriangleApplication 
     {
     public:
@@ -63,7 +69,14 @@ namespace QVR
 
 		// Surface
 		void createSurface();
-        
+
+        // Swapchain
+        bool checkDeviceExtensionSupport(VkPhysicalDevice device);
+		SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device);
+		VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
+		VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
+		VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
+		void createSwapChain();
 
 		std::vector<const char*> getRequiredExtensions();
 
@@ -78,7 +91,8 @@ namespace QVR
         VkDevice m_Device;
         VkQueue m_GraphicsQueue;
         VkSurfaceKHR m_Surface;
-		
+		VkQueue m_PresentQueue;
+		VkSwapchainKHR m_SwapChain;
 
 
 		//Validation layers
@@ -86,6 +100,12 @@ namespace QVR
         {
             "VK_LAYER_KHRONOS_validation"
         };
+
+		// Extensions
+		const std::vector<const char*> m_DeviceExtensions =
+		{
+            VK_KHR_SWAPCHAIN_EXTENSION_NAME
+		};
 
     #ifdef NDEBUG
         const bool m_EnableValidationLayers = false;
