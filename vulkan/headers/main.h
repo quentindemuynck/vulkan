@@ -91,7 +91,7 @@ namespace QVR
 
 		// command buffers
 		void createCommandPool();
-		void createCommandBuffer();
+		void createCommandBuffers();
 		void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
 
         // Draw
@@ -126,12 +126,16 @@ namespace QVR
 		std::vector<VkFramebuffer> m_SwapChainFramebuffers;
 
 		VkCommandPool m_CommandPool;
-		VkCommandBuffer m_CommandBuffer;
+		std::vector<VkCommandBuffer> m_CommandBuffers;
 
 		// Synchronization objects
-		VkSemaphore m_ImageAvailableSemaphore;
-		VkSemaphore m_RenderFinishedSemaphore;
-		VkFence m_InFlightFence;
+		std::vector<VkSemaphore> m_ImageAvailableSemaphores;
+		std::vector<VkSemaphore> m_RenderFinishedSemaphores;
+		std::vector <VkFence> m_InFlightFences;
+
+		uint32_t m_CurrentFrame{ 0 };
+
+		
 
 
 		//Validation layers
@@ -145,6 +149,8 @@ namespace QVR
 		{
             VK_KHR_SWAPCHAIN_EXTENSION_NAME
 		};
+
+		const int MAX_FRAMES_IN_FLIGHT = 2;
 
     #ifdef NDEBUG
         const bool m_EnableValidationLayers = false;
