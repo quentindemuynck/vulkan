@@ -94,6 +94,12 @@ namespace QVR
 		void createCommandBuffer();
 		void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
 
+        // Draw
+		void drawFrame();
+
+		//Sync objs
+		void createSyncObjects();
+
 		std::vector<const char*> getRequiredExtensions();
 
         const uint32_t WIDTH = 800;
@@ -121,6 +127,11 @@ namespace QVR
 
 		VkCommandPool m_CommandPool;
 		VkCommandBuffer m_CommandBuffer;
+
+		// Synchronization objects
+		VkSemaphore m_ImageAvailableSemaphore;
+		VkSemaphore m_RenderFinishedSemaphore;
+		VkFence m_InFlightFence;
 
 
 		//Validation layers
