@@ -83,6 +83,9 @@ namespace QVR
 		void createGraphicsPipeline();
         VkShaderModule createShaderModule(const std::vector<char>& code);
 
+		// Render pass
+		void createRenderPass();
+
 		std::vector<const char*> getRequiredExtensions();
 
         const uint32_t WIDTH = 800;
@@ -102,6 +105,9 @@ namespace QVR
 		VkFormat m_SwapChainImageFormat;
 		VkExtent2D m_SwapChainExtent;
 		std::vector<VkImageView> m_SwapChainImageViews;
+		VkRenderPass m_RenderPass;
+		VkPipelineLayout m_PipelineLayout;
+		VkPipeline m_GraphicsPipeline;
 
 
 		//Validation layers
