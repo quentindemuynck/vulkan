@@ -10,6 +10,7 @@
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+#include "helpers.h"
 
 // Main header file for the Vulkan application
 namespace QVR
@@ -107,6 +108,10 @@ namespace QVR
 		//Sync objs
 		void createSyncObjects();
 
+		//Vertex buffer
+		void createVertexBuffer();
+		uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
+
 		std::vector<const char*> getRequiredExtensions();
 
         const uint32_t WIDTH = 800;
@@ -140,10 +145,18 @@ namespace QVR
 		std::vector<VkSemaphore> m_RenderFinishedSemaphores;
 		std::vector <VkFence> m_InFlightFences;
 
+		VkBuffer m_VertexBuffer;
+		VkDeviceMemory m_VertexBufferMemory;
+
 		uint32_t m_CurrentFrame{ 0 };
 
 		
-
+		std::vector<Vertex> m_Vertices =
+		{
+			{{0.0f, -0.5f}, {1.0f, 1.0f, 1.0f}},
+			{{0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
+			{{-0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}}
+		};
 
 		//Validation layers
         const std::vector<const char*> m_ValidationLayers =
