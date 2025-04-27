@@ -103,6 +103,8 @@ void QVR::TriangleApplication::initWindow()
 	glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 
     m_pWindow = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan project - Quentin Demuynck", nullptr, nullptr);
+	glfwSetWindowUserPointer(m_pWindow, this);
+	glfwSetFramebufferSizeCallback(m_pWindow, framebufferResizeCallback);
 }
 
 void QVR::TriangleApplication::initVulkan() 
@@ -133,6 +135,9 @@ void QVR::TriangleApplication::mainLoop()
 }
 void QVR::TriangleApplication::cleanup() 
 {
+
+	cleanupSwapChain();
+
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
         vkDestroySemaphore(m_Device, m_ImageAvailableSemaphores[i], nullptr);
@@ -141,18 +146,11 @@ void QVR::TriangleApplication::cleanup()
     }
 
 	vkDestroyCommandPool(m_Device, m_CommandPool, nullptr);
-	for (auto framebuffer : m_SwapChainFramebuffers) {
-		vkDestroyFramebuffer(m_Device, framebuffer, nullptr);
-	}
 
 	vkDestroyPipeline(m_Device, m_GraphicsPipeline, nullptr);
 	vkDestroyPipelineLayout(m_Device, m_PipelineLayout, nullptr);
 	vkDestroyRenderPass(m_Device, m_RenderPass, nullptr);
 
-    for (auto imageView : m_SwapChainImageViews) {
-        vkDestroyImageView(m_Device, imageView, nullptr);
-    }
-	vkDestroySwapchainKHR(m_Device, m_SwapChain, nullptr);
 	vkDestroyDevice(m_Device, nullptr);
 	if (m_EnableValidationLayers)
     {
@@ -480,6 +478,18 @@ void QVR::TriangleApplication::createSwapChain()
 	m_SwapChainExtent = extent;
 }
 
+void QVR::TriangleApplication::recreateSwapChain()
+{
+    vkDeviceWaitIdle(m_Device);
+
+	cleanupSwapChain();
+
+	createSwapChain();
+	createImageViews();
+	createFramebuffers();
+
+}
+
 void QVR::TriangleApplication::createImageViews()
 {    
     // Make sure we have exactly as many VkImageView slots as VkImage images:
@@ -505,6 +515,17 @@ void QVR::TriangleApplication::createImageViews()
 			throw std::runtime_error("failed to create image views!");
 		}
     }
+}
+
+void QVR::TriangleApplication::cleanupSwapChain()
+{
+	for (auto framebuffer : m_SwapChainFramebuffers) {
+		vkDestroyFramebuffer(m_Device, framebuffer, nullptr);
+	}
+	for (auto imageView : m_SwapChainImageViews) {
+		vkDestroyImageView(m_Device, imageView, nullptr);
+	}
+	vkDestroySwapchainKHR(m_Device, m_SwapChain, nullptr);
 }
 
 //Graphics
@@ -758,6 +779,7 @@ void QVR::TriangleApplication::createFramebuffers()
 }
 
 
+
 void QVR::TriangleApplication::createCommandPool()
 {
 	QueueFamilyIndices queueFamilyIndices = findQueueFamilies(m_PhysicalDevice);
@@ -848,11 +870,23 @@ void QVR::TriangleApplication::drawFrame()
 {
     // Wait for previous frame
 	vkWaitForFences(m_Device, 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE, UINT64_MAX);
-	vkResetFences(m_Device, 1, &m_InFlightFences[m_CurrentFrame]);
 
 	// Acquire next image
 	uint32_t imageIndex;
-	vkAcquireNextImageKHR(m_Device, m_SwapChain, UINT64_MAX, m_ImageAvailableSemaphores[m_CurrentFrame], VK_NULL_HANDLE, &imageIndex);
+    VkResult result = vkAcquireNextImageKHR(m_Device, m_SwapChain, UINT64_MAX, m_ImageAvailableSemaphores[m_CurrentFrame], VK_NULL_HANDLE, &imageIndex);
+
+	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+		recreateSwapChain();
+		return;
+	}
+	else if (result != VK_SUCCESS) {
+		throw std::runtime_error("failed to acquire swap chain image!");
+	}
+    
+    vkResetFences(m_Device, 1, &m_InFlightFences[m_CurrentFrame]);
+
+
+
 	vkResetCommandBuffer(m_CommandBuffers[m_CurrentFrame], 0);
     recordCommandBuffer(m_CommandBuffers[m_CurrentFrame], imageIndex);
 
@@ -889,7 +923,14 @@ void QVR::TriangleApplication::drawFrame()
 	presentInfo.pImageIndices = &imageIndex;
 	presentInfo.pResults = nullptr; // Optional
 
-	if (vkQueuePresentKHR(m_PresentQueue, &presentInfo) != VK_SUCCESS) {
+    result = vkQueuePresentKHR(m_PresentQueue, &presentInfo);
+
+	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_FramebufferResized) 
+    {
+		m_FramebufferResized = false;
+		recreateSwapChain();
+	}
+	else if (result != VK_SUCCESS) {
 		throw std::runtime_error("failed to present swap chain image!");
 	}
 

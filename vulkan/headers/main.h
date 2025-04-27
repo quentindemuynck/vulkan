@@ -77,7 +77,9 @@ namespace QVR
 		VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
 		VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
 		void createSwapChain();
+		void recreateSwapChain();
 		void createImageViews();
+		void cleanupSwapChain();
         // Graphic pipeline
 
 		void createGraphicsPipeline();
@@ -88,6 +90,11 @@ namespace QVR
 
 		// Framebuffers
 		void createFramebuffers();
+		static void framebufferResizeCallback(GLFWwindow* window, int width, int height)
+		{
+			auto app = reinterpret_cast<TriangleApplication*>(glfwGetWindowUserPointer(window));
+			app->m_FramebufferResized = true;
+		}
 
 		// command buffers
 		void createCommandPool();
@@ -151,6 +158,7 @@ namespace QVR
 		};
 
 		const int MAX_FRAMES_IN_FLIGHT = 2;
+		bool m_FramebufferResized = false;
 
     #ifdef NDEBUG
         const bool m_EnableValidationLayers = false;
