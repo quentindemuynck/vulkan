@@ -161,10 +161,17 @@ namespace QVR
 		VkFormat findDepthFormat();
 		bool hasStencilComponent(VkFormat format);
 
+		//Model
+
+		void loadModel();
+
 		std::vector<const char*> getRequiredExtensions();
 
         const uint32_t WIDTH = 800;
         const uint32_t HEIGHT = 600;
+
+		const std::string MODEL_PATH = "models/viking_room.obj";
+		const std::string TEXTURE_PATH = "textures/viking_room.png";
 
 		GLFWwindow* m_pWindow{};
 		VkInstance m_VulkanInstance{};
@@ -221,24 +228,9 @@ namespace QVR
 		uint32_t m_CurrentFrame{ 0 };
 
 		
-		std::vector<Vertex> m_Vertices =
-		{
-			 {{-0.5f, -0.5f, 0.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
-			{{0.5f, -0.5f, 0.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
-			{{0.5f, 0.5f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
-			{{-0.5f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
+		std::vector<Vertex> m_Vertices;
 
-			{{-0.5f, -0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
-			{{0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
-			{{0.5f, 0.5f, -0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
-			{{-0.5f, 0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}}
-		};
-
-		std::vector<uint16_t> m_Indices =
-		{
-			0, 1, 2, 2, 3, 0,
-			4, 5, 6, 6, 7, 4
-		};
+		std::vector<uint32_t> m_Indices;
 
 		// Window
 		const std::vector<const char*> m_RequiredExtensions = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };

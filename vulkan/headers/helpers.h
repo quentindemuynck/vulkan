@@ -8,6 +8,10 @@
 #include <glm/glm.hpp>
 #include <array>
 
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/hash.hpp>
+#include <unordered_map>
+
 namespace QVR
 {
     // Quick tip to myself for later use. place breakpoint and look at callstack to know which function was broken.
@@ -67,6 +71,10 @@ namespace QVR
         glm::vec3 color;
         glm::vec2 texCoord;
 
+        bool operator==(const Vertex& other) const {
+            return pos == other.pos && color == other.color && texCoord == other.texCoord;
+        }
+
         static VkVertexInputBindingDescription getBindingDescription()
         {
 
@@ -106,4 +114,17 @@ namespace QVR
         alignas(16) glm::mat4 proj;
     };
 
+}
+
+namespace std 
+{
+    template<> struct hash<QVR::Vertex> 
+    {
+        size_t operator()(QVR::Vertex const& vertex) const 
+        {
+            return ((hash<glm::vec3>()(vertex.pos) ^
+                (hash<glm::vec3>()(vertex.color) << 1)) >> 1) ^
+                (hash<glm::vec2>()(vertex.texCoord) << 1);
+        }
+    };
 }
