@@ -114,6 +114,9 @@ namespace QVR
 		void copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size);
 		uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
 
+		// Index buffer
+		void createIndexBuffer();
+
 		std::vector<const char*> getRequiredExtensions();
 
         const uint32_t WIDTH = 800;
@@ -150,15 +153,28 @@ namespace QVR
 		VkBuffer m_VertexBuffer;
 		VkDeviceMemory m_VertexBufferMemory;
 
+		VkBuffer m_IndexBuffer;
+		VkDeviceMemory m_IndexBufferMemory;
+
 		uint32_t m_CurrentFrame{ 0 };
 
 		
 		std::vector<Vertex> m_Vertices =
 		{
-			{{0.0f, -0.5f}, {1.0f, 1.0f, 1.0f}},
-			{{0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
-			{{-0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}}
+				{{-0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+				{{0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
+				{{0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
+				{{-0.5f, 0.5f}, {1.0f, 1.0f, 1.0f}}
 		};
+
+		std::vector<uint16_t> m_Indices =
+		{
+			0, 1, 2, // first triangle
+			2, 3, 0  // second triangle
+		};
+
+		// Window
+		const std::vector<const char*> m_RequiredExtensions = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
 
 		//Validation layers
         const std::vector<const char*> m_ValidationLayers =
