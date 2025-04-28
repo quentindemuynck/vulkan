@@ -28,7 +28,7 @@ namespace QVR {
         const std::vector<const char*>& validationLayers,
         bool enableValidation)
     {
-		//Construct(appName, appVersion, validationLayers, enableValidation);
+		Construct(appName, appVersion, validationLayers, enableValidation);
     }
 
     Instance::~Instance()

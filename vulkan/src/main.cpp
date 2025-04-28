@@ -31,14 +31,8 @@ QVR::VulkanApp::VulkanApp()
         
     }
 
-void QVR::VulkanApp::createInstance()
-{
-	m_Instance.Construct("VulkanApp", VK_MAKE_VERSION(1, 0, 0), m_ValidationLayers, m_EnableValidationLayers);
-}
-
 void QVR::VulkanApp::initVulkan() 
 {
-    createInstance();
 	createSurface();
 	pickPhysicalDevice();
 	createLogicalDevice();

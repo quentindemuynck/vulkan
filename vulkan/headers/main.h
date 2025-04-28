@@ -64,7 +64,6 @@ namespace QVR
     private:
 
         // main instance
-		void createInstance();
         void initVulkan();
         void mainLoop();
         void cleanup();

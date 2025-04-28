@@ -21,14 +21,15 @@ namespace QVR {
         bool validationEnabled() const noexcept { return m_enableValidationLayers; }
         const std::vector<const char*>& getExtensions() const noexcept { return m_Extensions; }
 
+
+
+    private:
+        
         //Temp to test 
         void Construct(const std::string& appName,
             uint32_t appVersion,
             const std::vector<const char*>& validationLayers = {},
             bool enableValidation = false);
-
-    private:
-        
 
         void createInstance(const std::string& appName, uint32_t appVersion);
         void setupDebugMessenger();
