@@ -1,16 +1,22 @@
 #pragma once
-// These two lines are necessary to include Vulkan headers and GLFW headers
-#define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
-#include <vector>
-#include <optional>
 
+// 1) Tell Vulkan we need Win32?surface support
 #define VK_USE_PLATFORM_WIN32_KHR
+
+// 2) Have GLFW include Vulkan exactly once
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+
+// 3) Expose the Win32 HWND/HINSTANCE
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+
+#include <vector>
+#include <optional>
 #include "helpers.h"
+
+// … the rest of your QVR::TriangleApplication declaration …
+
 
 // Main header file for the Vulkan application
 namespace QVR
