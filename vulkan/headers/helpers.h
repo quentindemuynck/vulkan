@@ -10,13 +10,13 @@
 
 namespace QVR
 {
-	// Quick tip to myself for later use. place breakpoint and look at callstack to know which function was broken.
+    // Quick tip to myself for later use. place breakpoint and look at callstack to know which function was broken.
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback
     (
         VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
         VkDebugUtilsMessageTypeFlagsEXT messageType,
         const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
-        void* pUserData) 
+        void* pUserData)
     {
 
         std::cerr << "validation layer: " << pCallbackData->pMessage << std::endl;
@@ -25,8 +25,8 @@ namespace QVR
     }
 
 
-	// Proxy helper functions to create and destroy the debug messenger
-    VkResult CreateDebugUtilsMessengerEXT(VkInstance instance, const VkDebugUtilsMessengerCreateInfoEXT* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkDebugUtilsMessengerEXT* pDebugMessenger) 
+    // Proxy helper functions to create and destroy the debug messenger
+    VkResult CreateDebugUtilsMessengerEXT(VkInstance instance, const VkDebugUtilsMessengerCreateInfoEXT* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkDebugUtilsMessengerEXT* pDebugMessenger)
     {
         auto func = (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT");
         if (func != nullptr) {
@@ -37,7 +37,7 @@ namespace QVR
         }
     }
 
-    void DestroyDebugUtilsMessengerEXT(VkInstance instance, VkDebugUtilsMessengerEXT debugMessenger, const VkAllocationCallbacks* pAllocator) 
+    void DestroyDebugUtilsMessengerEXT(VkInstance instance, VkDebugUtilsMessengerEXT debugMessenger, const VkAllocationCallbacks* pAllocator)
     {
         auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT");
         if (func != nullptr) {
@@ -45,7 +45,7 @@ namespace QVR
         }
     }
 
-    static std::vector<char> readFile(const std::string& filename) 
+    static std::vector<char> readFile(const std::string& filename)
     {
         std::ifstream file(filename, std::ios::ate | std::ios::binary);
 
@@ -54,19 +54,19 @@ namespace QVR
         }
 
         size_t fileSize = (size_t)file.tellg();
-		std::vector<char> buffer(fileSize);
-		file.seekg(0);
-		file.read(buffer.data(), fileSize);
-		file.close();
-		std::cout << "File size: " << fileSize << std::endl;
-		return buffer;
+        std::vector<char> buffer(fileSize);
+        file.seekg(0);
+        file.read(buffer.data(), fileSize);
+        file.close();
+        std::cout << "File size: " << fileSize << std::endl;
+        return buffer;
     }
 
     struct Vertex {
         glm::vec2 pos;
         glm::vec3 color;
 
-        static VkVertexInputBindingDescription getBindingDescription() 
+        static VkVertexInputBindingDescription getBindingDescription()
         {
 
             VkVertexInputBindingDescription bindingDescription{};
@@ -77,7 +77,7 @@ namespace QVR
             return bindingDescription;
         }
 
-        static std::array<VkVertexInputAttributeDescription, 2> getAttributeDescriptions() 
+        static std::array<VkVertexInputAttributeDescription, 2> getAttributeDescriptions()
         {
             std::array<VkVertexInputAttributeDescription, 2> attributeDescriptions{};
 
@@ -93,5 +93,11 @@ namespace QVR
 
             return attributeDescriptions;
         }
+    };
+
+    struct UniformBufferObject {
+        alignas(16) glm::mat4 model;
+        alignas(16) glm::mat4 view;
+        alignas(16) glm::mat4 proj;
     };
 }

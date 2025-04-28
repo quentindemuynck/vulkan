@@ -1,6 +1,6 @@
-#pragma once
+Ôªø#pragma once
 
-// 1) Tell Vulkan we need Win32?surface support
+// 1) Tell Vulkan we need Win32‚Äêsurface support
 #define VK_USE_PLATFORM_WIN32_KHR
 
 // 2) Have GLFW include Vulkan exactly once
@@ -15,7 +15,15 @@
 #include <optional>
 #include "helpers.h"
 
-// Ö the rest of your QVR::TriangleApplication declaration Ö
+#define GLM_FORCE_RADIANS
+#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <chrono>
+
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
 
 
 // Main header file for the Vulkan application
@@ -107,6 +115,8 @@ namespace QVR
 		void createCommandPool();
 		void createCommandBuffers();
 		void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
+		VkCommandBuffer beginSingleTimeCommands();
+		void endSingleTimeCommands(VkCommandBuffer commandBuffer);
 
         // Draw
 		void drawFrame();
@@ -122,6 +132,24 @@ namespace QVR
 
 		// Index buffer
 		void createIndexBuffer();
+
+		// Descriptor set
+		void createDescriptorSetLayout();
+
+		void createUniformBuffers();
+		void createDescriptorPool();
+		void createDescriptorSets();
+
+		void updateUniformBuffer(uint32_t currentImage);
+
+		// Image loader
+		void createTextureImage();
+		void createImage(uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage& image, VkDeviceMemory& imageMemory);
+		void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout);
+		void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
+		VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags);
+		void createTextureImageView();
+		void createTextureSampler();
 
 		std::vector<const char*> getRequiredExtensions();
 
@@ -143,6 +171,8 @@ namespace QVR
 		VkExtent2D m_SwapChainExtent;
 		std::vector<VkImageView> m_SwapChainImageViews;
 		VkRenderPass m_RenderPass;
+
+		VkDescriptorSetLayout m_DescriptorSetLayout;
 		VkPipelineLayout m_PipelineLayout;
 		VkPipeline m_GraphicsPipeline;
 
@@ -161,6 +191,18 @@ namespace QVR
 
 		VkBuffer m_IndexBuffer;
 		VkDeviceMemory m_IndexBufferMemory;
+
+		std::vector<VkBuffer> m_UniformBuffers;
+		std::vector<VkDeviceMemory> m_UniformBuffersMemory;
+		std::vector<void*> m_UniformBuffersMapped;
+
+		VkDescriptorPool m_DescriptorPool;
+		std::vector<VkDescriptorSet> m_DescriptorSets;
+
+		VkImage m_TextureImage;
+		VkDeviceMemory m_TextureImageMemory;
+		VkImageView m_TextureImageView;
+		VkSampler m_TextureSampler;
 
 		uint32_t m_CurrentFrame{ 0 };
 

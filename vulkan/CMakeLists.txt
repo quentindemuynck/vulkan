@@ -124,6 +124,14 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
 # Ensure shaders compile before building the application
 add_dependencies(${PROJECT_NAME} Shaders)
 
+# Copy the textures folder to the output directory
+add_custom_command(
+    TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    ${CMAKE_SOURCE_DIR}/vulkan/textures
+    $<TARGET_FILE_DIR:${PROJECT_NAME}>/textures
+)
+
 
    
 
