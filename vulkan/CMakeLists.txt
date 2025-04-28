@@ -62,7 +62,7 @@ FetchContent_MakeAvailable(vma)
 set(SOURCES
     src/main.cpp
     src/resources/ModelLoader.cpp
- "src/core/Instance.cpp")
+ "src/core/Instance.cpp" "src/window/Window.cpp")
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 # includes for your code + third-party libs

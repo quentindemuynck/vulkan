@@ -36,19 +36,6 @@ void QVR::VulkanApp::createInstance()
 	m_Instance.Construct("VulkanApp", VK_MAKE_VERSION(1, 0, 0), m_ValidationLayers, m_EnableValidationLayers);
 }
 
-void QVR::VulkanApp::initWindow()
-{
-    glfwInit();
-
-	//Not resizable + no API
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-	glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
-
-    m_pWindow = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan project - Quentin Demuynck", nullptr, nullptr);
-	glfwSetWindowUserPointer(m_pWindow, this);
-	glfwSetFramebufferSizeCallback(m_pWindow, framebufferResizeCallback);
-}
-
 void QVR::VulkanApp::initVulkan() 
 {
     createInstance();
@@ -78,7 +65,7 @@ void QVR::VulkanApp::initVulkan()
 }
 void QVR::VulkanApp::mainLoop()
 {
-    while (!glfwWindowShouldClose(m_pWindow)) 
+    while (!glfwWindowShouldClose(m_Window.get())) 
     {
         glfwPollEvents();
 		drawFrame();
@@ -127,7 +114,7 @@ void QVR::VulkanApp::cleanup()
 
 	vkDestroyDevice(m_Device, nullptr);
 
-	glfwDestroyWindow(m_pWindow);
+    vkDestroySurfaceKHR(m_Instance.get(), m_Surface, nullptr);
 
 	glfwTerminate();
 }
@@ -269,7 +256,7 @@ void QVR::VulkanApp::createLogicalDevice()
 
 void QVR::VulkanApp::createSurface()
 {
-	if (glfwCreateWindowSurface(m_Instance.get(), m_pWindow, nullptr, &m_Surface) != VK_SUCCESS) {
+	if (glfwCreateWindowSurface(m_Instance.get(), m_Window.get(), nullptr, &m_Surface) != VK_SUCCESS) {
 		throw std::runtime_error("failed to create window surface!");
 	}
 }
@@ -350,7 +337,7 @@ VkExtent2D QVR::VulkanApp::chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capa
     else 
     {
         int width, height;
-        glfwGetFramebufferSize(m_pWindow, &width, &height);
+        glfwGetFramebufferSize(m_Window.get(), &width, &height);
 
         VkExtent2D actualExtent = {
             static_cast<uint32_t>(width),
@@ -432,9 +419,9 @@ void QVR::VulkanApp::recreateSwapChain()
 {
     //Window is minimized so pause
     int width = 0, height = 0;
-    glfwGetFramebufferSize(m_pWindow, &width, &height);
+    glfwGetFramebufferSize(m_Window.get(), &width, &height);
     while (width == 0 || height == 0) {
-        glfwGetFramebufferSize(m_pWindow, &width, &height);
+        glfwGetFramebufferSize(m_Window.get(), &width, &height);
         glfwWaitEvents();
     }
 
@@ -1263,6 +1250,9 @@ void QVR::VulkanApp::createTextureImage() {
 	copyBufferToImage(stagingBuffer, m_TextureImage, static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight));
 
 	transitionImageLayout(m_TextureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+	vkDestroyBuffer(m_Device, stagingBuffer, nullptr);
+	vkFreeMemory(m_Device, stagingBufferMemory, nullptr);
 }
 
 void QVR::VulkanApp::createImage(uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage& image, VkDeviceMemory& imageMemory)

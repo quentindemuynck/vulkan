@@ -3,7 +3,6 @@
 // 1) Tell Vulkan we need Win32‐surface support
 #define VK_USE_PLATFORM_WIN32_KHR
 
-// 2) Have GLFW include Vulkan exactly once
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
@@ -28,6 +27,7 @@
 #include <stb_image.h>
 
 #include "core/Instance.h"
+#include "window/Window.h"
 
 
 // Main header file for the Vulkan application
@@ -53,20 +53,18 @@ namespace QVR
     public:
         void run() 
         {
-			initWindow();
             initVulkan();
             mainLoop();
             cleanup();
         }
 
-		GLFWwindow* getWindow() const { return m_pWindow; }
+		GLFWwindow* getWindow() const { return m_Window.get(); }
 		VulkanApp();
 
     private:
 
         // main instance
 		void createInstance();
-        void initWindow();
         void initVulkan();
         void mainLoop();
         void cleanup();
@@ -169,7 +167,7 @@ namespace QVR
 		const std::string MODEL_PATH = "models/viking_room.obj";
 		const std::string TEXTURE_PATH = "textures/viking_room.png";
 
-		GLFWwindow* m_pWindow{};
+		Window m_Window{ WIDTH, HEIGHT, "Vulkan project - Quentin Demuynck" };
 		Instance m_Instance;
 
         VkDebugUtilsMessengerEXT m_DebugMessenger;
