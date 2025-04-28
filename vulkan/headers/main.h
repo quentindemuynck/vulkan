@@ -27,6 +27,8 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+#include "core/Instance.h"
+
 
 // Main header file for the Vulkan application
 namespace QVR
@@ -46,7 +48,7 @@ namespace QVR
         std::vector<VkPresentModeKHR> presentModes;
     };
 
-    class TriangleApplication 
+    class VulkanApp
     {
     public:
         void run() 
@@ -58,10 +60,9 @@ namespace QVR
         }
 
 		GLFWwindow* getWindow() const { return m_pWindow; }
+		VulkanApp();
 
     private:
-		// Validation layers
-		bool checkValidationLayerSupport();
 
         // main instance
 		void createInstance();
@@ -70,9 +71,6 @@ namespace QVR
         void mainLoop();
         void cleanup();
 
-		// Debug messenger
-		void setupDebugMessenger();
-		void populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo);
 
 		// PhysicalDevice (actual gpu)
 		void pickPhysicalDevice();
@@ -109,7 +107,7 @@ namespace QVR
 		void createFramebuffers();
 		static void framebufferResizeCallback(GLFWwindow* window, int width, int height)
 		{
-			auto app = reinterpret_cast<TriangleApplication*>(glfwGetWindowUserPointer(window));
+			auto app = reinterpret_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
 			app->m_FramebufferResized = true;
 		}
 
@@ -165,8 +163,6 @@ namespace QVR
 
 		void loadModel();
 
-		std::vector<const char*> getRequiredExtensions();
-
         const uint32_t WIDTH = 800;
         const uint32_t HEIGHT = 600;
 
@@ -174,7 +170,8 @@ namespace QVR
 		const std::string TEXTURE_PATH = "textures/viking_room.png";
 
 		GLFWwindow* m_pWindow{};
-		VkInstance m_VulkanInstance{};
+		Instance m_Instance;
+
         VkDebugUtilsMessengerEXT m_DebugMessenger;
         // gets destroyed when the instance is destroyed
         VkPhysicalDevice m_PhysicalDevice{};

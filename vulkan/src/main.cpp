@@ -16,90 +16,27 @@
 
 #include <unordered_map>
 
-// Creating definitions of app functions
-bool QVR::TriangleApplication::checkValidationLayerSupport()
-{
-    uint32_t layerCount;
-    vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
-
-    std::vector<VkLayerProperties> availableLayers(layerCount);
-    vkEnumerateInstanceLayerProperties(&layerCount, availableLayers.data());
-
-    for (const char* layerName : m_ValidationLayers) {
-        bool layerFound = false;
-
-        for (const auto& layerProperties : availableLayers) {
-            if (strcmp(layerName, layerProperties.layerName) == 0) {
-                layerFound = true;
-                break;
-            }
-        }
-
-        if (!layerFound) {
-            return false;
-        }
+QVR::VulkanApp::VulkanApp()
+ : m_Instance(
+    "MyVulkanApp",                // your app name
+    VK_MAKE_VERSION(1, 0, 0),     // app version
+    { "VK_LAYER_KHRONOS_validation" }, // validation layers
+    #ifdef NDEBUG
+     false                         // disable in release
+     #else
+     true                          // enable in debug
+     #endif
+     )
+     {
+        
     }
 
-    return true;
+void QVR::VulkanApp::createInstance()
+{
+	m_Instance.Construct("VulkanApp", VK_MAKE_VERSION(1, 0, 0), m_ValidationLayers, m_EnableValidationLayers);
 }
 
-void QVR::TriangleApplication::createInstance()
-{
-    // 1) Application info
-    VkApplicationInfo appInfo{};
-    appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    appInfo.pApplicationName = "Vulkan Project";
-    appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.pEngineName = "No Engine";
-    appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.apiVersion = VK_API_VERSION_1_0;
-
-    // 2) Prepare createInfo
-    VkInstanceCreateInfo createInfo{};
-    createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    createInfo.pApplicationInfo = &appInfo;
-
-    // 3) Extensions (GLFW + debug utils if validation enabled)
-    auto extensions = getRequiredExtensions();
-    createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
-    createInfo.ppEnabledExtensionNames = extensions.data();
-
-    // 4) Validation layers
-    VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo{};
-    if (m_EnableValidationLayers) {
-        if (!checkValidationLayerSupport()) {
-            throw std::runtime_error("validation layers requested, but not available!");
-        }
-        createInfo.enabledLayerCount = static_cast<uint32_t>(m_ValidationLayers.size());
-        createInfo.ppEnabledLayerNames = m_ValidationLayers.data();
-
-		populateDebugMessengerCreateInfo(debugCreateInfo);
-        createInfo.pNext = (VkDebugUtilsMessengerCreateInfoEXT*)&debugCreateInfo;
-    }
-    else {
-        createInfo.enabledLayerCount = 0;
-        createInfo.ppEnabledLayerNames = nullptr;
-    }
-
-    // 5) Create the Vulkan instance
-    if (vkCreateInstance(&createInfo, nullptr, &m_VulkanInstance) != VK_SUCCESS) {
-        throw std::runtime_error("failed to create instance!");
-    }
-    std::cout << "Vulkan instance created successfully!\n";
-
-    // 6) (Optional) enumerate & print all available extensions
-    uint32_t extCount = 0;
-    vkEnumerateInstanceExtensionProperties(nullptr, &extCount, nullptr);
-    std::vector<VkExtensionProperties> extProps(extCount);
-    vkEnumerateInstanceExtensionProperties(nullptr, &extCount, extProps.data());
-
-    std::cout << "Available extensions:\n";
-    for (const auto& ext : extProps) {
-        std::cout << "\t" << ext.extensionName << "\n";
-    }
-}
-
-void QVR::TriangleApplication::initWindow()
+void QVR::VulkanApp::initWindow()
 {
     glfwInit();
 
@@ -112,10 +49,9 @@ void QVR::TriangleApplication::initWindow()
 	glfwSetFramebufferSizeCallback(m_pWindow, framebufferResizeCallback);
 }
 
-void QVR::TriangleApplication::initVulkan() 
+void QVR::VulkanApp::initVulkan() 
 {
     createInstance();
-	setupDebugMessenger();
 	createSurface();
 	pickPhysicalDevice();
 	createLogicalDevice();
@@ -140,7 +76,7 @@ void QVR::TriangleApplication::initVulkan()
     createCommandBuffers();
 	createSyncObjects();
 }
-void QVR::TriangleApplication::mainLoop()
+void QVR::VulkanApp::mainLoop()
 {
     while (!glfwWindowShouldClose(m_pWindow)) 
     {
@@ -150,7 +86,7 @@ void QVR::TriangleApplication::mainLoop()
 
 	vkDeviceWaitIdle(m_Device);
 }
-void QVR::TriangleApplication::cleanup() 
+void QVR::VulkanApp::cleanup() 
 {
 
 	cleanupSwapChain();
@@ -190,54 +126,22 @@ void QVR::TriangleApplication::cleanup()
 	vkDestroyRenderPass(m_Device, m_RenderPass, nullptr);
 
 	vkDestroyDevice(m_Device, nullptr);
-	if (m_EnableValidationLayers)
-    {
-		DestroyDebugUtilsMessengerEXT(m_VulkanInstance, m_DebugMessenger, nullptr);
-	}
-	vkDestroySurfaceKHR(m_VulkanInstance, m_Surface, nullptr);
-	vkDestroyInstance(m_VulkanInstance, nullptr);
 
 	glfwDestroyWindow(m_pWindow);
 
 	glfwTerminate();
 }
 
-std::vector<const char*> QVR::TriangleApplication::getRequiredExtensions()
-{
-    uint32_t glfwExtensionCount = 0;
-    const char** glfwExtensions;
-    glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
 
-    std::vector<const char*> extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
-
-    if (m_EnableValidationLayers) {
-        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-    }
-
-    return extensions;
-}
-
-void QVR::TriangleApplication::setupDebugMessenger()
-{
-	if (!m_EnableValidationLayers) return;
-
-    VkDebugUtilsMessengerCreateInfoEXT createInfo{};
-	populateDebugMessengerCreateInfo(createInfo);
-
-    if (CreateDebugUtilsMessengerEXT(m_VulkanInstance, &createInfo, nullptr, &m_DebugMessenger) != VK_SUCCESS) {
-        throw std::runtime_error("failed to set up debug messenger!");
-    }
-}
-
-void QVR::TriangleApplication::pickPhysicalDevice()
+void QVR::VulkanApp::pickPhysicalDevice()
 {
 	uint32_t deviceCount = 0;
-	vkEnumeratePhysicalDevices(m_VulkanInstance, &deviceCount, nullptr);
+	vkEnumeratePhysicalDevices(m_Instance.get(), &deviceCount, nullptr);
 	if (deviceCount == 0) {
 		throw std::runtime_error("failed to find GPUs with Vulkan support!");
 	}
 	std::vector<VkPhysicalDevice> devices(deviceCount);
-	vkEnumeratePhysicalDevices(m_VulkanInstance, &deviceCount, devices.data());
+	vkEnumeratePhysicalDevices(m_Instance.get(), &deviceCount, devices.data());
     for (const auto& device : devices) {
         if (isDeviceSuitable(device)) {
             m_PhysicalDevice = device;
@@ -250,7 +154,7 @@ void QVR::TriangleApplication::pickPhysicalDevice()
     }
 }
 
-bool QVR::TriangleApplication::isDeviceSuitable(VkPhysicalDevice device)
+bool QVR::VulkanApp::isDeviceSuitable(VkPhysicalDevice device)
 {
     QueueFamilyIndices indices = findQueueFamilies(device);
 
@@ -269,7 +173,7 @@ bool QVR::TriangleApplication::isDeviceSuitable(VkPhysicalDevice device)
     return indices.isComplete() && extensionsSupported && swapChainAdequate && supportedFeatures.samplerAnisotropy;
 }
 
-QVR::QueueFamilyIndices QVR::TriangleApplication::findQueueFamilies(VkPhysicalDevice device)
+QVR::QueueFamilyIndices QVR::VulkanApp::findQueueFamilies(VkPhysicalDevice device)
 {
     QueueFamilyIndices indices;
     uint32_t queueFamilyCount = 0;
@@ -302,7 +206,7 @@ QVR::QueueFamilyIndices QVR::TriangleApplication::findQueueFamilies(VkPhysicalDe
     return indices;
 }
 
-void QVR::TriangleApplication::createLogicalDevice()
+void QVR::VulkanApp::createLogicalDevice()
 {
 
 
@@ -363,14 +267,14 @@ void QVR::TriangleApplication::createLogicalDevice()
 }
 
 
-void QVR::TriangleApplication::createSurface()
+void QVR::VulkanApp::createSurface()
 {
-	if (glfwCreateWindowSurface(m_VulkanInstance, m_pWindow, nullptr, &m_Surface) != VK_SUCCESS) {
+	if (glfwCreateWindowSurface(m_Instance.get(), m_pWindow, nullptr, &m_Surface) != VK_SUCCESS) {
 		throw std::runtime_error("failed to create window surface!");
 	}
 }
 
-bool QVR::TriangleApplication::checkDeviceExtensionSupport(VkPhysicalDevice device) {
+bool QVR::VulkanApp::checkDeviceExtensionSupport(VkPhysicalDevice device) {
     uint32_t extensionCount;
     vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, nullptr);
 
@@ -386,7 +290,7 @@ bool QVR::TriangleApplication::checkDeviceExtensionSupport(VkPhysicalDevice devi
     return requiredExtensions.empty();
 }
 
-QVR::SwapChainSupportDetails QVR::TriangleApplication::querySwapChainSupport(VkPhysicalDevice device)
+QVR::SwapChainSupportDetails QVR::VulkanApp::querySwapChainSupport(VkPhysicalDevice device)
 {
 	SwapChainSupportDetails details;
 	// 1) Capabilities
@@ -414,7 +318,7 @@ QVR::SwapChainSupportDetails QVR::TriangleApplication::querySwapChainSupport(VkP
 	return details;
 }
 
-VkSurfaceFormatKHR QVR::TriangleApplication::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
+VkSurfaceFormatKHR QVR::VulkanApp::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
 {
     for (const auto& availableFormat : availableFormats) {
         if (availableFormat.format == VK_FORMAT_B8G8R8A8_SRGB && availableFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
@@ -425,7 +329,7 @@ VkSurfaceFormatKHR QVR::TriangleApplication::chooseSwapSurfaceFormat(const std::
     return availableFormats[0];
 }
 
-VkPresentModeKHR QVR::TriangleApplication::chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
+VkPresentModeKHR QVR::VulkanApp::chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
 {
 	for (const auto& availablePresentMode : availablePresentModes) {
 		if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR) {
@@ -437,7 +341,7 @@ VkPresentModeKHR QVR::TriangleApplication::chooseSwapPresentMode(const std::vect
 	return VK_PRESENT_MODE_FIFO_KHR;
 }
 
-VkExtent2D QVR::TriangleApplication::chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities)
+VkExtent2D QVR::VulkanApp::chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities)
 {
     if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) 
     {
@@ -460,7 +364,7 @@ VkExtent2D QVR::TriangleApplication::chooseSwapExtent(const VkSurfaceCapabilitie
     }
 }
 
-void QVR::TriangleApplication::createSwapChain()
+void QVR::VulkanApp::createSwapChain()
 {
     SwapChainSupportDetails swapChainSupport = querySwapChainSupport(m_PhysicalDevice);
     
@@ -524,7 +428,7 @@ void QVR::TriangleApplication::createSwapChain()
 	m_SwapChainExtent = extent;
 }
 
-void QVR::TriangleApplication::recreateSwapChain()
+void QVR::VulkanApp::recreateSwapChain()
 {
     //Window is minimized so pause
     int width = 0, height = 0;
@@ -545,7 +449,7 @@ void QVR::TriangleApplication::recreateSwapChain()
 
 }
 
-void QVR::TriangleApplication::createImageViews()
+void QVR::VulkanApp::createImageViews()
 {    
     // Make sure we have exactly as many VkImageView slots as VkImage images:
     m_SwapChainImageViews.resize(m_SwapChainImages.size());
@@ -555,7 +459,7 @@ void QVR::TriangleApplication::createImageViews()
     }
 }
 
-void QVR::TriangleApplication::cleanupSwapChain()
+void QVR::VulkanApp::cleanupSwapChain()
 {
 	vkDestroyImageView(m_Device, m_DepthImageView, nullptr);
 	vkDestroyImage(m_Device, m_DepthImage, nullptr);
@@ -572,7 +476,7 @@ void QVR::TriangleApplication::cleanupSwapChain()
 
 //Graphics
 
-void QVR::TriangleApplication::createGraphicsPipeline()
+void QVR::VulkanApp::createGraphicsPipeline()
 {
 	// Load shaders
 	auto vertShaderCode = readFile("shaders/shader.vert.spv");
@@ -756,7 +660,7 @@ void QVR::TriangleApplication::createGraphicsPipeline()
 	vkDestroyShaderModule(m_Device, vertShaderModule, nullptr);
 }
 
-VkShaderModule QVR::TriangleApplication::createShaderModule(const std::vector<char>& code)
+VkShaderModule QVR::VulkanApp::createShaderModule(const std::vector<char>& code)
 {
 	VkShaderModuleCreateInfo createInfo{};
 	createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
@@ -769,7 +673,7 @@ VkShaderModule QVR::TriangleApplication::createShaderModule(const std::vector<ch
 	return shaderModule;
 }
 
-void QVR::TriangleApplication::createRenderPass()
+void QVR::VulkanApp::createRenderPass()
 {
     VkAttachmentDescription colorAttachment{};
     colorAttachment.format = m_SwapChainImageFormat;
@@ -834,7 +738,7 @@ void QVR::TriangleApplication::createRenderPass()
 	}
 }
 
-void QVR::TriangleApplication::createFramebuffers()
+void QVR::VulkanApp::createFramebuffers()
 {
     m_SwapChainFramebuffers.resize(m_SwapChainImageViews.size());
     for (size_t i = 0; i < m_SwapChainImageViews.size(); i++) {
@@ -859,7 +763,7 @@ void QVR::TriangleApplication::createFramebuffers()
 
 
 
-void QVR::TriangleApplication::createCommandPool()
+void QVR::VulkanApp::createCommandPool()
 {
 	QueueFamilyIndices queueFamilyIndices = findQueueFamilies(m_PhysicalDevice);
 	VkCommandPoolCreateInfo poolInfo{};
@@ -872,7 +776,7 @@ void QVR::TriangleApplication::createCommandPool()
 	}
 }
 
-void QVR::TriangleApplication::createCommandBuffers()
+void QVR::VulkanApp::createCommandBuffers()
 {
     // Make sure we have exactly MAX_FRAMES_IN_FLIGHT slots
     m_CommandBuffers.resize(MAX_FRAMES_IN_FLIGHT);
@@ -891,7 +795,7 @@ void QVR::TriangleApplication::createCommandBuffers()
 }
 
 
-void QVR::TriangleApplication::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex)
+void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 {
 	VkCommandBufferBeginInfo beginInfo{};
 	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -948,7 +852,7 @@ void QVR::TriangleApplication::recordCommandBuffer(VkCommandBuffer commandBuffer
 	}
 }
 
-VkCommandBuffer QVR::TriangleApplication::beginSingleTimeCommands() {
+VkCommandBuffer QVR::VulkanApp::beginSingleTimeCommands() {
     VkCommandBufferAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
@@ -967,7 +871,7 @@ VkCommandBuffer QVR::TriangleApplication::beginSingleTimeCommands() {
     return commandBuffer;
 }
 
-void QVR::TriangleApplication::endSingleTimeCommands(VkCommandBuffer commandBuffer) {
+void QVR::VulkanApp::endSingleTimeCommands(VkCommandBuffer commandBuffer) {
     vkEndCommandBuffer(commandBuffer);
 
     VkSubmitInfo submitInfo{};
@@ -984,7 +888,7 @@ void QVR::TriangleApplication::endSingleTimeCommands(VkCommandBuffer commandBuff
 
 // Drawing 
 
-void QVR::TriangleApplication::drawFrame()
+void QVR::VulkanApp::drawFrame()
 {
     // Wait for previous frame
 	vkWaitForFences(m_Device, 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE, UINT64_MAX);
@@ -1057,7 +961,7 @@ void QVR::TriangleApplication::drawFrame()
     m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
-void QVR::TriangleApplication::createSyncObjects()
+void QVR::VulkanApp::createSyncObjects()
 {
     m_ImageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
     m_RenderFinishedSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
@@ -1083,7 +987,7 @@ void QVR::TriangleApplication::createSyncObjects()
 
 // Vertex buffer
 
-void QVR::TriangleApplication::createVertexBuffer()
+void QVR::VulkanApp::createVertexBuffer()
 {
     VkDeviceSize bufferSize = sizeof(m_Vertices[0]) * m_Vertices.size();
     VkBuffer stagingBuffer;
@@ -1104,7 +1008,7 @@ void QVR::TriangleApplication::createVertexBuffer()
 	vkFreeMemory(m_Device, stagingBufferMemory, nullptr);
 }
 
-void QVR::TriangleApplication::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory) 
+void QVR::VulkanApp::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory) 
 {
     VkBufferCreateInfo bufferInfo{};
     bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -1131,7 +1035,7 @@ void QVR::TriangleApplication::createBuffer(VkDeviceSize size, VkBufferUsageFlag
     vkBindBufferMemory(m_Device, buffer, bufferMemory, 0);
 }
 
-void QVR::TriangleApplication::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size)
+void QVR::VulkanApp::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size)
 {
     VkCommandBufferAllocateInfo allocInfo{};
 	allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
@@ -1171,7 +1075,7 @@ void QVR::TriangleApplication::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer
 	vkFreeCommandBuffers(m_Device, m_CommandPool, 1, &commandBuffer);
 }
 
-uint32_t QVR::TriangleApplication::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
+uint32_t QVR::VulkanApp::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
 {
 	VkPhysicalDeviceMemoryProperties memProperties;
 	vkGetPhysicalDeviceMemoryProperties(m_PhysicalDevice, &memProperties);
@@ -1185,7 +1089,7 @@ uint32_t QVR::TriangleApplication::findMemoryType(uint32_t typeFilter, VkMemoryP
 
 // Index buffer
 
-void QVR::TriangleApplication::createIndexBuffer()
+void QVR::VulkanApp::createIndexBuffer()
 {
 	VkDeviceSize bufferSize = sizeof(m_Indices[0]) * m_Indices.size();
 	VkBuffer stagingBuffer;
@@ -1202,7 +1106,7 @@ void QVR::TriangleApplication::createIndexBuffer()
 }
 
 // Descriptor set
-void QVR::TriangleApplication::createDescriptorSetLayout()
+void QVR::VulkanApp::createDescriptorSetLayout()
 {
     VkDescriptorSetLayoutBinding uboLayoutBinding{};
     uboLayoutBinding.binding = 0;
@@ -1235,7 +1139,7 @@ void QVR::TriangleApplication::createDescriptorSetLayout()
     pipelineLayoutInfo.pSetLayouts = &m_DescriptorSetLayout;
 }
 
-void QVR::TriangleApplication::createUniformBuffers()
+void QVR::VulkanApp::createUniformBuffers()
 {
 	VkDeviceSize bufferSize = sizeof(UniformBufferObject);
 	m_UniformBuffers.resize(MAX_FRAMES_IN_FLIGHT);
@@ -1248,7 +1152,7 @@ void QVR::TriangleApplication::createUniformBuffers()
 	}
 }
 
-void QVR::TriangleApplication::createDescriptorPool()
+void QVR::VulkanApp::createDescriptorPool()
 {
     std::array<VkDescriptorPoolSize, 2> poolSizes{};
     poolSizes[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1266,7 +1170,7 @@ void QVR::TriangleApplication::createDescriptorPool()
 	}
 }
 
-void QVR::TriangleApplication::createDescriptorSets()
+void QVR::VulkanApp::createDescriptorSets()
 {
 	std::vector<VkDescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT, m_DescriptorSetLayout);
 	VkDescriptorSetAllocateInfo allocInfo{};
@@ -1313,7 +1217,7 @@ void QVR::TriangleApplication::createDescriptorSets()
 	}
 }
 
-void QVR::TriangleApplication::updateUniformBuffer(uint32_t currentImage)
+void QVR::VulkanApp::updateUniformBuffer(uint32_t currentImage)
 {
     static auto startTime = std::chrono::high_resolution_clock::now();
 
@@ -1332,7 +1236,7 @@ void QVR::TriangleApplication::updateUniformBuffer(uint32_t currentImage)
 	memcpy(m_UniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
 }
 
-void QVR::TriangleApplication::createTextureImage() {
+void QVR::VulkanApp::createTextureImage() {
     int texWidth, texHeight, texChannels;
     stbi_uc* pixels = stbi_load(TEXTURE_PATH.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
     VkDeviceSize imageSize = texWidth * texHeight * 4;
@@ -1361,7 +1265,7 @@ void QVR::TriangleApplication::createTextureImage() {
 	transitionImageLayout(m_TextureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
-void QVR::TriangleApplication::createImage(uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage& image, VkDeviceMemory& imageMemory)
+void QVR::VulkanApp::createImage(uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage& image, VkDeviceMemory& imageMemory)
 {
     VkImageCreateInfo imageInfo{};
     imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -1397,7 +1301,7 @@ void QVR::TriangleApplication::createImage(uint32_t width, uint32_t height, VkFo
     vkBindImageMemory(m_Device, image, imageMemory, 0);
 }
 
-void QVR::TriangleApplication::transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout) 
+void QVR::VulkanApp::transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout) 
 {
     VkCommandBuffer commandBuffer = beginSingleTimeCommands();
 
@@ -1455,7 +1359,7 @@ void QVR::TriangleApplication::transitionImageLayout(VkImage image, VkFormat for
 
 }
 
-void QVR::TriangleApplication::copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height)
+void QVR::VulkanApp::copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height)
 {
 	VkCommandBuffer commandBuffer = beginSingleTimeCommands();
 	VkBufferImageCopy region{};
@@ -1481,7 +1385,7 @@ void QVR::TriangleApplication::copyBufferToImage(VkBuffer buffer, VkImage image,
 	endSingleTimeCommands(commandBuffer);
 }
 
-VkImageView QVR::TriangleApplication::createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags)
+VkImageView QVR::VulkanApp::createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags)
 {
 	VkImageViewCreateInfo viewInfo{};
 	viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -1502,12 +1406,12 @@ VkImageView QVR::TriangleApplication::createImageView(VkImage image, VkFormat fo
 	return imageView;
 }
 
-void QVR::TriangleApplication::createTextureImageView()
+void QVR::VulkanApp::createTextureImageView()
 {
 	m_TextureImageView = createImageView(m_TextureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT);
 }
 
-void QVR::TriangleApplication::createTextureSampler()
+void QVR::VulkanApp::createTextureSampler()
 {
 	VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(m_PhysicalDevice, &properties);
@@ -1533,14 +1437,14 @@ void QVR::TriangleApplication::createTextureSampler()
 	}
 }
 
-void QVR::TriangleApplication::createDepthResources()
+void QVR::VulkanApp::createDepthResources()
 {
 	VkFormat depthFormat = findDepthFormat();
 	createImage(m_SwapChainExtent.width, m_SwapChainExtent.height, depthFormat, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_DepthImage, m_DepthImageMemory);
 	m_DepthImageView = createImageView(m_DepthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
 }
 
-VkFormat QVR::TriangleApplication::findDepthFormat()
+VkFormat QVR::VulkanApp::findDepthFormat()
 {
 	return findSupportedFormat(
 		{ VK_FORMAT_D32_SFLOAT, VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D16_UNORM_S8_UINT },
@@ -1549,12 +1453,12 @@ VkFormat QVR::TriangleApplication::findDepthFormat()
 	);
 }
 
-bool QVR::TriangleApplication::hasStencilComponent(VkFormat format)
+bool QVR::VulkanApp::hasStencilComponent(VkFormat format)
 {
 	return format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_D32_SFLOAT_S8_UINT;
 }
 
-void QVR::TriangleApplication::loadModel()
+void QVR::VulkanApp::loadModel()
 {
     tinyobj::attrib_t attrib;
     std::vector<tinyobj::shape_t> shapes;
@@ -1598,7 +1502,7 @@ void QVR::TriangleApplication::loadModel()
     }
 }
 
-VkFormat QVR::TriangleApplication::findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features)
+VkFormat QVR::VulkanApp::findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features)
 {
     for (VkFormat format : candidates) {
         VkFormatProperties props;
@@ -1615,20 +1519,9 @@ VkFormat QVR::TriangleApplication::findSupportedFormat(const std::vector<VkForma
 	throw std::runtime_error("failed to find supported format!");
 }
 
-void QVR::TriangleApplication::populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo)
-{
-    // Debug messenger callback function
-
-    createInfo = {};
-    createInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
-    createInfo.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-    createInfo.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
-    createInfo.pfnUserCallback = QVR::debugCallback;
-}
-
 int main() 
 {
-    QVR::TriangleApplication app;
+    QVR::VulkanApp app;
 
     try {
         app.run();
