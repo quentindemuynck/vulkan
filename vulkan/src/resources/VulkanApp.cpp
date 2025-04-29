@@ -1,0 +1,113 @@
+#include "VulkanApp.h"
+
+using namespace QVR;
+
+VulkanAppl::VulkanAppl() {
+    m_Window = new Window(800, 600, "Vulkan Renderer");
+    createInstanceAndDevices();
+}
+
+VulkanAppl::~VulkanAppl() {
+    cleanup();
+}
+
+void VulkanAppl::createInstanceAndDevices() {
+    m_Instance = new Instance(
+        "MyVulkanApp",
+        VK_MAKE_VERSION(1, 0, 0),
+        { "VK_LAYER_KHRONOS_validation" },
+#ifndef NDEBUG
+        true
+#else
+        false
+#endif
+    );
+
+    m_Device = new Device(
+        m_Instance->get(),
+        *m_Window,
+        std::vector<const char*>{"VK_LAYER_KHRONOS_validation"},
+        std::vector<const char*>{VK_KHR_SWAPCHAIN_EXTENSION_NAME}
+    );
+
+    m_SwapChain = new SwapChain(*m_Device, *m_Window);
+}
+
+void VulkanAppl::loadAssets() {
+    std::vector<std::string> TEXTURE_PATHS = { "textures/viking_room.png" };
+    std::vector<std::string> MODEL_PATHS = { "models/viking_room.obj" };
+
+    for (const auto& path : TEXTURE_PATHS) {
+        Texture* tex = new Texture(*m_Device);
+        tex->loadFromFile(path);
+        m_Textures.push_back(tex);
+    }
+
+    for (auto& tex : m_Textures) {
+        Material* mat = new Material(*m_Device, m_Renderer->getTextureLayout());
+        mat->setTextures({ tex });
+        m_Materials.push_back(mat);
+    }
+
+    for (const auto& path : MODEL_PATHS) {
+        Model* mdl = new Model(*m_Device);
+        mdl->loadFromOBJ(path);
+        mdl->setMaterial(m_Materials.front());
+        m_Models.push_back(mdl);
+    }
+}
+
+void VulkanAppl::initVulkan() {
+    m_Renderer = new Renderer(*m_Device, *m_SwapChain, m_FramebufferResized);
+    loadAssets();
+}
+
+void VulkanAppl::mainLoop() {
+    while (!glfwWindowShouldClose(m_Window->get())) {
+        glfwPollEvents();
+        m_Renderer->drawFrame(m_Models, m_CurrentFrame);
+        m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+    }
+    vkDeviceWaitIdle(m_Device->logical());
+}
+
+void VulkanAppl::cleanup() {
+    //Clean up
+    for (auto mdl : m_Models) {
+        mdl->cleanup();
+        delete mdl;
+    }
+    m_Models.clear();
+
+
+// materials
+    for (auto& mat : m_Materials) {
+        mat->cleanup();
+    }
+    m_Materials.clear();
+
+    // textures
+    for (auto& tex : m_Textures) {
+        tex->cleanup();
+    }
+    m_Textures.clear();
+
+    delete m_Renderer;
+    m_Renderer = nullptr;
+    delete m_SwapChain;
+    m_SwapChain = nullptr;
+    delete m_Device;
+    m_Device = nullptr;
+    delete m_Instance;
+    m_Instance = nullptr;
+    delete m_Window;
+    m_Window = nullptr;
+
+    glfwTerminate();
+}
+
+void VulkanAppl::run() {
+    initVulkan();
+    mainLoop();
+    cleanup();
+}

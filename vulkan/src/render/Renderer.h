@@ -1,0 +1,71 @@
+#pragma once
+
+#include "main.h"
+#include "helpers.h"
+
+namespace QVR {
+
+    class Renderer {
+    public:
+        Renderer(Device& device, SwapChain& swapChain, bool& frameBufferResized);
+        ~Renderer();
+
+        void drawFrame(const std::vector<Model*>& models, uint32_t currentFrame);
+        VkDescriptorSetLayout getTextureLayout() const { return m_DescriptorSetLayout_Textures; }
+
+    private:
+        VkShaderModule createShaderModule(const std::vector<char>& code);
+
+        // command buffers
+        void createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory);
+        void copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size);
+
+        void createCommandBuffers();
+        void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex, const std::vector<Model*>& models);
+
+        void updateUniformBuffer(uint32_t currentImage);
+
+        void createRenderPass();
+        void createDescriptorSetLayout();
+        void createGraphicsPipeline();
+        void createSyncObjects();
+        void createDepthResources();
+        void createUniformBuffers();
+        void createDescriptorPool();
+        void createDescriptorSets();
+
+        Device& m_Device;
+        SwapChain& m_SwapChain;
+
+        VkRenderPass m_RenderPass;
+        VkDescriptorSetLayout m_DescriptorSetLayout_UBO{ VK_NULL_HANDLE };
+        VkDescriptorSetLayout m_DescriptorSetLayout_Textures{ VK_NULL_HANDLE };
+        VkPipelineLayout m_PipelineLayout{ VK_NULL_HANDLE };
+        VkPipeline m_GraphicsPipeline{ VK_NULL_HANDLE };
+
+        std::vector<VkCommandBuffer> m_CommandBuffers;
+        std::vector<VkSemaphore> m_ImageAvailableSemaphores;
+        std::vector<VkSemaphore> m_RenderFinishedSemaphores;
+        std::vector<VkFence> m_InFlightFences;
+
+        std::vector<VkBuffer> m_UniformBuffers;
+        std::vector<VkDeviceMemory> m_UniformBuffersMemory;
+        std::vector<void*> m_UniformBuffersMapped;
+
+        VkDescriptorPool m_DescriptorPool;
+        std::vector<VkDescriptorSet> m_DescriptorSets;
+
+        VkImage m_DepthImage;
+        VkDeviceMemory m_DepthImageMemory;
+        VkImageView m_DepthImageView;
+
+        uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
+        VkFormat findDepthFormat();
+        VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features);
+
+        uint32_t m_CurrentFrame{ 0 };
+
+		bool& m_FramebufferResized;
+    };
+
+} // namespace QVR

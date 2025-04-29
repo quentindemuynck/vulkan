@@ -29,13 +29,13 @@ namespace QVR {
             vkDestroyCommandPool(m_Device, m_CommandPool, nullptr);
         }
 
+        // 4) Finally destroy the logical device itself
+        vkDestroyDevice(m_Device, nullptr);
+
         // 3) Destroy the surface (which was created with the instance)
         if (m_Surface != VK_NULL_HANDLE) {
             vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
         }
-
-        // 4) Finally destroy the logical device itself
-        vkDestroyDevice(m_Device, nullptr);
 	}
 
     void Device::createSurface(const Window& window) {

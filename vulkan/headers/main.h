@@ -52,6 +52,7 @@ namespace QVR
 		VulkanApp();
 
     private:
+		bool m_FramebufferResized = false;
 
         // main instance
         void initVulkan();
@@ -69,11 +70,6 @@ namespace QVR
 
 		// Framebuffers
 
-		static void framebufferResizeCallback(GLFWwindow* window, int width, int height)
-		{
-			auto app = reinterpret_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
-			app->m_FramebufferResized = true;
-		}
 
 		// command buffers
 		void createCommandBuffers();
@@ -132,7 +128,6 @@ namespace QVR
 		};
 
 
-		bool m_FramebufferResized = false;
 
 
 		Window* m_Window;
@@ -143,6 +138,8 @@ namespace QVR
 		std::vector<std::unique_ptr<QVR::Texture>>  m_Textures;
 		std::vector<std::unique_ptr<QVR::Material>> m_Materials;
 		std::vector<std::unique_ptr<QVR::Model>>    m_Models;
+
+
 
 		VkRenderPass m_RenderPass;
 		VkDescriptorSetLayout m_DescriptorSetLayout_UBO;
