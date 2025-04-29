@@ -6,6 +6,7 @@
 #include "Texture.h"
 #include "Mesh.h"
 #include "Instance.h"
+#include "SwapChain.h"
 
 namespace QVR {
     class VulkanAppl {

@@ -1,8 +1,39 @@
 #pragma once
+// 1) Tell Vulkan we need Win32?surface support
+#define VK_USE_PLATFORM_WIN32_KHR
+
+#define GLFW_INCLUDE_VULKAN
+#include <GLFW/glfw3.h>
+
+// 3) Expose the Win32 HWND/HINSTANCE
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+
+#include <vector>
+#include <optional>
+#include "helpers.h"
+
+#define GLM_FORCE_RADIANS
+#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+
+#include <chrono>
+
+#include "../src/core/Instance.h"
+#include "../src/core/Device.h"
+#include "../src/window/Window.h"
+#include "../src/core/SwapChain.h"
+#include "../src/render/TextureArrayManager.h"
+#include "../src/render/Material.h"
+#include "../src/render/Model.h"
+#include "../src/render/Texture.h"
+#include "../src/render/Mesh.h"
 #define NOMINMAX
 #include <stdexcept>
 #include <cstdlib>
-#include "main.h"
 #include <cstring>
 #include "helpers.h"
 #include <set>

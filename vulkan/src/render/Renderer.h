@@ -1,7 +1,29 @@
 #pragma once
+#pragma once
 
-#include "main.h"
+// Core Vulkan includes
+#define GLFW_INCLUDE_VULKAN
+#include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+
+#include <vector>
+#include <array>
+#include <unordered_map>
+#include <cstdint>
+#include <stdexcept>
+#include <chrono>
+#include <string>
+
+// GLM (for matrices, etc.)
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+// App-specific includes
 #include "helpers.h"
+#include "Device.h"
+#include "SwapChain.h"
+#include "Model.h"
 
 namespace QVR {
 
