@@ -23,14 +23,15 @@
 
 #include <chrono>
 
-#define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
-
 #include "../src/core/Instance.h"
 #include "../src/core/Device.h"
 #include "../src/window/Window.h"
 #include "../src/core/SwapChain.h"
 #include "../src/render/TextureArrayManager.h"
+#include "../src/render/Material.h"
+#include "../src/render/Model.h"
+#include "../src/render/Texture.h"
+#include "../src/render/Mesh.h"
 
 
 
@@ -85,14 +86,10 @@ namespace QVR
 		//Sync objs
 		void createSyncObjects();
 
-		//Vertex buffer
-		void createVertexBuffer();
 		void createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory);
 		void copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size);
 		uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
 
-		// Index buffer
-		void createIndexBuffer();
 
 		// Descriptor set
 		void createDescriptorSetLayout();
@@ -110,15 +107,14 @@ namespace QVR
 		VkFormat findDepthFormat();
 		bool hasStencilComponent(VkFormat format);
 
-		//Model
-
-		void loadModel();
 
         const uint32_t WIDTH = 800;
         const uint32_t HEIGHT = 600;
 
-		const std::string MODEL_PATH = "models/viking_room.obj";
-		const std::string TEXTURE_PATH = "textures/viking_room.png";
+
+		const std::vector<std::string> TEXTURE_PATHS = { "textures/viking_room.png"};
+		const std::vector<std::string> MODEL_PATHS = { "models/viking_room.obj" };
+
 
 		// Window
 		const std::vector<const char*> m_RequiredExtensions = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
@@ -148,12 +144,16 @@ namespace QVR
 		Instance m_Instance;
 		Device m_Device;
 		SwapChain m_SwapChain;
-		TextureArrayManager m_TextureArrayManager;
 
-
+		std::vector<std::unique_ptr<QVR::Texture>>  m_Textures;
+		std::vector<std::unique_ptr<QVR::Material>> m_Materials;
+		std::vector<std::unique_ptr<QVR::Model>>    m_Models;
 
 		VkRenderPass m_RenderPass;
-		VkDescriptorSetLayout m_DescriptorSetLayout;
+		VkDescriptorSetLayout m_DescriptorSetLayout_UBO;
+		VkDescriptorSetLayout m_DescriptorSetLayout_Textures;
+
+		
 		VkPipelineLayout m_PipelineLayout;
 		VkPipeline m_GraphicsPipeline;
 
@@ -164,11 +164,6 @@ namespace QVR
 		std::vector<VkSemaphore> m_RenderFinishedSemaphores;
 		std::vector <VkFence> m_InFlightFences;
 
-		VkBuffer m_VertexBuffer;
-		VkDeviceMemory m_VertexBufferMemory;
-
-		VkBuffer m_IndexBuffer;
-		VkDeviceMemory m_IndexBufferMemory;
 
 		std::vector<VkBuffer> m_UniformBuffers;
 		std::vector<VkDeviceMemory> m_UniformBuffersMemory;
@@ -182,11 +177,5 @@ namespace QVR
 		VkImageView m_DepthImageView;
 
 		uint32_t m_CurrentFrame{ 0 };
-
-		std::vector<Vertex> m_Vertices;
-
-		std::vector<uint32_t> m_Indices;
-
-
     };
 }

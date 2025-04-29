@@ -27,7 +27,7 @@ QVR::VulkanApp::VulkanApp()
      true                          // enable in debug
      #endif
  ), m_Device(m_Instance.get(), m_Window,m_ValidationLayers ,m_DeviceExtensions),
-	m_SwapChain(m_Device, m_Window), m_TextureArrayManager(m_Device)
+	m_SwapChain(m_Device, m_Window)
      {
         
     }
@@ -37,8 +37,33 @@ void QVR::VulkanApp::initVulkan()
 
 	createRenderPass();
 	createDescriptorSetLayout();
+    VkDescriptorSetLayout textureLayout = m_DescriptorSetLayout_Textures;
 	createGraphicsPipeline();
     createDepthResources();
+
+
+    for (auto& path : TEXTURE_PATHS) {
+        auto tex = std::make_unique<QVR::Texture>(m_Device);
+        tex->loadFromFile(path);
+        m_Textures.push_back(std::move(tex));
+    }
+
+    for (size_t i = 0; i < m_Textures.size(); ++i) 
+    {
+        auto mat = std::make_unique<QVR::Material>(m_Device, textureLayout);
+        // you can pass multiple textures here in the vector if you want arrays per?material
+        mat->setTextures({ m_Textures[i].get() });
+        m_Materials.push_back(std::move(mat));
+    }
+
+    // 4) load models and assign materials one?to?one
+    for (size_t i = 0; i < MODEL_PATHS.size(); ++i) {
+        auto mdl = std::make_unique<QVR::Model>(m_Device);
+        mdl->loadFromOBJ(MODEL_PATHS[i]);
+        mdl->setMaterial(m_Materials[i % m_Materials.size()].get());
+        m_Models.push_back(std::move(mdl));
+    }
+	
 
 	m_SwapChain.setDepthResources(&m_DepthImage, &m_DepthImageMemory, &m_DepthImageView);
 	m_SwapChain.createFramebuffers(m_RenderPass);
@@ -46,10 +71,6 @@ void QVR::VulkanApp::initVulkan()
         createDepthResources();
         });
 
-	m_TextureArrayManager.loadTextures({ TEXTURE_PATH });
-	loadModel();
-	createVertexBuffer();
-	createIndexBuffer();
 	createUniformBuffers();
 	createDescriptorPool();
 	createDescriptorSets();
@@ -70,19 +91,34 @@ void QVR::VulkanApp::mainLoop()
 }
 void QVR::VulkanApp::cleanup() 
 {
+    // models
+    for (auto& mdl : m_Models) {
+        mdl->cleanup();
+    }
+    m_Models.clear();
+
+    // materials
+    for (auto& mat : m_Materials) {
+        mat->cleanup();
+    }
+    m_Materials.clear();
+
+    // textures
+    for (auto& tex : m_Textures) {
+        tex->cleanup();
+    }
+    m_Textures.clear();
+
 	vkDestroyDescriptorPool(m_Device.logical(), m_DescriptorPool, nullptr);
 
-	vkDestroyDescriptorSetLayout(m_Device.logical(), m_DescriptorSetLayout, nullptr);
+	vkDestroyDescriptorSetLayout(m_Device.logical(), m_DescriptorSetLayout_Textures, nullptr);
+    vkDestroyDescriptorSetLayout(m_Device.logical(), m_DescriptorSetLayout_UBO, nullptr);
+
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
         vkDestroyBuffer(m_Device.logical(), m_UniformBuffers[i], nullptr);
         vkFreeMemory(m_Device.logical(), m_UniformBuffersMemory[i], nullptr);
     }
-	vkDestroyBuffer(m_Device.logical(), m_IndexBuffer, nullptr);
-	vkFreeMemory(m_Device.logical(), m_IndexBufferMemory, nullptr);
-
-	vkDestroyBuffer(m_Device.logical(), m_VertexBuffer, nullptr);
-	vkFreeMemory(m_Device.logical(), m_VertexBufferMemory, nullptr);
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
@@ -108,6 +144,7 @@ void QVR::VulkanApp::cleanup()
 
 void QVR::VulkanApp::createGraphicsPipeline()
 {
+
 	// Load shaders
 	auto vertShaderCode = readFile("shaders/shader.vert.spv");
 	auto fragShaderCode = readFile("shaders/shader.frag.spv");
@@ -232,16 +269,25 @@ void QVR::VulkanApp::createGraphicsPipeline()
     colorBlending.blendConstants[3] = 0.0f; // Optional
 
 	// Pipeline layout
-	VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
-    pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    pipelineLayoutInfo.setLayoutCount = 1; // Optional
-    pipelineLayoutInfo.pSetLayouts = &m_DescriptorSetLayout; // Optional
-    pipelineLayoutInfo.pushConstantRangeCount = 0; // Optional
-    pipelineLayoutInfo.pPushConstantRanges = nullptr; // Optional
+    std::array<VkDescriptorSetLayout, 2> setLayouts = {
+    m_DescriptorSetLayout_UBO,      // set = 0
+    m_DescriptorSetLayout_Textures  // set = 1
+    };
 
-	if (vkCreatePipelineLayout(m_Device.logical(), &pipelineLayoutInfo, nullptr, &m_PipelineLayout) != VK_SUCCESS) {
-		throw std::runtime_error("failed to create pipeline layout!");
-	}
+    VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+    pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    pipelineLayoutInfo.setLayoutCount = static_cast<uint32_t>(setLayouts.size());
+    pipelineLayoutInfo.pSetLayouts = setLayouts.data();
+    // no push constants here
+    if (vkCreatePipelineLayout(
+        m_Device.logical(),
+        &pipelineLayoutInfo,
+        nullptr,
+        &m_PipelineLayout
+    ) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to create pipeline layout!");
+    }
 
     VkPipelineDepthStencilStateCreateInfo depthStencil{};
     depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
@@ -388,62 +434,70 @@ void QVR::VulkanApp::createCommandBuffers()
 }
 
 
-void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex)
-{
-	VkCommandBufferBeginInfo beginInfo{};
-	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-	beginInfo.flags = 0; // Optional
-	beginInfo.pInheritanceInfo = nullptr; // Optional
+void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex) {
+    // 1) begin recording
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
+        throw std::runtime_error("failed to begin recording command buffer!");
+    }
 
-	if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
-		throw std::runtime_error("failed to begin recording command buffer!");
-	}
+    // 2) start render pass
+    VkRenderPassBeginInfo rpInfo{};
+    rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    rpInfo.renderPass = m_RenderPass;
+    rpInfo.framebuffer = m_SwapChain.getFramebuffers()[imageIndex];
+    rpInfo.renderArea.offset = { 0, 0 };
+    rpInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
+    std::array<VkClearValue, 2> clears{};
+    clears[0].color = { {0,0,0,1} };
+    clears[1].depthStencil = { 1.0f, 0 };
+    rpInfo.clearValueCount = static_cast<uint32_t>(clears.size());
+    rpInfo.pClearValues = clears.data();
 
-	VkRenderPassBeginInfo renderPassInfo{};
-	renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-	renderPassInfo.renderPass = m_RenderPass;
-	renderPassInfo.framebuffer = m_SwapChain.getFramebuffers()[imageIndex];
-	renderPassInfo.renderArea.offset = { 0, 0 };
-	renderPassInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
+    vkCmdBeginRenderPass(commandBuffer, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
 
-    std::array<VkClearValue, 2> clearValues{};
-    clearValues[0].color = { {0.0f, 0.0f, 0.0f, 1.0f} };
-    clearValues[1].depthStencil = { 1.0f, 0 };
+    // 3) bind pipeline
+    vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_GraphicsPipeline);
 
-    renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
-    renderPassInfo.pClearValues = clearValues.data();
+    // 4) bind UBO descriptor set (set=0)
+    vkCmdBindDescriptorSets(
+        commandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        m_PipelineLayout,
+        0,                            // first set = 0
+        1,
+        &m_DescriptorSets[m_CurrentFrame],
+        0, nullptr
+    );
 
-	vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_GraphicsPipeline);
+    // 5) set viewport + scissor
+    VkViewport vp{};
+    vp.x = 0;
+    vp.y = 0;
+    vp.width = float(m_SwapChain.getSwapChainExtent().width);
+    vp.height = float(m_SwapChain.getSwapChainExtent().height);
+    vp.minDepth = 0.0f;
+    vp.maxDepth = 1.0f;
+    vkCmdSetViewport(commandBuffer, 0, 1, &vp);
 
-	VkBuffer vertexBuffers[] = { m_VertexBuffer };
-	VkDeviceSize offsets[] = { 0 };
-	vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
+    VkRect2D sc{};
+    sc.offset = { 0,0 };
+    sc.extent = m_SwapChain.getSwapChainExtent();
+    vkCmdSetScissor(commandBuffer, 0, 1, &sc);
 
-	vkCmdBindIndexBuffer(commandBuffer, m_IndexBuffer, 0, VK_INDEX_TYPE_UINT32);
+    // 6) draw all models (each binds its own set=1 internally)
+    for (auto& mdl : m_Models) {
+        mdl->draw(commandBuffer, m_PipelineLayout);
+    }
 
-
-	VkViewport viewport{};
-	viewport.x = 0.0f;
-	viewport.y = 0.0f;
-	viewport.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
-	viewport.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
-	viewport.minDepth = 0.0f;
-	viewport.maxDepth = 1.0f;
-	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
-
-	VkRect2D scissor{};
-	scissor.offset = { 0, 0 };
-	scissor.extent = m_SwapChain.getSwapChainExtent();
-	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
-
-    vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, 1, &m_DescriptorSets[m_CurrentFrame], 0, nullptr);
-	vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(m_Indices.size()), 1, 0, 0, 0);
-	vkCmdEndRenderPass(commandBuffer);
-	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
-		throw std::runtime_error("failed to record command buffer!");
-	}
+    // 7) finish
+    vkCmdEndRenderPass(commandBuffer);
+    if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
+        throw std::runtime_error("failed to record command buffer!");
+    }
 }
+
 
 // Drawing 
 
@@ -547,26 +601,7 @@ void QVR::VulkanApp::createSyncObjects()
 
 // Vertex buffer
 
-void QVR::VulkanApp::createVertexBuffer()
-{
-    VkDeviceSize bufferSize = sizeof(m_Vertices[0]) * m_Vertices.size();
-    VkBuffer stagingBuffer;
 
-    VkDeviceMemory stagingBufferMemory;
-    createBuffer(bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, stagingBuffer, stagingBufferMemory);
-
-    void* data;
-    vkMapMemory(m_Device.logical(), stagingBufferMemory, 0, bufferSize, 0, &data);
-    memcpy(data, m_Vertices.data(), (size_t)bufferSize);
-    vkUnmapMemory(m_Device.logical(), stagingBufferMemory);
-
-    createBuffer(bufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_VertexBuffer, m_VertexBufferMemory);
-
-	copyBuffer(stagingBuffer, m_VertexBuffer, bufferSize);
-
-	vkDestroyBuffer(m_Device.logical(), stagingBuffer, nullptr);
-	vkFreeMemory(m_Device.logical(), stagingBufferMemory, nullptr);
-}
 
 void QVR::VulkanApp::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory) 
 {
@@ -647,56 +682,63 @@ uint32_t QVR::VulkanApp::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFla
 	throw std::runtime_error("failed to find suitable memory type!");
 }
 
-// Index buffer
-
-void QVR::VulkanApp::createIndexBuffer()
-{
-	VkDeviceSize bufferSize = sizeof(m_Indices[0]) * m_Indices.size();
-	VkBuffer stagingBuffer;
-	VkDeviceMemory stagingBufferMemory;
-	createBuffer(bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, stagingBuffer, stagingBufferMemory);
-	void* data;
-	vkMapMemory(m_Device.logical(), stagingBufferMemory, 0, bufferSize, 0, &data);
-	memcpy(data, m_Indices.data(), (size_t)bufferSize);
-	vkUnmapMemory(m_Device.logical(), stagingBufferMemory);
-	createBuffer(bufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_IndexBuffer, m_IndexBufferMemory);
-	copyBuffer(stagingBuffer, m_IndexBuffer, bufferSize);
-	vkDestroyBuffer(m_Device.logical(), stagingBuffer, nullptr);
-	vkFreeMemory(m_Device.logical(), stagingBufferMemory, nullptr);
-}
-
 // Descriptor set
 void QVR::VulkanApp::createDescriptorSetLayout()
 {
-    VkDescriptorSetLayoutBinding uboLayoutBinding{};
-    uboLayoutBinding.binding = 0;
-    uboLayoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    uboLayoutBinding.descriptorCount = 1;
+    // in VulkanApp::createDescriptorSetLayouts()
+    VkDescriptorSetLayoutBinding uboBinding{};
+    uboBinding.binding = 0;
+    uboBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    uboBinding.descriptorCount = 1;
+    uboBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
 
-    uboLayoutBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-	uboLayoutBinding.pImmutableSamplers = nullptr; // Optional
+    VkDescriptorSetLayoutCreateInfo uboLayoutInfo{};
+    uboLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    uboLayoutInfo.bindingCount = 1;
+    uboLayoutInfo.pBindings = &uboBinding;
 
-    VkDescriptorSetLayoutBinding samplerLayoutBinding{};
-    samplerLayoutBinding.binding = 1;
-    samplerLayoutBinding.descriptorCount = 1;
-    samplerLayoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    samplerLayoutBinding.pImmutableSamplers = nullptr;
-    samplerLayoutBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    vkCreateDescriptorSetLayout(
+        m_Device.logical(),
+        &uboLayoutInfo,
+        nullptr,
+        &m_DescriptorSetLayout_UBO
+    );
 
-    std::array<VkDescriptorSetLayoutBinding, 2> bindings = { uboLayoutBinding, samplerLayoutBinding };
+    VkDescriptorSetLayoutBinding samplerBinding{};
+    samplerBinding.binding = 0;  // binding 0 _within_ set 1
+    samplerBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    samplerBinding.descriptorCount = 1;
+    samplerBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
-	VkDescriptorSetLayoutCreateInfo layoutInfo{};
-	layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-	layoutInfo.bindingCount = 2;
-	layoutInfo.pBindings = bindings.data();
-	if (vkCreateDescriptorSetLayout(m_Device.logical(), &layoutInfo, nullptr, &m_DescriptorSetLayout) != VK_SUCCESS) {
-		throw std::runtime_error("failed to create descriptor set layout!");
-	}
+    VkDescriptorSetLayoutCreateInfo texLayoutInfo{};
+    texLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    texLayoutInfo.bindingCount = 1;
+    texLayoutInfo.pBindings = &samplerBinding;
 
-    VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
-    pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    pipelineLayoutInfo.setLayoutCount = 1;
-    pipelineLayoutInfo.pSetLayouts = &m_DescriptorSetLayout;
+    vkCreateDescriptorSetLayout(
+        m_Device.logical(),
+        &texLayoutInfo,
+        nullptr,
+        &m_DescriptorSetLayout_Textures
+    );
+
+    std::array<VkDescriptorSetLayout, 2> layouts = {
+  m_DescriptorSetLayout_UBO,       // set 0
+  m_DescriptorSetLayout_Textures   // set 1
+    };
+
+    VkPipelineLayoutCreateInfo pplInfo{};
+    pplInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    pplInfo.setLayoutCount = 2;
+    pplInfo.pSetLayouts = layouts.data();
+
+    vkCreatePipelineLayout(
+        m_Device.logical(),
+        &pplInfo,
+        nullptr,
+        &m_PipelineLayout
+    );
+
 }
 
 void QVR::VulkanApp::createUniformBuffers()
@@ -732,50 +774,52 @@ void QVR::VulkanApp::createDescriptorPool()
 
 void QVR::VulkanApp::createDescriptorSets()
 {
-	std::vector<VkDescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT, m_DescriptorSetLayout);
-	VkDescriptorSetAllocateInfo allocInfo{};
-	allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-	allocInfo.descriptorPool = m_DescriptorPool;
-	allocInfo.descriptorSetCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
-	allocInfo.pSetLayouts = layouts.data();
+    // 1) Allocate one UBO descriptor?set per frame (set = 0)
+    std::vector<VkDescriptorSetLayout> layouts(
+        MAX_FRAMES_IN_FLIGHT,
+        m_DescriptorSetLayout_UBO  // this is your set?0 layout (only the UBO binding)
+    );
 
-	m_DescriptorSets.resize(MAX_FRAMES_IN_FLIGHT);
-	if (vkAllocateDescriptorSets(m_Device.logical(), &allocInfo, m_DescriptorSets.data()) != VK_SUCCESS) {
-		throw std::runtime_error("failed to allocate descriptor sets!");
-	}
+    VkDescriptorSetAllocateInfo allocInfo{};
+    allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocInfo.descriptorPool = m_DescriptorPool;           // pool created for UBOs only
+    allocInfo.descriptorSetCount = static_cast<uint32_t>(layouts.size());
+    allocInfo.pSetLayouts = layouts.data();
 
-	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+    m_DescriptorSets.resize(MAX_FRAMES_IN_FLIGHT);
+    if (vkAllocateDescriptorSets(
+        m_Device.logical(),
+        &allocInfo,
+        m_DescriptorSets.data()
+    ) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to allocate UBO descriptor sets!");
+    }
+
+    // 2) Write only the uniform buffer (binding 0) into each set
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
         VkDescriptorBufferInfo bufferInfo{};
         bufferInfo.buffer = m_UniformBuffers[i];
         bufferInfo.offset = 0;
         bufferInfo.range = sizeof(UniformBufferObject);
 
-        VkDescriptorImageInfo imageInfo{};
-        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        imageInfo.imageView = m_TextureArrayManager.getImageInfo(0).imageView;
-        imageInfo.sampler = m_TextureArrayManager.getImageInfo(0).sampler;
+        VkWriteDescriptorSet uboWrite{};
+        uboWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        uboWrite.dstSet = m_DescriptorSets[i];
+        uboWrite.dstBinding = 0;                                // binding 0 in set 0
+        uboWrite.dstArrayElement = 0;
+        uboWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        uboWrite.descriptorCount = 1;
+        uboWrite.pBufferInfo = &bufferInfo;
 
-        std::array<VkWriteDescriptorSet, 2> descriptorWrites{};
-
-        descriptorWrites[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        descriptorWrites[0].dstSet = m_DescriptorSets[i];
-        descriptorWrites[0].dstBinding = 0;
-        descriptorWrites[0].dstArrayElement = 0;
-        descriptorWrites[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        descriptorWrites[0].descriptorCount = 1;
-        descriptorWrites[0].pBufferInfo = &bufferInfo;
-
-        descriptorWrites[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        descriptorWrites[1].dstSet = m_DescriptorSets[i];
-        descriptorWrites[1].dstBinding = 1;
-        descriptorWrites[1].dstArrayElement = 0;
-        descriptorWrites[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        descriptorWrites[1].descriptorCount = 1;
-        descriptorWrites[1].pImageInfo = &imageInfo;
-
-        vkUpdateDescriptorSets(m_Device.logical(), static_cast<uint32_t>(descriptorWrites.size()), descriptorWrites.data(), 0, nullptr);
-	}
+        vkUpdateDescriptorSets(
+            m_Device.logical(),
+            1, &uboWrite,
+            0, nullptr
+        );
+    }
 }
+
 
 void QVR::VulkanApp::updateUniformBuffer(uint32_t currentImage)
 {
@@ -825,49 +869,6 @@ bool QVR::VulkanApp::hasStencilComponent(VkFormat format)
 	return format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_D32_SFLOAT_S8_UINT;
 }
 
-void QVR::VulkanApp::loadModel()
-{
-    tinyobj::attrib_t attrib;
-    std::vector<tinyobj::shape_t> shapes;
-    std::vector<tinyobj::material_t> materials;
-    std::string warn, err;
-
-    if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, MODEL_PATH.c_str())) {
-        throw std::runtime_error(warn + err);
-    }
-
-    std::unordered_map<Vertex, uint32_t> uniqueVertices{};
-
-    for (const auto& shape : shapes) {
-        for (const auto& index : shape.mesh.indices) 
-        {
-            Vertex vertex{};
-
-            vertex.pos = 
-            {
-                attrib.vertices[3 * index.vertex_index + 0],
-                attrib.vertices[3 * index.vertex_index + 1],
-                attrib.vertices[3 * index.vertex_index + 2]
-            };
-
-            vertex.texCoord = 
-            {
-                attrib.texcoords[2 * index.texcoord_index + 0],
-                1.0f - attrib.texcoords[2 * index.texcoord_index + 1]
-            };
-
-            vertex.color = { 1.0f, 1.0f, 1.0f };
-
-            if (uniqueVertices.count(vertex) == 0) {
-                uniqueVertices[vertex] = static_cast<uint32_t>(m_Vertices.size());
-                m_Vertices.push_back(vertex);
-            }
-
-            m_Indices.push_back(uniqueVertices[vertex]);
-        }
-  
-    }
-}
 
 VkFormat QVR::VulkanApp::findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features)
 {
