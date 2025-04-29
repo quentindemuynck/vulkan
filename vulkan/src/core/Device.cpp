@@ -21,12 +21,22 @@ namespace QVR {
     }
 
     Device::~Device() {
-        vkDestroyDevice(m_Device, nullptr);
+        // 1) Make sure the GPU is completely done
+        vkDeviceWaitIdle(m_Device);
+
+        // 2) Tear down any pools, queues, etc that used m_Device
+        if (m_CommandPool != VK_NULL_HANDLE) {
+            vkDestroyCommandPool(m_Device, m_CommandPool, nullptr);
+        }
+
+        // 3) Destroy the surface (which was created with the instance)
         if (m_Surface != VK_NULL_HANDLE) {
             vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
         }
-        vkDestroyCommandPool(m_Device, m_CommandPool, nullptr);
-    }
+
+        // 4) Finally destroy the logical device itself
+        vkDestroyDevice(m_Device, nullptr);
+	}
 
     void Device::createSurface(const Window& window) {
         if (glfwCreateWindowSurface(m_Instance, window.get(), nullptr, &m_Surface) != VK_SUCCESS) {
