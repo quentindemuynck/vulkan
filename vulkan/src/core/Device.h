@@ -38,10 +38,30 @@ namespace QVR {
 		VkSurfaceKHR     surface() const noexcept { return m_Surface; }
         QueueFamilyIndices getQueueFamilies() const noexcept { return m_Indices; }
 
+		void CreateCommandPool();
+		VkCommandPool commandPool() const noexcept { return m_CommandPool; }
+        VkCommandBuffer beginSingleTimeCommands();
+        void endSingleTimeCommands(VkCommandBuffer commandBuffer);
+
         bool isDeviceSuitable(VkPhysicalDevice device) const;
         SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device) const;
         QueueFamilyIndices   findQueueFamilies(VkPhysicalDevice device) const;
 
+        void createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties,
+            VkBuffer& buffer, VkDeviceMemory& bufferMemory);
+
+        void createImage(uint32_t width, uint32_t height, VkFormat format,
+            VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties,
+            VkImage& image, VkDeviceMemory& imageMemory);
+
+        VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlagBits aspectBits);
+
+        void transitionImageLayout(VkImage image, VkFormat format,
+            VkImageLayout oldLayout, VkImageLayout newLayout);
+
+        void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
+
+		uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
 
 
     private:
@@ -51,6 +71,8 @@ namespace QVR {
         void                 createLogicalDevice();
 
         const VkInstance m_Instance;
+
+        VkCommandPool m_CommandPool{ VK_NULL_HANDLE };
         VkSurfaceKHR             m_Surface{ VK_NULL_HANDLE };
         VkPhysicalDevice         m_PhysicalDevice{ VK_NULL_HANDLE };
         VkDevice                 m_Device{ VK_NULL_HANDLE };

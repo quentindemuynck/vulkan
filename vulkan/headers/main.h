@@ -30,6 +30,7 @@
 #include "../src/core/Device.h"
 #include "../src/window/Window.h"
 #include "../src/core/SwapChain.h"
+#include "../src/render/TextureArrayManager.h"
 
 
 
@@ -77,8 +78,7 @@ namespace QVR
 		void createCommandPool();
 		void createCommandBuffers();
 		void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
-		VkCommandBuffer beginSingleTimeCommands();
-		void endSingleTimeCommands(VkCommandBuffer commandBuffer);
+
 
         // Draw
 		void drawFrame();
@@ -103,15 +103,6 @@ namespace QVR
 		void createDescriptorSets();
 
 		void updateUniformBuffer(uint32_t currentImage);
-
-		// Image loader
-		void createTextureImage();
-		void createImage(uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage& image, VkDeviceMemory& imageMemory);
-		void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout);
-		void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
-		void createTextureImageView();
-		void createTextureSampler();
-
 
 		VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features);
 
@@ -158,6 +149,8 @@ namespace QVR
 		Instance m_Instance;
 		Device m_Device;
 		SwapChain m_SwapChain;
+		TextureArrayManager m_TextureArrayManager;
+
 
 
 		VkRenderPass m_RenderPass;
@@ -185,11 +178,6 @@ namespace QVR
 
 		VkDescriptorPool m_DescriptorPool;
 		std::vector<VkDescriptorSet> m_DescriptorSets;
-
-		VkImage m_TextureImage;
-		VkDeviceMemory m_TextureImageMemory;
-		VkImageView m_TextureImageView;
-		VkSampler m_TextureSampler;
 
 		VkImage m_DepthImage;
 		VkDeviceMemory m_DepthImageMemory;

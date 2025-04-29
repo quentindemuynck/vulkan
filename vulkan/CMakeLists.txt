@@ -62,7 +62,7 @@ FetchContent_MakeAvailable(vma)
 set(SOURCES
     src/main.cpp
     src/resources/ModelLoader.cpp
- "src/core/Instance.cpp" "src/window/Window.cpp" "src/core/Device.cpp" "src/core/SwapChain.h" "src/core/SwapChain.cpp")
+ "src/core/Instance.cpp" "src/window/Window.cpp" "src/core/Device.cpp" "src/core/SwapChain.h" "src/core/SwapChain.cpp" "src/render/TextureArrayManager.cpp")
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 # includes for your code + third-party libs
