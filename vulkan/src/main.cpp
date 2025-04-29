@@ -101,6 +101,10 @@ void QVR::VulkanApp::cleanup()
 	vkDestroyPipelineLayout(m_Device.logical(), m_PipelineLayout, nullptr);
 	vkDestroyRenderPass(m_Device.logical(), m_RenderPass, nullptr);
 
+    vkDestroyImageView(m_Device.logical(), m_DepthImageView, nullptr);
+    vkDestroyImage(m_Device.logical(), m_DepthImage, nullptr);
+    vkFreeMemory(m_Device.logical(), m_DepthImageMemory, nullptr);
+
 
 	glfwTerminate();
 }
@@ -517,13 +521,6 @@ void QVR::VulkanApp::drawFrame()
     vkResetFences(m_Device.logical(), 1, &m_InFlightFences[m_CurrentFrame]);
 
 	vkResetCommandBuffer(m_CommandBuffers[m_CurrentFrame], 0);
-
-    std::cerr
-        << " imageIndex=" << imageIndex
-        << " currentFrame=" << m_CurrentFrame
-        << " descCount=" << m_DescriptorSets.size()
-        << " uboCount=" << m_UniformBuffersMapped.size()
-        << "\n";
 
     recordCommandBuffer(m_CommandBuffers[m_CurrentFrame], imageIndex);
 
