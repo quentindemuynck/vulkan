@@ -26,21 +26,21 @@ QVR::VulkanApp::VulkanApp()
      #else
      true                          // enable in debug
      #endif
- ), m_Device(m_Instance.get(), m_Window,m_ValidationLayers ,m_DeviceExtensions)
+ ), m_Device(m_Instance.get(), m_Window,m_ValidationLayers ,m_DeviceExtensions),
+	m_SwapChain(m_Device, m_Window)
      {
         
     }
 
 void QVR::VulkanApp::initVulkan() 
 {
-	createSwapChain();
-	createImageViews();
+
 	createRenderPass();
 	createDescriptorSetLayout();
 	createGraphicsPipeline();
     createDepthResources();
 
-	createFramebuffers();
+	m_SwapChain.createFramebuffers(m_RenderPass, m_DepthImageView);
     createCommandPool();
 	createTextureImage();
 	createTextureImageView();
@@ -66,8 +66,6 @@ void QVR::VulkanApp::mainLoop()
 }
 void QVR::VulkanApp::cleanup() 
 {
-
-	cleanupSwapChain();
 
 	vkDestroySampler(m_Device.logical(), m_TextureSampler, nullptr);
 
@@ -107,162 +105,6 @@ void QVR::VulkanApp::cleanup()
 	glfwTerminate();
 }
 
-
-VkSurfaceFormatKHR QVR::VulkanApp::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
-{
-    for (const auto& availableFormat : availableFormats) {
-        if (availableFormat.format == VK_FORMAT_B8G8R8A8_SRGB && availableFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
-            return availableFormat;
-        }
-    }
-
-    return availableFormats[0];
-}
-
-VkPresentModeKHR QVR::VulkanApp::chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
-{
-	for (const auto& availablePresentMode : availablePresentModes) {
-		if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR) {
-			return availablePresentMode;
-		}
-	}
-
-	// If mailbox is not available, use FIFO (always available)
-	return VK_PRESENT_MODE_FIFO_KHR;
-}
-
-VkExtent2D QVR::VulkanApp::chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities)
-{
-    if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) 
-    {
-        return capabilities.currentExtent;
-    }
-    else 
-    {
-        int width, height;
-        glfwGetFramebufferSize(m_Window.get(), &width, &height);
-
-        VkExtent2D actualExtent = {
-            static_cast<uint32_t>(width),
-            static_cast<uint32_t>(height)
-        };
-
-        actualExtent.width = std::clamp(actualExtent.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
-        actualExtent.height = std::clamp(actualExtent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
-
-        return actualExtent;
-    }
-}
-
-void QVR::VulkanApp::createSwapChain()
-{
-    SwapChainSupportDetails swapChainSupport = m_Device.querySwapChainSupport(m_Device.physical());
-    
-	// 1) Choose the best format, present mode and extent
-    VkSurfaceFormatKHR surfaceFormat = chooseSwapSurfaceFormat(swapChainSupport.formats);
-    VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes);
-    VkExtent2D extent = chooseSwapExtent(swapChainSupport.capabilities);
-
-	// 2) Choose the number of images
-    uint32_t imageCount = swapChainSupport.capabilities.minImageCount;
-
-	if (swapChainSupport.capabilities.maxImageCount > 0 && imageCount > swapChainSupport.capabilities.maxImageCount) {
-		imageCount = swapChainSupport.capabilities.maxImageCount;
-	}
-
-    VkSwapchainCreateInfoKHR createInfo{};
-    createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-    createInfo.surface = m_Device.surface();
-
-    createInfo.minImageCount = imageCount;
-    createInfo.imageFormat = surfaceFormat.format;
-    createInfo.imageColorSpace = surfaceFormat.colorSpace;
-    createInfo.imageExtent = extent;
-    createInfo.imageArrayLayers = 1;
-    createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-
-	// 3) Choose the queue families
-    QueueFamilyIndices indices = m_Device.findQueueFamilies(m_Device.physical());
-    uint32_t queueFamilyIndices[] = { indices.graphicsFamily.value(), indices.presentFamily.value() };
-
-    if (indices.graphicsFamily != indices.presentFamily) {
-        createInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
-        createInfo.queueFamilyIndexCount = 2;
-        createInfo.pQueueFamilyIndices = queueFamilyIndices;
-    }
-    else {
-        createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        createInfo.queueFamilyIndexCount = 0; // Optional
-        createInfo.pQueueFamilyIndices = nullptr; // Optional
-    }
-
-    createInfo.preTransform = swapChainSupport.capabilities.currentTransform;
-    createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-
-	createInfo.presentMode = presentMode;
-	createInfo.clipped = VK_TRUE;
-    createInfo.oldSwapchain = VK_NULL_HANDLE;
-
-	// 4) Create the swapchain
-	if (vkCreateSwapchainKHR(m_Device.logical(), &createInfo, nullptr, &m_SwapChain) != VK_SUCCESS) {
-		throw std::runtime_error("failed to create swap chain!");
-	}
-
-	// 5) Retrieve the images
-	vkGetSwapchainImagesKHR(m_Device.logical(), m_SwapChain, &imageCount, nullptr);
-	m_SwapChainImages.resize(imageCount);
-	vkGetSwapchainImagesKHR(m_Device.logical(), m_SwapChain, &imageCount, m_SwapChainImages.data());
-
-	// 6) Store the format and extent
-	m_SwapChainImageFormat = surfaceFormat.format;
-	m_SwapChainExtent = extent;
-}
-
-void QVR::VulkanApp::recreateSwapChain()
-{
-    //Window is minimized so pause
-    int width = 0, height = 0;
-    glfwGetFramebufferSize(m_Window.get(), &width, &height);
-    while (width == 0 || height == 0) {
-        glfwGetFramebufferSize(m_Window.get(), &width, &height);
-        glfwWaitEvents();
-    }
-
-    vkDeviceWaitIdle(m_Device.logical());
-
-	cleanupSwapChain();
-
-	createSwapChain();
-	createImageViews();
-	createDepthResources();
-	createFramebuffers();
-
-}
-
-void QVR::VulkanApp::createImageViews()
-{    
-    // Make sure we have exactly as many VkImageView slots as VkImage images:
-    m_SwapChainImageViews.resize(m_SwapChainImages.size());
-    for (size_t i = 0; i < m_SwapChainImages.size(); i++)
-    {
-		m_SwapChainImageViews[i] = createImageView(m_SwapChainImages[i], m_SwapChainImageFormat, VK_IMAGE_ASPECT_COLOR_BIT);
-    }
-}
-
-void QVR::VulkanApp::cleanupSwapChain()
-{
-	vkDestroyImageView(m_Device.logical(), m_DepthImageView, nullptr);
-	vkDestroyImage(m_Device.logical(), m_DepthImage, nullptr);
-	vkFreeMemory(m_Device.logical(), m_DepthImageMemory, nullptr);
-
-	for (auto framebuffer : m_SwapChainFramebuffers) {
-		vkDestroyFramebuffer(m_Device.logical(), framebuffer, nullptr);
-	}
-	for (auto imageView : m_SwapChainImageViews) {
-		vkDestroyImageView(m_Device.logical(), imageView, nullptr);
-	}
-	vkDestroySwapchainKHR(m_Device.logical(), m_SwapChain, nullptr);
-}
 
 //Graphics
 
@@ -325,15 +167,15 @@ void QVR::VulkanApp::createGraphicsPipeline()
 	VkViewport viewport{};
 	viewport.x = 0.0f;
 	viewport.y = 0.0f;
-	viewport.width = static_cast<float>(m_SwapChainExtent.width);
-	viewport.height = static_cast<float>(m_SwapChainExtent.height);
+	viewport.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
+	viewport.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
 	viewport.minDepth = 0.0f;
 	viewport.maxDepth = 1.0f;
 
 	//Cuts out the rest of the screen
 	VkRect2D scissor{};
 	scissor.offset = { 0, 0 };
-	scissor.extent = m_SwapChainExtent;
+	scissor.extent = m_SwapChain.getSwapChainExtent();
 
 	VkPipelineViewportStateCreateInfo viewportState{};
 	viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -466,7 +308,7 @@ VkShaderModule QVR::VulkanApp::createShaderModule(const std::vector<char>& code)
 void QVR::VulkanApp::createRenderPass()
 {
     VkAttachmentDescription colorAttachment{};
-    colorAttachment.format = m_SwapChainImageFormat;
+    colorAttachment.format = m_SwapChain.getSwapChainImageFormat();
     colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
 
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
@@ -528,29 +370,6 @@ void QVR::VulkanApp::createRenderPass()
 	}
 }
 
-void QVR::VulkanApp::createFramebuffers()
-{
-    m_SwapChainFramebuffers.resize(m_SwapChainImageViews.size());
-    for (size_t i = 0; i < m_SwapChainImageViews.size(); i++) {
-        std::array<VkImageView, 2> attachments = {
-            m_SwapChainImageViews[i],
-            m_DepthImageView
-        };
-
-        VkFramebufferCreateInfo framebufferInfo{};
-        framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        framebufferInfo.renderPass = m_RenderPass;
-        framebufferInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
-        framebufferInfo.pAttachments = attachments.data();
-        framebufferInfo.width = m_SwapChainExtent.width;
-        framebufferInfo.height = m_SwapChainExtent.height;
-        framebufferInfo.layers = 1;
-        if (vkCreateFramebuffer(m_Device.logical(), &framebufferInfo, nullptr, &m_SwapChainFramebuffers[i]) != VK_SUCCESS) {
-            throw std::runtime_error("failed to create framebuffer!");
-        }
-    }
-}
-
 
 
 void QVR::VulkanApp::createCommandPool()
@@ -599,9 +418,9 @@ void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t
 	VkRenderPassBeginInfo renderPassInfo{};
 	renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
 	renderPassInfo.renderPass = m_RenderPass;
-	renderPassInfo.framebuffer = m_SwapChainFramebuffers[imageIndex];
+	renderPassInfo.framebuffer = m_SwapChain.getFramebuffers()[imageIndex];
 	renderPassInfo.renderArea.offset = { 0, 0 };
-	renderPassInfo.renderArea.extent = m_SwapChainExtent;
+	renderPassInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
 
     std::array<VkClearValue, 2> clearValues{};
     clearValues[0].color = { {0.0f, 0.0f, 0.0f, 1.0f} };
@@ -623,18 +442,18 @@ void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t
 	VkViewport viewport{};
 	viewport.x = 0.0f;
 	viewport.y = 0.0f;
-	viewport.width = static_cast<float>(m_SwapChainExtent.width);
-	viewport.height = static_cast<float>(m_SwapChainExtent.height);
+	viewport.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
+	viewport.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
 	viewport.minDepth = 0.0f;
 	viewport.maxDepth = 1.0f;
 	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
 
 	VkRect2D scissor{};
 	scissor.offset = { 0, 0 };
-	scissor.extent = m_SwapChainExtent;
+	scissor.extent = m_SwapChain.getSwapChainExtent();
 	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
-    vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, 1, &m_DescriptorSets[imageIndex], 0, nullptr);
+    vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, 1, &m_DescriptorSets[m_CurrentFrame], 0, nullptr);
 	vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(m_Indices.size()), 1, 0, 0, 0);
 	vkCmdEndRenderPass(commandBuffer);
 	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
@@ -685,10 +504,10 @@ void QVR::VulkanApp::drawFrame()
 
 	// Acquire next image
 	uint32_t imageIndex;
-    VkResult result = vkAcquireNextImageKHR(m_Device.logical(), m_SwapChain, UINT64_MAX, m_ImageAvailableSemaphores[m_CurrentFrame], VK_NULL_HANDLE, &imageIndex);
+    VkResult result = vkAcquireNextImageKHR(m_Device.logical(), m_SwapChain.getSwapChain(), UINT64_MAX, m_ImageAvailableSemaphores[m_CurrentFrame], VK_NULL_HANDLE, &imageIndex);
 
 	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-		recreateSwapChain();
+		m_SwapChain.recreate(m_RenderPass, m_DepthImageView);
 		return;
 	}
 	else if (result != VK_SUCCESS) {
@@ -697,12 +516,18 @@ void QVR::VulkanApp::drawFrame()
     
     vkResetFences(m_Device.logical(), 1, &m_InFlightFences[m_CurrentFrame]);
 
-
-
 	vkResetCommandBuffer(m_CommandBuffers[m_CurrentFrame], 0);
+
+    std::cerr
+        << " imageIndex=" << imageIndex
+        << " currentFrame=" << m_CurrentFrame
+        << " descCount=" << m_DescriptorSets.size()
+        << " uboCount=" << m_UniformBuffersMapped.size()
+        << "\n";
+
     recordCommandBuffer(m_CommandBuffers[m_CurrentFrame], imageIndex);
 
-	updateUniformBuffer(imageIndex);
+	updateUniformBuffer(m_CurrentFrame);
 
 	VkSubmitInfo submitInfo{};
 	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -731,7 +556,7 @@ void QVR::VulkanApp::drawFrame()
 	presentInfo.waitSemaphoreCount = 1;
 	presentInfo.pWaitSemaphores = signalSemaphores;
 
-	VkSwapchainKHR swapChains[] = { m_SwapChain };
+	VkSwapchainKHR swapChains[] = { m_SwapChain.getSwapChain()};
 	presentInfo.swapchainCount = 1;
 	presentInfo.pSwapchains = swapChains;
 	presentInfo.pImageIndices = &imageIndex;
@@ -742,7 +567,7 @@ void QVR::VulkanApp::drawFrame()
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_FramebufferResized) 
     {
 		m_FramebufferResized = false;
-		recreateSwapChain();
+		m_SwapChain.recreate(m_RenderPass, m_DepthImageView);
 	}
 	else if (result != VK_SUCCESS) {
 		throw std::runtime_error("failed to present swap chain image!");
@@ -1019,7 +844,7 @@ void QVR::VulkanApp::updateUniformBuffer(uint32_t currentImage)
 
     ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
 
-    ubo.proj = glm::perspective(glm::radians(45.0f), m_SwapChainExtent.width / (float)m_SwapChainExtent.height, 0.1f, 10.0f);
+    ubo.proj = glm::perspective(glm::radians(45.0f), m_SwapChain.getSwapChainExtent().width / (float)m_SwapChain.getSwapChainExtent().height, 0.1f, 10.0f);
 
 	ubo.proj[1][1] *= -1; // Invert Y axis
 
@@ -1178,30 +1003,11 @@ void QVR::VulkanApp::copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t 
 	endSingleTimeCommands(commandBuffer);
 }
 
-VkImageView QVR::VulkanApp::createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags)
-{
-	VkImageViewCreateInfo viewInfo{};
-	viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-	viewInfo.image = image;
-	viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-	viewInfo.format = format;
-	viewInfo.subresourceRange.aspectMask = aspectFlags;
-	viewInfo.subresourceRange.baseMipLevel = 0;
-	viewInfo.subresourceRange.levelCount = 1;
-	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount = 1;
 
-    VkImageView imageView;
-	if (vkCreateImageView(m_Device.logical(), &viewInfo, nullptr, &imageView) != VK_SUCCESS) {
-		throw std::runtime_error("failed to create texture image view!");
-	}
-
-	return imageView;
-}
 
 void QVR::VulkanApp::createTextureImageView()
 {
-	m_TextureImageView = createImageView(m_TextureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT);
+	m_TextureImageView = createImageView(m_Device.logical(), m_TextureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT);
 }
 
 void QVR::VulkanApp::createTextureSampler()
@@ -1233,8 +1039,8 @@ void QVR::VulkanApp::createTextureSampler()
 void QVR::VulkanApp::createDepthResources()
 {
 	VkFormat depthFormat = findDepthFormat();
-	createImage(m_SwapChainExtent.width, m_SwapChainExtent.height, depthFormat, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_DepthImage, m_DepthImageMemory);
-	m_DepthImageView = createImageView(m_DepthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
+	createImage(m_SwapChain.getSwapChainExtent().width, m_SwapChain.getSwapChainExtent().height, depthFormat, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_DepthImage, m_DepthImageMemory);
+	m_DepthImageView = createImageView(m_Device.logical(), m_DepthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
 }
 
 VkFormat QVR::VulkanApp::findDepthFormat()

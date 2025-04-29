@@ -29,6 +29,7 @@
 #include "../src/core/Instance.h"
 #include "../src/core/Device.h"
 #include "../src/window/Window.h"
+#include "../src/core/SwapChain.h"
 
 
 
@@ -56,14 +57,6 @@ namespace QVR
         void cleanup();
 
 
-        // Swapchain
-		VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
-		VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
-		VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
-		void createSwapChain();
-		void recreateSwapChain();
-		void createImageViews();
-		void cleanupSwapChain();
         // Graphic pipeline
 
 		void createGraphicsPipeline();
@@ -73,7 +66,7 @@ namespace QVR
 		void createRenderPass();
 
 		// Framebuffers
-		void createFramebuffers();
+
 		static void framebufferResizeCallback(GLFWwindow* window, int width, int height)
 		{
 			auto app = reinterpret_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
@@ -116,7 +109,6 @@ namespace QVR
 		void createImage(uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage& image, VkDeviceMemory& imageMemory);
 		void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout);
 		void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
-		VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags);
 		void createTextureImageView();
 		void createTextureSampler();
 
@@ -153,7 +145,7 @@ namespace QVR
 			VK_KHR_SWAPCHAIN_EXTENSION_NAME
 		};
 
-		const int MAX_FRAMES_IN_FLIGHT = 2;
+
 		bool m_FramebufferResized = false;
 
 #ifdef NDEBUG
@@ -165,20 +157,13 @@ namespace QVR
 		Window m_Window{ WIDTH, HEIGHT, "Vulkan project - Quentin Demuynck" };
 		Instance m_Instance;
 		Device m_Device;
+		SwapChain m_SwapChain;
 
 
-		VkSwapchainKHR m_SwapChain;
-		std::vector<VkImage> m_SwapChainImages;
-		VkFormat m_SwapChainImageFormat;
-		VkExtent2D m_SwapChainExtent;
-		std::vector<VkImageView> m_SwapChainImageViews;
 		VkRenderPass m_RenderPass;
-
 		VkDescriptorSetLayout m_DescriptorSetLayout;
 		VkPipelineLayout m_PipelineLayout;
 		VkPipeline m_GraphicsPipeline;
-
-		std::vector<VkFramebuffer> m_SwapChainFramebuffers;
 
 		VkCommandPool m_CommandPool;
 		std::vector<VkCommandBuffer> m_CommandBuffers;
@@ -212,7 +197,6 @@ namespace QVR
 
 		uint32_t m_CurrentFrame{ 0 };
 
-		
 		std::vector<Vertex> m_Vertices;
 
 		std::vector<uint32_t> m_Indices;
