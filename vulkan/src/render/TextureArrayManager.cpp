@@ -3,6 +3,7 @@
 #include "stb_image.h"
 #include <stdexcept>
 #include <cstring>
+#include <iostream>
 
 namespace QVR {
 
@@ -22,8 +23,14 @@ namespace QVR {
             VkDeviceMemory imageMemory;
             VkImageView imageView;
 
-            createTextureImage(path, image, imageMemory);
-            createTextureImageView(image, imageView);
+            try {
+                createTextureImage(path, image, imageMemory);
+                createTextureImageView(image, imageView);
+            }
+            catch (const std::exception& e) {
+                std::cerr << "Failed to load texture " << path << ": " << e.what() << std::endl;
+                continue; // Skip to next texture
+            }
 
             VkDescriptorImageInfo imageInfo{};
             imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -61,6 +68,8 @@ namespace QVR {
     }
 
     void TextureArrayManager::createTextureImage(const std::string& path, VkImage& image, VkDeviceMemory& imageMemory) {
+        std::cout << "Queue handle used in endSingleTimeCommands: " << m_Device.graphicsQueue() << std::endl;
+
         int texWidth, texHeight, texChannels;
         stbi_uc* pixels = stbi_load(path.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
         VkDeviceSize imageSize = texWidth * texHeight * 4;
@@ -100,6 +109,8 @@ namespace QVR {
         barrier.srcAccessMask = 0;
         barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
 
+        std::cout << "Transitioning image to TRANSFER_DST_OPTIMAL\n";
+
         vkCmdPipelineBarrier(
             commandBuffer,
             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
@@ -109,7 +120,15 @@ namespace QVR {
             1, &barrier
         );
 
+        std::cout << "Copying buffer to image\n";
+
+        m_Device.transitionImageLayout(image, VK_FORMAT_R8G8B8A8_SRGB,
+            VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
         m_Device.copyBufferToImage(stagingBuffer, image, static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight));
+
+        m_Device.transitionImageLayout(image, VK_FORMAT_R8G8B8A8_SRGB,
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
         barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -125,6 +144,7 @@ namespace QVR {
             1, &barrier
         );
 
+        std::cout << "Transitioning image to SHADER_READ_ONLY_OPTIMAL\n";
         m_Device.endSingleTimeCommands(commandBuffer);
 
         vkDestroyBuffer(m_Device.logical(), stagingBuffer, nullptr);

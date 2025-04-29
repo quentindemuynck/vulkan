@@ -75,7 +75,6 @@ namespace QVR
 		}
 
 		// command buffers
-		void createCommandPool();
 		void createCommandBuffers();
 		void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
 
@@ -158,7 +157,6 @@ namespace QVR
 		VkPipelineLayout m_PipelineLayout;
 		VkPipeline m_GraphicsPipeline;
 
-		VkCommandPool m_CommandPool;
 		std::vector<VkCommandBuffer> m_CommandBuffers;
 
 		// Synchronization objects

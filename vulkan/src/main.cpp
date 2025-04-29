@@ -45,7 +45,7 @@ void QVR::VulkanApp::initVulkan()
     m_SwapChain.setDepthRecreateCallback([this]() {
         createDepthResources();
         });
-    createCommandPool();
+
 	m_TextureArrayManager.loadTextures({ TEXTURE_PATH });
 	loadModel();
 	createVertexBuffer();
@@ -90,8 +90,6 @@ void QVR::VulkanApp::cleanup()
         vkDestroySemaphore(m_Device.logical(), m_RenderFinishedSemaphores[i], nullptr);
         vkDestroyFence(m_Device.logical(), m_InFlightFences[i], nullptr);
     }
-
-	vkDestroyCommandPool(m_Device.logical(), m_CommandPool, nullptr);
 
 	vkDestroyPipeline(m_Device.logical(), m_GraphicsPipeline, nullptr);
 	vkDestroyPipelineLayout(m_Device.logical(), m_PipelineLayout, nullptr);
@@ -371,20 +369,6 @@ void QVR::VulkanApp::createRenderPass()
 }
 
 
-
-void QVR::VulkanApp::createCommandPool()
-{
-	QueueFamilyIndices queueFamilyIndices = m_Device.findQueueFamilies(m_Device.physical());
-	VkCommandPoolCreateInfo poolInfo{};
-	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-	poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    poolInfo.queueFamilyIndex = queueFamilyIndices.graphicsFamily.value();
-
-	if (vkCreateCommandPool(m_Device.logical(), &poolInfo, nullptr, &m_CommandPool) != VK_SUCCESS) {
-		throw std::runtime_error("failed to create command pool!");
-	}
-}
-
 void QVR::VulkanApp::createCommandBuffers()
 {
     // Make sure we have exactly MAX_FRAMES_IN_FLIGHT slots
@@ -392,7 +376,7 @@ void QVR::VulkanApp::createCommandBuffers()
 
     VkCommandBufferAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.commandPool = m_CommandPool;
+    allocInfo.commandPool = m_Device.commandPool();
     allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     // allocate one per frame
     allocInfo.commandBufferCount = static_cast<uint32_t>(m_CommandBuffers.size());
@@ -465,6 +449,7 @@ void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t
 
 void QVR::VulkanApp::drawFrame()
 {
+
     // Wait for previous frame
 	vkWaitForFences(m_Device.logical(), 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE, UINT64_MAX);
 
@@ -614,7 +599,7 @@ void QVR::VulkanApp::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDevice
 {
     VkCommandBufferAllocateInfo allocInfo{};
 	allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-	allocInfo.commandPool = m_CommandPool;
+	allocInfo.commandPool = m_Device.commandPool();
 	allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 	allocInfo.commandBufferCount = 1;
 
@@ -647,7 +632,7 @@ void QVR::VulkanApp::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDevice
     vkQueueSubmit(m_Device.graphicsQueue(), 1, &submitInfo, VK_NULL_HANDLE);
     vkQueueWaitIdle(m_Device.graphicsQueue());
 
-	vkFreeCommandBuffers(m_Device.logical(), m_CommandPool, 1, &commandBuffer);
+	vkFreeCommandBuffers(m_Device.logical(), m_Device.commandPool(), 1, &commandBuffer);
 }
 
 uint32_t QVR::VulkanApp::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)

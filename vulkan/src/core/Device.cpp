@@ -259,7 +259,9 @@ namespace QVR {
             throw std::runtime_error("failed to allocate image memory!");
         }
 
-        vkBindImageMemory(m_Device, image, imageMemory, 0);
+        if (vkBindImageMemory(m_Device, image, imageMemory, 0) != VK_SUCCESS) {
+            throw std::runtime_error("failed to bind image memory!");
+        }
     }
 
     VkImageView Device::createImageView(VkImage image, VkFormat format, VkImageAspectFlagBits aspectBits) {
