@@ -71,8 +71,11 @@ namespace QVR {
     }
 
     void Material::cleanup() {
-        if (m_Pool)
+        if (m_Pool != VK_NULL_HANDLE) {
             vkDestroyDescriptorPool(m_Device.logical(), m_Pool, nullptr);
+            m_Pool = VK_NULL_HANDLE;
+            m_Descriptor = VK_NULL_HANDLE;
+        }
     }
 
 } // namespace QVR

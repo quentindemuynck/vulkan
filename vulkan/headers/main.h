@@ -48,7 +48,7 @@ namespace QVR
             cleanup();
         }
 
-		GLFWwindow* getWindow() const { return m_Window.get(); }
+		GLFWwindow* getWindow() const { return m_Window->get(); }
 		VulkanApp();
 
     private:
@@ -134,16 +134,11 @@ namespace QVR
 
 		bool m_FramebufferResized = false;
 
-#ifdef NDEBUG
-		const bool m_EnableValidationLayers = false;
-#else
-		const bool m_EnableValidationLayers = true;
-#endif
 
-		Window m_Window{ WIDTH, HEIGHT, "Vulkan project - Quentin Demuynck" };
-		Instance m_Instance;
-		Device m_Device;
-		SwapChain m_SwapChain;
+		Window* m_Window;
+		Instance* m_Instance;
+		Device* m_Device;
+		SwapChain* m_SwapChain;
 
 		std::vector<std::unique_ptr<QVR::Texture>>  m_Textures;
 		std::vector<std::unique_ptr<QVR::Material>> m_Materials;

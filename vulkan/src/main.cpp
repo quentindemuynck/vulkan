@@ -17,20 +17,26 @@
 #include <unordered_map>
 
 QVR::VulkanApp::VulkanApp()
- : m_Instance(
-    "MyVulkanApp",                // your app name
-    VK_MAKE_VERSION(1, 0, 0),     // app version
-    { "VK_LAYER_KHRONOS_validation" }, // validation layers
-    #ifdef NDEBUG
-     false                         // disable in release
-     #else
-     true                          // enable in debug
-     #endif
- ), m_Device(m_Instance.get(), m_Window,m_ValidationLayers ,m_DeviceExtensions),
-	m_SwapChain(m_Device, m_Window)
-     {
-        
-    }
+{
+    m_Window = new Window(WIDTH, HEIGHT, "Vulkan project");
+    m_Instance = new Instance(
+        "MyVulkanApp",
+        VK_MAKE_VERSION(1, 0, 0),
+        std::vector<const char*>{"VK_LAYER_KHRONOS_validation"},
+#ifndef NDEBUG
+        true
+#else
+        false
+#endif
+    );
+    m_Device = new Device(
+        m_Instance->get(),
+        *m_Window,
+        m_ValidationLayers, 
+        m_DeviceExtensions
+    );
+    m_SwapChain = new SwapChain(*m_Device, *m_Window);
+}
 
 void QVR::VulkanApp::initVulkan() 
 {
@@ -43,14 +49,14 @@ void QVR::VulkanApp::initVulkan()
 
 
     for (auto& path : TEXTURE_PATHS) {
-        auto tex = std::make_unique<QVR::Texture>(m_Device);
+        auto tex = std::make_unique<QVR::Texture>(*m_Device);
         tex->loadFromFile(path);
         m_Textures.push_back(std::move(tex));
     }
 
     for (size_t i = 0; i < m_Textures.size(); ++i) 
     {
-        auto mat = std::make_unique<QVR::Material>(m_Device, textureLayout);
+        auto mat = std::make_unique<QVR::Material>(*m_Device, textureLayout);
         // you can pass multiple textures here in the vector if you want arrays per?material
         mat->setTextures({ m_Textures[i].get() });
         m_Materials.push_back(std::move(mat));
@@ -58,16 +64,16 @@ void QVR::VulkanApp::initVulkan()
 
     // 4) load models and assign materials one?to?one
     for (size_t i = 0; i < MODEL_PATHS.size(); ++i) {
-        auto mdl = std::make_unique<QVR::Model>(m_Device);
+        auto mdl = std::make_unique<QVR::Model>(*m_Device);
         mdl->loadFromOBJ(MODEL_PATHS[i]);
         mdl->setMaterial(m_Materials[i % m_Materials.size()].get());
         m_Models.push_back(std::move(mdl));
     }
 	
 
-	m_SwapChain.setDepthResources(&m_DepthImage, &m_DepthImageMemory, &m_DepthImageView);
-	m_SwapChain.createFramebuffers(m_RenderPass);
-    m_SwapChain.setDepthRecreateCallback([this]() {
+	m_SwapChain->setDepthResources(&m_DepthImage, &m_DepthImageMemory, &m_DepthImageView);
+	m_SwapChain->createFramebuffers(m_RenderPass);
+    m_SwapChain->setDepthRecreateCallback([this]() {
         createDepthResources();
         });
 
@@ -81,16 +87,19 @@ void QVR::VulkanApp::initVulkan()
 }
 void QVR::VulkanApp::mainLoop()
 {
-    while (!glfwWindowShouldClose(m_Window.get())) 
+    while (!glfwWindowShouldClose(m_Window->get()))
     {
         glfwPollEvents();
 		drawFrame();
     }
 
-	vkDeviceWaitIdle(m_Device.logical());
+	vkDeviceWaitIdle(m_Device->logical());
 }
 void QVR::VulkanApp::cleanup() 
 {
+
+    vkDeviceWaitIdle(m_Device->logical());
+
     // models
     for (auto& mdl : m_Models) {
         mdl->cleanup();
@@ -107,34 +116,66 @@ void QVR::VulkanApp::cleanup()
     for (auto& tex : m_Textures) {
         tex->cleanup();
     }
-    m_Textures.clear();
+   m_Textures.clear();
 
-	vkDestroyDescriptorPool(m_Device.logical(), m_DescriptorPool, nullptr);
+    vkDestroyDescriptorPool(m_Device->logical(), m_DescriptorPool, nullptr);
 
-	vkDestroyDescriptorSetLayout(m_Device.logical(), m_DescriptorSetLayout_Textures, nullptr);
-    vkDestroyDescriptorSetLayout(m_Device.logical(), m_DescriptorSetLayout_UBO, nullptr);
+    if (m_DescriptorSetLayout_UBO != VK_NULL_HANDLE) {
+        vkDestroyDescriptorSetLayout(
+            m_Device->logical(),
+            m_DescriptorSetLayout_UBO,
+            nullptr
+        );
+        m_DescriptorSetLayout_UBO = VK_NULL_HANDLE;
+    }
+
+    if (m_DescriptorSetLayout_Textures != VK_NULL_HANDLE) {
+        vkDestroyDescriptorSetLayout(
+            m_Device->logical(),
+            m_DescriptorSetLayout_Textures,
+            nullptr
+        );
+        m_DescriptorSetLayout_Textures = VK_NULL_HANDLE;
+    }
+
 
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-        vkDestroyBuffer(m_Device.logical(), m_UniformBuffers[i], nullptr);
-        vkFreeMemory(m_Device.logical(), m_UniformBuffersMemory[i], nullptr);
+        vkDestroyBuffer(m_Device->logical(), m_UniformBuffers[i], nullptr);
+        vkFreeMemory(m_Device->logical(), m_UniformBuffersMemory[i], nullptr);
     }
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
     {
-        vkDestroySemaphore(m_Device.logical(), m_ImageAvailableSemaphores[i], nullptr);
-        vkDestroySemaphore(m_Device.logical(), m_RenderFinishedSemaphores[i], nullptr);
-        vkDestroyFence(m_Device.logical(), m_InFlightFences[i], nullptr);
+        vkDestroySemaphore(m_Device->logical(), m_ImageAvailableSemaphores[i], nullptr);
+        vkDestroySemaphore(m_Device->logical(), m_RenderFinishedSemaphores[i], nullptr);
+        vkDestroyFence(m_Device->logical(), m_InFlightFences[i], nullptr);
     }
 
-	vkDestroyPipeline(m_Device.logical(), m_GraphicsPipeline, nullptr);
-	vkDestroyPipelineLayout(m_Device.logical(), m_PipelineLayout, nullptr);
-	vkDestroyRenderPass(m_Device.logical(), m_RenderPass, nullptr);
+    if (m_GraphicsPipeline != VK_NULL_HANDLE) {
+        vkDestroyPipeline(m_Device->logical(), m_GraphicsPipeline, nullptr);
+        m_GraphicsPipeline = VK_NULL_HANDLE;
+    }
+    if (m_PipelineLayout != VK_NULL_HANDLE) {
+        vkDestroyPipelineLayout(m_Device->logical(), m_PipelineLayout, nullptr);
+        m_PipelineLayout = VK_NULL_HANDLE;
+    }
 
-    vkDestroyImageView(m_Device.logical(), m_DepthImageView, nullptr);
-    vkDestroyImage(m_Device.logical(), m_DepthImage, nullptr);
-    vkFreeMemory(m_Device.logical(), m_DepthImageMemory, nullptr);
+    // 3) Render pass
+    if (m_RenderPass != VK_NULL_HANDLE) {
+        vkDestroyRenderPass(m_Device->logical(), m_RenderPass, nullptr);
+        m_RenderPass = VK_NULL_HANDLE;
+    }
 
+    vkDestroyImageView(m_Device->logical(), m_DepthImageView, nullptr);
+    vkDestroyImage(m_Device->logical(), m_DepthImage, nullptr);
+    vkFreeMemory(m_Device->logical(), m_DepthImageMemory, nullptr);
+
+	m_SwapChain->cleanup();
+    delete m_SwapChain;
+    delete m_Device;
+    delete m_Instance;
+    delete m_Window;
 
 	glfwTerminate();
 }
@@ -202,15 +243,15 @@ void QVR::VulkanApp::createGraphicsPipeline()
 	VkViewport viewport{};
 	viewport.x = 0.0f;
 	viewport.y = 0.0f;
-	viewport.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
-	viewport.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
+	viewport.width = static_cast<float>(m_SwapChain->getSwapChainExtent().width);
+	viewport.height = static_cast<float>(m_SwapChain->getSwapChainExtent().height);
 	viewport.minDepth = 0.0f;
 	viewport.maxDepth = 1.0f;
 
 	//Cuts out the rest of the screen
 	VkRect2D scissor{};
 	scissor.offset = { 0, 0 };
-	scissor.extent = m_SwapChain.getSwapChainExtent();
+	scissor.extent = m_SwapChain->getSwapChainExtent();
 
 	VkPipelineViewportStateCreateInfo viewportState{};
 	viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -280,7 +321,7 @@ void QVR::VulkanApp::createGraphicsPipeline()
     pipelineLayoutInfo.pSetLayouts = setLayouts.data();
     // no push constants here
     if (vkCreatePipelineLayout(
-        m_Device.logical(),
+        m_Device->logical(),
         &pipelineLayoutInfo,
         nullptr,
         &m_PipelineLayout
@@ -327,13 +368,13 @@ void QVR::VulkanApp::createGraphicsPipeline()
 	pipelineInfo.basePipelineHandle = VK_NULL_HANDLE; // Optional
 	pipelineInfo.basePipelineIndex = -1; // Optional
 
-    if (vkCreateGraphicsPipelines(m_Device.logical(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_GraphicsPipeline) != VK_SUCCESS)
+    if (vkCreateGraphicsPipelines(m_Device->logical(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_GraphicsPipeline) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create graphics pipeline!");
     }
 
-    vkDestroyShaderModule(m_Device.logical(), fragShaderModule, nullptr);
-	vkDestroyShaderModule(m_Device.logical(), vertShaderModule, nullptr);
+    vkDestroyShaderModule(m_Device->logical(), fragShaderModule, nullptr);
+	vkDestroyShaderModule(m_Device->logical(), vertShaderModule, nullptr);
 }
 
 VkShaderModule QVR::VulkanApp::createShaderModule(const std::vector<char>& code)
@@ -343,7 +384,7 @@ VkShaderModule QVR::VulkanApp::createShaderModule(const std::vector<char>& code)
 	createInfo.codeSize = code.size();
 	createInfo.pCode = reinterpret_cast<const uint32_t*>(code.data());
 	VkShaderModule shaderModule;
-	if (vkCreateShaderModule(m_Device.logical(), &createInfo, nullptr, &shaderModule) != VK_SUCCESS) {
+	if (vkCreateShaderModule(m_Device->logical(), &createInfo, nullptr, &shaderModule) != VK_SUCCESS) {
 		throw std::runtime_error("failed to create shader module!");
 	}
 	return shaderModule;
@@ -352,7 +393,7 @@ VkShaderModule QVR::VulkanApp::createShaderModule(const std::vector<char>& code)
 void QVR::VulkanApp::createRenderPass()
 {
     VkAttachmentDescription colorAttachment{};
-    colorAttachment.format = m_SwapChain.getSwapChainImageFormat();
+    colorAttachment.format = m_SwapChain->getSwapChainImageFormat();
     colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
 
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
@@ -409,7 +450,7 @@ void QVR::VulkanApp::createRenderPass()
 	renderPassInfo.dependencyCount = 1;
 	renderPassInfo.pDependencies = &dependency;
 
-	if (vkCreateRenderPass(m_Device.logical(), &renderPassInfo, nullptr, &m_RenderPass) != VK_SUCCESS) {
+	if (vkCreateRenderPass(m_Device->logical(), &renderPassInfo, nullptr, &m_RenderPass) != VK_SUCCESS) {
 		throw std::runtime_error("failed to create render pass!");
 	}
 }
@@ -422,13 +463,13 @@ void QVR::VulkanApp::createCommandBuffers()
 
     VkCommandBufferAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.commandPool = m_Device.commandPool();
+    allocInfo.commandPool = m_Device->commandPool();
     allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     // allocate one per frame
     allocInfo.commandBufferCount = static_cast<uint32_t>(m_CommandBuffers.size());
 
     // pass the pointer to the first element, not &data()
-    if (vkAllocateCommandBuffers(m_Device.logical(), &allocInfo, m_CommandBuffers.data()) != VK_SUCCESS) {
+    if (vkAllocateCommandBuffers(m_Device->logical(), &allocInfo, m_CommandBuffers.data()) != VK_SUCCESS) {
         throw std::runtime_error("failed to allocate command buffers!");
     }
 }
@@ -446,9 +487,9 @@ void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t
     VkRenderPassBeginInfo rpInfo{};
     rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rpInfo.renderPass = m_RenderPass;
-    rpInfo.framebuffer = m_SwapChain.getFramebuffers()[imageIndex];
+    rpInfo.framebuffer = m_SwapChain->getFramebuffers()[imageIndex];
     rpInfo.renderArea.offset = { 0, 0 };
-    rpInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
+    rpInfo.renderArea.extent = m_SwapChain->getSwapChainExtent();
     std::array<VkClearValue, 2> clears{};
     clears[0].color = { {0,0,0,1} };
     clears[1].depthStencil = { 1.0f, 0 };
@@ -475,15 +516,15 @@ void QVR::VulkanApp::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t
     VkViewport vp{};
     vp.x = 0;
     vp.y = 0;
-    vp.width = float(m_SwapChain.getSwapChainExtent().width);
-    vp.height = float(m_SwapChain.getSwapChainExtent().height);
+    vp.width = float(m_SwapChain->getSwapChainExtent().width);
+    vp.height = float(m_SwapChain->getSwapChainExtent().height);
     vp.minDepth = 0.0f;
     vp.maxDepth = 1.0f;
     vkCmdSetViewport(commandBuffer, 0, 1, &vp);
 
     VkRect2D sc{};
     sc.offset = { 0,0 };
-    sc.extent = m_SwapChain.getSwapChainExtent();
+    sc.extent = m_SwapChain->getSwapChainExtent();
     vkCmdSetScissor(commandBuffer, 0, 1, &sc);
 
     // 6) draw all models (each binds its own set=1 internally)
@@ -505,21 +546,21 @@ void QVR::VulkanApp::drawFrame()
 {
 
     // Wait for previous frame
-	vkWaitForFences(m_Device.logical(), 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE, UINT64_MAX);
+	vkWaitForFences(m_Device->logical(), 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE, UINT64_MAX);
 
 	// Acquire next image
 	uint32_t imageIndex;
-    VkResult result = vkAcquireNextImageKHR(m_Device.logical(), m_SwapChain.getSwapChain(), UINT64_MAX, m_ImageAvailableSemaphores[m_CurrentFrame], VK_NULL_HANDLE, &imageIndex);
+    VkResult result = vkAcquireNextImageKHR(m_Device->logical(), m_SwapChain->getSwapChain(), UINT64_MAX, m_ImageAvailableSemaphores[m_CurrentFrame], VK_NULL_HANDLE, &imageIndex);
 
 	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-		m_SwapChain.recreate(m_RenderPass);
+		m_SwapChain->recreate(m_RenderPass);
 		return;
 	}
 	else if (result != VK_SUCCESS) {
 		throw std::runtime_error("failed to acquire swap chain image!");
 	}
     
-    vkResetFences(m_Device.logical(), 1, &m_InFlightFences[m_CurrentFrame]);
+    vkResetFences(m_Device->logical(), 1, &m_InFlightFences[m_CurrentFrame]);
 
 	vkResetCommandBuffer(m_CommandBuffers[m_CurrentFrame], 0);
 
@@ -543,7 +584,7 @@ void QVR::VulkanApp::drawFrame()
 	submitInfo.signalSemaphoreCount = 1;
 	submitInfo.pSignalSemaphores = signalSemaphores;
 
-	if (vkQueueSubmit(m_Device.graphicsQueue(), 1, &submitInfo, m_InFlightFences[m_CurrentFrame]) != VK_SUCCESS) {
+	if (vkQueueSubmit(m_Device->graphicsQueue(), 1, &submitInfo, m_InFlightFences[m_CurrentFrame]) != VK_SUCCESS) {
 		throw std::runtime_error("failed to submit draw command buffer!");
 	}
 
@@ -554,18 +595,18 @@ void QVR::VulkanApp::drawFrame()
 	presentInfo.waitSemaphoreCount = 1;
 	presentInfo.pWaitSemaphores = signalSemaphores;
 
-	VkSwapchainKHR swapChains[] = { m_SwapChain.getSwapChain()};
+	VkSwapchainKHR swapChains[] = { m_SwapChain->getSwapChain()};
 	presentInfo.swapchainCount = 1;
 	presentInfo.pSwapchains = swapChains;
 	presentInfo.pImageIndices = &imageIndex;
 	presentInfo.pResults = nullptr; // Optional
 
-    result = vkQueuePresentKHR(m_Device.graphicsQueue(), &presentInfo);
+    result = vkQueuePresentKHR(m_Device->graphicsQueue(), &presentInfo);
 
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_FramebufferResized) 
     {
 		m_FramebufferResized = false;
-		m_SwapChain.recreate(m_RenderPass);
+		m_SwapChain->recreate(m_RenderPass);
 
 	}
 	else if (result != VK_SUCCESS) {
@@ -590,9 +631,9 @@ void QVR::VulkanApp::createSyncObjects()
     fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-        if (vkCreateSemaphore(m_Device.logical(), &semaphoreInfo, nullptr, &m_ImageAvailableSemaphores[i]) != VK_SUCCESS ||
-            vkCreateSemaphore(m_Device.logical(), &semaphoreInfo, nullptr, &m_RenderFinishedSemaphores[i]) != VK_SUCCESS ||
-            vkCreateFence(m_Device.logical(), &fenceInfo, nullptr, &m_InFlightFences[i]) != VK_SUCCESS)
+        if (vkCreateSemaphore(m_Device->logical(), &semaphoreInfo, nullptr, &m_ImageAvailableSemaphores[i]) != VK_SUCCESS ||
+            vkCreateSemaphore(m_Device->logical(), &semaphoreInfo, nullptr, &m_RenderFinishedSemaphores[i]) != VK_SUCCESS ||
+            vkCreateFence(m_Device->logical(), &fenceInfo, nullptr, &m_InFlightFences[i]) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create synchronization objects for a frame!");
         }
@@ -611,35 +652,35 @@ void QVR::VulkanApp::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, V
     bufferInfo.usage = usage;
     bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateBuffer(m_Device.logical(), &bufferInfo, nullptr, &buffer) != VK_SUCCESS) {
+    if (vkCreateBuffer(m_Device->logical(), &bufferInfo, nullptr, &buffer) != VK_SUCCESS) {
         throw std::runtime_error("failed to create buffer!");
     }
 
     VkMemoryRequirements memRequirements;
-    vkGetBufferMemoryRequirements(m_Device.logical(), buffer, &memRequirements);
+    vkGetBufferMemoryRequirements(m_Device->logical(), buffer, &memRequirements);
 
     VkMemoryAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocInfo.allocationSize = memRequirements.size;
     allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
 
-    if (vkAllocateMemory(m_Device.logical(), &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS) {
+    if (vkAllocateMemory(m_Device->logical(), &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS) {
         throw std::runtime_error("failed to allocate buffer memory!");
     }
 
-    vkBindBufferMemory(m_Device.logical(), buffer, bufferMemory, 0);
+    vkBindBufferMemory(m_Device->logical(), buffer, bufferMemory, 0);
 }
 
 void QVR::VulkanApp::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size)
 {
     VkCommandBufferAllocateInfo allocInfo{};
 	allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-	allocInfo.commandPool = m_Device.commandPool();
+	allocInfo.commandPool = m_Device->commandPool();
 	allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 	allocInfo.commandBufferCount = 1;
 
 	VkCommandBuffer commandBuffer;
-	if (vkAllocateCommandBuffers(m_Device.logical(), &allocInfo, &commandBuffer) != VK_SUCCESS) {
+	if (vkAllocateCommandBuffers(m_Device->logical(), &allocInfo, &commandBuffer) != VK_SUCCESS) {
 		throw std::runtime_error("failed to allocate command buffer!");
 	}
 
@@ -664,16 +705,16 @@ void QVR::VulkanApp::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDevice
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &commandBuffer;
 
-    vkQueueSubmit(m_Device.graphicsQueue(), 1, &submitInfo, VK_NULL_HANDLE);
-    vkQueueWaitIdle(m_Device.graphicsQueue());
+    vkQueueSubmit(m_Device->graphicsQueue(), 1, &submitInfo, VK_NULL_HANDLE);
+    vkQueueWaitIdle(m_Device->graphicsQueue());
 
-	vkFreeCommandBuffers(m_Device.logical(), m_Device.commandPool(), 1, &commandBuffer);
+	vkFreeCommandBuffers(m_Device->logical(), m_Device->commandPool(), 1, &commandBuffer);
 }
 
 uint32_t QVR::VulkanApp::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
 {
 	VkPhysicalDeviceMemoryProperties memProperties;
-	vkGetPhysicalDeviceMemoryProperties(m_Device.physical(), &memProperties);
+	vkGetPhysicalDeviceMemoryProperties(m_Device->physical(), &memProperties);
 	for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) {
 		if ((typeFilter & (1 << i)) && (memProperties.memoryTypes[i].propertyFlags & properties) == properties) {
 			return i;
@@ -685,7 +726,6 @@ uint32_t QVR::VulkanApp::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFla
 // Descriptor set
 void QVR::VulkanApp::createDescriptorSetLayout()
 {
-    // in VulkanApp::createDescriptorSetLayouts()
     VkDescriptorSetLayoutBinding uboBinding{};
     uboBinding.binding = 0;
     uboBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -698,7 +738,7 @@ void QVR::VulkanApp::createDescriptorSetLayout()
     uboLayoutInfo.pBindings = &uboBinding;
 
     vkCreateDescriptorSetLayout(
-        m_Device.logical(),
+        m_Device->logical(),
         &uboLayoutInfo,
         nullptr,
         &m_DescriptorSetLayout_UBO
@@ -716,7 +756,7 @@ void QVR::VulkanApp::createDescriptorSetLayout()
     texLayoutInfo.pBindings = &samplerBinding;
 
     vkCreateDescriptorSetLayout(
-        m_Device.logical(),
+        m_Device->logical(),
         &texLayoutInfo,
         nullptr,
         &m_DescriptorSetLayout_Textures
@@ -733,7 +773,7 @@ void QVR::VulkanApp::createDescriptorSetLayout()
     pplInfo.pSetLayouts = layouts.data();
 
     vkCreatePipelineLayout(
-        m_Device.logical(),
+        m_Device->logical(),
         &pplInfo,
         nullptr,
         &m_PipelineLayout
@@ -750,7 +790,7 @@ void QVR::VulkanApp::createUniformBuffers()
 
 	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
 		createBuffer(bufferSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, m_UniformBuffers[i], m_UniformBuffersMemory[i]);
-		vkMapMemory(m_Device.logical(), m_UniformBuffersMemory[i], 0, bufferSize, 0, &m_UniformBuffersMapped[i]);
+		vkMapMemory(m_Device->logical(), m_UniformBuffersMemory[i], 0, bufferSize, 0, &m_UniformBuffersMapped[i]);
 	}
 }
 
@@ -767,7 +807,7 @@ void QVR::VulkanApp::createDescriptorPool()
     poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
     poolInfo.pPoolSizes = poolSizes.data();
     poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
-	if (vkCreateDescriptorPool(m_Device.logical(), &poolInfo, nullptr, &m_DescriptorPool) != VK_SUCCESS) {
+	if (vkCreateDescriptorPool(m_Device->logical(), &poolInfo, nullptr, &m_DescriptorPool) != VK_SUCCESS) {
 		throw std::runtime_error("failed to create descriptor pool!");
 	}
 }
@@ -788,7 +828,7 @@ void QVR::VulkanApp::createDescriptorSets()
 
     m_DescriptorSets.resize(MAX_FRAMES_IN_FLIGHT);
     if (vkAllocateDescriptorSets(
-        m_Device.logical(),
+        m_Device->logical(),
         &allocInfo,
         m_DescriptorSets.data()
     ) != VK_SUCCESS)
@@ -813,7 +853,7 @@ void QVR::VulkanApp::createDescriptorSets()
         uboWrite.pBufferInfo = &bufferInfo;
 
         vkUpdateDescriptorSets(
-            m_Device.logical(),
+            m_Device->logical(),
             1, &uboWrite,
             0, nullptr
         );
@@ -833,7 +873,7 @@ void QVR::VulkanApp::updateUniformBuffer(uint32_t currentImage)
 
     ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
 
-    ubo.proj = glm::perspective(glm::radians(45.0f), m_SwapChain.getSwapChainExtent().width / (float)m_SwapChain.getSwapChainExtent().height, 0.1f, 10.0f);
+    ubo.proj = glm::perspective(glm::radians(45.0f), m_SwapChain->getSwapChainExtent().width / (float)m_SwapChain->getSwapChainExtent().height, 0.1f, 10.0f);
 
 	ubo.proj[1][1] *= -1; // Invert Y axis
 
@@ -851,8 +891,8 @@ void QVR::VulkanApp::updateUniformBuffer(uint32_t currentImage)
 void QVR::VulkanApp::createDepthResources()
 {
 	VkFormat depthFormat = findDepthFormat();
-	m_Device.createImage(m_SwapChain.getSwapChainExtent().width, m_SwapChain.getSwapChainExtent().height, depthFormat, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_DepthImage, m_DepthImageMemory);
-	m_DepthImageView = m_Device.createImageView(m_DepthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
+	m_Device->createImage(m_SwapChain->getSwapChainExtent().width, m_SwapChain->getSwapChainExtent().height, depthFormat, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_DepthImage, m_DepthImageMemory);
+	m_DepthImageView = m_Device->createImageView(m_DepthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
 }
 
 VkFormat QVR::VulkanApp::findDepthFormat()
@@ -874,7 +914,7 @@ VkFormat QVR::VulkanApp::findSupportedFormat(const std::vector<VkFormat>& candid
 {
     for (VkFormat format : candidates) {
         VkFormatProperties props;
-        vkGetPhysicalDeviceFormatProperties(m_Device.physical(), format, &props);
+        vkGetPhysicalDeviceFormatProperties(m_Device->physical(), format, &props);
 
 		if (tiling == VK_IMAGE_TILING_LINEAR && (props.linearTilingFeatures & features) == features) {
 			return format;

@@ -93,15 +93,25 @@ namespace QVR {
     }
 
     void Texture::cleanup() {
-        if (m_Sampler)
+        if (m_Sampler != VK_NULL_HANDLE) {
             vkDestroySampler(m_Device.logical(), m_Sampler, nullptr);
-        if (m_View)
+            m_Sampler = VK_NULL_HANDLE;
+        }
+        if (m_View != VK_NULL_HANDLE) {
             vkDestroyImageView(m_Device.logical(), m_View, nullptr);
-        if (m_Image)
+            m_View = VK_NULL_HANDLE;
+        }
+        if (m_Image != VK_NULL_HANDLE) {
             vkDestroyImage(m_Device.logical(), m_Image, nullptr);
-        if (m_Memory)
+            m_Image = VK_NULL_HANDLE;
+        }
+        if (m_Memory != VK_NULL_HANDLE) {
             vkFreeMemory(m_Device.logical(), m_Memory, nullptr);
+            m_Memory = VK_NULL_HANDLE;
+			m_Descriptor = {};
+        }
     }
+
 
     // private helpers 
 
