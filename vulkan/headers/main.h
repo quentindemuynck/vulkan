@@ -26,28 +26,15 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-#include "core/Instance.h"
-#include "window/Window.h"
+#include "../src/core/Instance.h"
+#include "../src/core/Device.h"
+#include "../src/window/Window.h"
+
 
 
 // Main header file for the Vulkan application
 namespace QVR
 {
-    struct QueueFamilyIndices {
-        std::optional<uint32_t> graphicsFamily;
-        std::optional<uint32_t> presentFamily;
-
-        bool isComplete() {
-            return graphicsFamily.has_value() && presentFamily.has_value();
-        }
-    };
-
-    struct SwapChainSupportDetails {
-        VkSurfaceCapabilitiesKHR capabilities;
-        std::vector<VkSurfaceFormatKHR> formats;
-        std::vector<VkPresentModeKHR> presentModes;
-    };
-
     class VulkanApp
     {
     public:
@@ -69,22 +56,7 @@ namespace QVR
         void cleanup();
 
 
-		// PhysicalDevice (actual gpu)
-		void pickPhysicalDevice();
-        bool isDeviceSuitable(VkPhysicalDevice device);
-
-		// Queue families
-        QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
-
-		// Logical Device
-		void createLogicalDevice();
-
-		// Surface
-		void createSurface();
-
         // Swapchain
-        bool checkDeviceExtensionSupport(VkPhysicalDevice device);
-		SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device);
 		VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
 		VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
 		VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
@@ -166,16 +138,35 @@ namespace QVR
 		const std::string MODEL_PATH = "models/viking_room.obj";
 		const std::string TEXTURE_PATH = "textures/viking_room.png";
 
+		// Window
+		const std::vector<const char*> m_RequiredExtensions = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
+
+		//Validation layers
+		const std::vector<const char*> m_ValidationLayers =
+		{
+			"VK_LAYER_KHRONOS_validation"
+		};
+
+		// Extensions
+		const std::vector<const char*> m_DeviceExtensions =
+		{
+			VK_KHR_SWAPCHAIN_EXTENSION_NAME
+		};
+
+		const int MAX_FRAMES_IN_FLIGHT = 2;
+		bool m_FramebufferResized = false;
+
+#ifdef NDEBUG
+		const bool m_EnableValidationLayers = false;
+#else
+		const bool m_EnableValidationLayers = true;
+#endif
+
 		Window m_Window{ WIDTH, HEIGHT, "Vulkan project - Quentin Demuynck" };
 		Instance m_Instance;
+		Device m_Device;
 
-        VkDebugUtilsMessengerEXT m_DebugMessenger;
-        // gets destroyed when the instance is destroyed
-        VkPhysicalDevice m_PhysicalDevice{};
-        VkDevice m_Device;
-        VkQueue m_GraphicsQueue;
-        VkSurfaceKHR m_Surface;
-		VkQueue m_PresentQueue;
+
 		VkSwapchainKHR m_SwapChain;
 		std::vector<VkImage> m_SwapChainImages;
 		VkFormat m_SwapChainImageFormat;
@@ -226,28 +217,6 @@ namespace QVR
 
 		std::vector<uint32_t> m_Indices;
 
-		// Window
-		const std::vector<const char*> m_RequiredExtensions = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
 
-		//Validation layers
-        const std::vector<const char*> m_ValidationLayers =
-        {
-            "VK_LAYER_KHRONOS_validation"
-        };
-
-		// Extensions
-		const std::vector<const char*> m_DeviceExtensions =
-		{
-            VK_KHR_SWAPCHAIN_EXTENSION_NAME
-		};
-
-		const int MAX_FRAMES_IN_FLIGHT = 2;
-		bool m_FramebufferResized = false;
-
-    #ifdef NDEBUG
-        const bool m_EnableValidationLayers = false;
-    #else
-        const bool m_EnableValidationLayers = true;
-    #endif
     };
 }
