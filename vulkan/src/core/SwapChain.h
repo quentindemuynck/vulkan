@@ -5,7 +5,6 @@
 #include <vector>
 #include <vulkan/vulkan.h>
 #include "helpers.h"
-const int MAX_FRAMES_IN_FLIGHT = 2;
 
 namespace QVR {
     const int MAX_FRAMES_IN_FLIGHT = 2;
@@ -15,7 +14,12 @@ namespace QVR {
         SwapChain(Device& device, Window& window);
         ~SwapChain();
 
-        void recreate(VkRenderPass renderPass, VkImageView depthImageView);
+
+        void setDepthRecreateCallback(std::function<void()> cb) {
+            m_depthRecreateCallback = std::move(cb);
+        }
+
+        void recreate(VkRenderPass renderPass);
         void cleanup();
 
         VkSwapchainKHR getSwapChain() const { return m_SwapChain; }
@@ -24,7 +28,10 @@ namespace QVR {
         const std::vector<VkImageView>& getImageViews() const { return m_SwapChainImageViews; }
         const std::vector<VkFramebuffer>& getFramebuffers() const { return m_SwapChainFramebuffers; }
 
-        void createFramebuffers(VkRenderPass renderPass, VkImageView depthImageView); // no parameters now
+        void createFramebuffers(VkRenderPass renderPass); // no parameters now
+        void setDepthResources(VkImage* depthImage,
+            VkDeviceMemory* depthImageMemory,
+            VkImageView* depthImageView);
 
     private:
         void createSwapChain();
@@ -43,6 +50,12 @@ namespace QVR {
         VkFormat m_SwapChainImageFormat;
         VkExtent2D m_SwapChainExtent;
         std::vector<VkFramebuffer> m_SwapChainFramebuffers;
+
+        VkImage* m_pDepthImage = nullptr;
+        VkDeviceMemory* m_pDepthImageMemory = nullptr;
+        VkImageView* m_pDepthImageView = nullptr;
+
+        std::function<void()>       m_depthRecreateCallback;
     };
 
 

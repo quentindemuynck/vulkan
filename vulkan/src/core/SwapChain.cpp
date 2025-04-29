@@ -39,23 +39,57 @@ namespace QVR {
         }
     }
 
-    void SwapChain::recreate(VkRenderPass renderPass, VkImageView depthImageView)
+
+    void SwapChain::setDepthResources(VkImage* depthImage,
+            VkDeviceMemory* depthImageMemory,
+            VkImageView* depthImageView)
     {
-        int width = 0, height = 0;
-        glfwGetFramebufferSize(m_Window.get(), &width, &height);
-        while (width == 0 || height == 0) {
+            m_pDepthImage = depthImage;
+            m_pDepthImageMemory = depthImageMemory;
+            m_pDepthImageView = depthImageView;
+    }
+
+        void SwapChain::recreate(VkRenderPass renderPass)
+        {
+            int width = 0, height = 0;
             glfwGetFramebufferSize(m_Window.get(), &width, &height);
-            glfwWaitEvents();
+            while (width == 0 || height == 0) {
+                glfwGetFramebufferSize(m_Window.get(), &width, &height);
+                glfwWaitEvents();
+            }
+
+            vkDeviceWaitIdle(m_Device.logical());
+
+            // 1) destroy old color framebuffers & image?views
+            cleanup();
+
+            // 2) destroy old depth resources
+            if (m_pDepthImageView && *m_pDepthImageView != VK_NULL_HANDLE) {
+                vkDestroyImageView(m_Device.logical(), *m_pDepthImageView, nullptr);
+                *m_pDepthImageView = VK_NULL_HANDLE;
+            }
+            if (m_pDepthImage && *m_pDepthImage != VK_NULL_HANDLE) {
+                vkDestroyImage(m_Device.logical(), *m_pDepthImage, nullptr);
+                *m_pDepthImage = VK_NULL_HANDLE;
+            }
+            if (m_pDepthImageMemory && *m_pDepthImageMemory != VK_NULL_HANDLE) {
+                vkFreeMemory(m_Device.logical(), *m_pDepthImageMemory, nullptr);
+                *m_pDepthImageMemory = VK_NULL_HANDLE;
+            }
+
+            // 3) recreate the swap?chain & its views
+            createSwapChain();
+            createImageViews();
+
+            if (m_depthRecreateCallback) {
+                m_depthRecreateCallback();
+            }
+            // 4) now the caller (your VulkanApp) should re?create
+           
+
+            createFramebuffers(renderPass);
         }
 
-        vkDeviceWaitIdle(m_Device.logical());
-
-        cleanup();
-
-        createSwapChain();
-        createImageViews();
-		createFramebuffers(renderPass, depthImageView);
-    }
 
     void SwapChain::createSwapChain()
     {
@@ -119,14 +153,14 @@ namespace QVR {
         }
     }
 
-    void SwapChain::createFramebuffers(VkRenderPass renderPass, VkImageView depthImageView)
+    void SwapChain::createFramebuffers(VkRenderPass renderPass)
     {
         m_SwapChainFramebuffers.resize(m_SwapChainImageViews.size());
 
         for (size_t i = 0; i < m_SwapChainImageViews.size(); i++) {
             std::array<VkImageView, 2> attachments = {
                 m_SwapChainImageViews[i],
-                depthImageView
+                *m_pDepthImageView
             };
 
             VkFramebufferCreateInfo framebufferInfo{};

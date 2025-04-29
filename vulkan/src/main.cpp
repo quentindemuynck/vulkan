@@ -40,7 +40,11 @@ void QVR::VulkanApp::initVulkan()
 	createGraphicsPipeline();
     createDepthResources();
 
-	m_SwapChain.createFramebuffers(m_RenderPass, m_DepthImageView);
+	m_SwapChain.setDepthResources(&m_DepthImage, &m_DepthImageMemory, &m_DepthImageView);
+	m_SwapChain.createFramebuffers(m_RenderPass);
+    m_SwapChain.setDepthRecreateCallback([this]() {
+        createDepthResources();
+        });
     createCommandPool();
 	createTextureImage();
 	createTextureImageView();
@@ -53,6 +57,8 @@ void QVR::VulkanApp::initVulkan()
 	createDescriptorSets();
     createCommandBuffers();
 	createSyncObjects();
+
+
 }
 void QVR::VulkanApp::mainLoop()
 {
@@ -511,7 +517,7 @@ void QVR::VulkanApp::drawFrame()
     VkResult result = vkAcquireNextImageKHR(m_Device.logical(), m_SwapChain.getSwapChain(), UINT64_MAX, m_ImageAvailableSemaphores[m_CurrentFrame], VK_NULL_HANDLE, &imageIndex);
 
 	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-		m_SwapChain.recreate(m_RenderPass, m_DepthImageView);
+		m_SwapChain.recreate(m_RenderPass);
 		return;
 	}
 	else if (result != VK_SUCCESS) {
@@ -564,7 +570,8 @@ void QVR::VulkanApp::drawFrame()
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || m_FramebufferResized) 
     {
 		m_FramebufferResized = false;
-		m_SwapChain.recreate(m_RenderPass, m_DepthImageView);
+		m_SwapChain.recreate(m_RenderPass);
+
 	}
 	else if (result != VK_SUCCESS) {
 		throw std::runtime_error("failed to present swap chain image!");
