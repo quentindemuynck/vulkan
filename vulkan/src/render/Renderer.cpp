@@ -598,10 +598,19 @@ namespace QVR {
       m_DescriptorSetLayout_Textures   // set 1
         };
 
+        VkPushConstantRange pcRange{};
+        pcRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;   // only vertex stage
+        pcRange.offset = 0;                            // start at byte 0
+        pcRange.size = sizeof(glm::mat4);            // 64 bytes
+
         VkPipelineLayoutCreateInfo pplInfo{};
         pplInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
         pplInfo.setLayoutCount = 2;
         pplInfo.pSetLayouts = layouts.data();
+        pplInfo.pushConstantRangeCount = 1;
+        pplInfo.pPushConstantRanges = &pcRange;
+
+
 
         vkCreatePipelineLayout(
             m_Device.logical(),
@@ -756,6 +765,10 @@ namespace QVR {
         depthStencil.stencilTestEnable = VK_FALSE;
         depthStencil.front = {}; // Optional
         depthStencil.back = {}; // Optional
+
+
+
+
 
         // 5) Create the graphics pipeline
         VkGraphicsPipelineCreateInfo pipelineInfo{};

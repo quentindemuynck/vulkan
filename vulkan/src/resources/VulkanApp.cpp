@@ -55,8 +55,7 @@ void VulkanAppl::loadAssets() {
         Model* mdl = new Model(*m_Device);
         mdl->loadFromOBJ(path);
         mdl->setMaterial(m_Materials.front());
-        mdl->scale(glm::vec3{ 0.5, 0.5, 0.5 });
-        m_Models.push_back(mdl);
+    	m_Models.push_back(mdl);
     }
 }
 
