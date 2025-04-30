@@ -34,7 +34,9 @@ void VulkanAppl::createInstanceAndDevices() {
 }
 
 void VulkanAppl::loadAssets() {
-    std::vector<std::string> TEXTURE_PATHS = { "textures/viking_room.png" };
+
+    // In case I want to reuse some textures later I could also make a new array of that model with the textures and then push that back to models
+    std::vector<std::string> TEXTURE_PATHS = { "textures/viking_room.png"};
     std::vector<std::string> MODEL_PATHS = { "models/viking_room.obj" };
 
     for (const auto& path : TEXTURE_PATHS) {
@@ -53,6 +55,7 @@ void VulkanAppl::loadAssets() {
         Model* mdl = new Model(*m_Device);
         mdl->loadFromOBJ(path);
         mdl->setMaterial(m_Materials.front());
+        mdl->scale(glm::vec3{ 0.5, 0.5, 0.5 });
         m_Models.push_back(mdl);
     }
 }
@@ -64,12 +67,32 @@ void VulkanAppl::initVulkan() {
 
 void VulkanAppl::mainLoop() {
     while (!glfwWindowShouldClose(m_Window->get())) {
+        static auto lastTime = std::chrono::high_resolution_clock::now();
+
+        auto   currentTime = std::chrono::high_resolution_clock::now();
+        float  deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
+
         glfwPollEvents();
+        update(deltaTime);
         m_Renderer->drawFrame(m_Models, m_CurrentFrame);
         m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+        lastTime = currentTime;
     }
     vkDeviceWaitIdle(m_Device->logical());
 }
+
+void VulkanAppl::update(float deltaTime)
+{
+    float  angularSpeed = 1.0f; // rad/s
+    float  angle = angularSpeed * deltaTime;
+
+    for (auto* model : m_Models)
+    {
+        model->rotate(angle, glm::vec3(0, 0, 1));
+    }
+}
+
+
 
 void VulkanAppl::cleanup() {
     //Clean up

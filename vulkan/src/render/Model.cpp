@@ -108,4 +108,16 @@ namespace QVR {
         m_Meshes.clear();
     }
 
+    void Model::translate(const glm::vec3& delta) {
+        m_ModelMatrix = glm::translate(glm::mat4(1.0f), delta) * m_ModelMatrix;
+    }
+
+    void Model::rotate(float angleRadians, const glm::vec3& axis) {
+        m_ModelMatrix = glm::rotate(glm::mat4(1.0f), angleRadians, axis) * m_ModelMatrix;
+    }
+
+    void Model::scale(const glm::vec3& factor) {
+        m_ModelMatrix = glm::scale(glm::mat4(1.0f), factor) * m_ModelMatrix;
+    }
+
 } // namespace QVR

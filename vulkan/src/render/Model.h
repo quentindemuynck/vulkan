@@ -27,7 +27,17 @@ namespace QVR {
         // Free GPU buffers
         void cleanup();
 
+        glm::mat4 getModelMatrix() const { return m_ModelMatrix; }
+        glm::mat4& getModelMatrixRef() { return m_ModelMatrix; }
+
+
+        void setModelMatrix(glm::mat4 modelMatrix) { m_ModelMatrix = modelMatrix; }
+        void translate(const glm::vec3& delta);
+        void rotate(float angleRadians, const glm::vec3& axis);
+        void scale(const glm::vec3& factor);
+
     private:
+        glm::mat4 m_ModelMatrix = glm::mat4(1.0f);
         Device& m_Device;
         std::vector<Mesh>     m_Meshes;
         Material* m_Material = nullptr;

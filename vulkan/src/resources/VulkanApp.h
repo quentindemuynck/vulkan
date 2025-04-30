@@ -20,6 +20,7 @@ namespace QVR {
     private:
         void initVulkan();
         void mainLoop();
+        void update(float deltaTime);
         void cleanup();
 
         void createInstanceAndDevices();
