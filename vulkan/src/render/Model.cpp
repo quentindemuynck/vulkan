@@ -4,6 +4,19 @@
 #include <iostream>
 #include <unordered_map>
 
+//Used this because I couldnt manage to rotate my camera accordingly
+const glm::mat4 QVR::Model::OBJ_TO_GLM = glm::rotate(
+    glm::mat4(1.0f),
+    glm::radians(-90.0f),        // rotate -90° around X
+    glm::vec3(1.0f, 0.0f, 0.0f)
+);
+
+static const glm::mat3 OBJ_TO_GLM_3 = glm::mat3(glm::rotate(
+    glm::mat4(1.0f),
+    glm::radians(-90.0f),
+    glm::vec3(1.0f, 0.0f, 0.0f)
+));
+
 namespace QVR {
 
     Model::Model(Device& device)
@@ -84,17 +97,21 @@ namespace QVR {
         m_Material = material;
     }
 
-    void Model::draw(VkCommandBuffer cmd, VkPipelineLayout layout) {
-        VkDescriptorSet ds = m_Material->getDescriptorSet();
-        if (m_Material) {
-            vkCmdBindDescriptorSets(
-                cmd,
-                VK_PIPELINE_BIND_POINT_GRAPHICS,
-                layout,
-                1, 1,
-                &ds,
-                0, nullptr
-            );
+    void Model::draw(VkCommandBuffer cmd, VkPipelineLayout layout, bool populateGBuffer) {
+        // For depth-only pass, skip descriptor binding
+        if (populateGBuffer) {
+            // Bind material textures
+            if (m_Material) {
+                VkDescriptorSet ds = m_Material->getDescriptorSet();
+                vkCmdBindDescriptorSets(
+                    cmd,
+                    VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    layout,
+                    1, 1,
+                    &ds,
+                    0, nullptr
+                );
+            }
         }
 
         for (auto& mesh : m_Meshes) {
@@ -109,15 +126,18 @@ namespace QVR {
     }
 
     void Model::translate(const glm::vec3& delta) {
-        m_ModelMatrix = glm::translate(glm::mat4(1.0f), delta) * m_ModelMatrix;
+        glm::vec3 d = OBJ_TO_GLM_3 * delta;
+        m_ModelMatrix = glm::translate(glm::mat4(1.0f), d) * m_ModelMatrix;
     }
 
     void Model::rotate(float angleRadians, const glm::vec3& axis) {
-        m_ModelMatrix = glm::rotate(glm::mat4(1.0f), angleRadians, axis) * m_ModelMatrix;
+        glm::vec3 a = glm::normalize(OBJ_TO_GLM_3 * axis);
+        m_ModelMatrix = glm::rotate(glm::mat4(1.0f), angleRadians, a) * m_ModelMatrix;
     }
 
     void Model::scale(const glm::vec3& factor) {
-        m_ModelMatrix = glm::scale(glm::mat4(1.0f), factor) * m_ModelMatrix;
+        glm::vec3 s = OBJ_TO_GLM_3 * factor;
+        m_ModelMatrix = glm::scale(glm::mat4(1.0f), s) * m_ModelMatrix;
     }
 
 } // namespace QVR

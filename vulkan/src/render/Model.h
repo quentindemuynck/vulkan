@@ -9,11 +9,7 @@
 #include "Material.h"
 #include "glm/gtx/string_cast.hpp"
 
-static const glm::mat4 ZtoY = glm::rotate(
-    glm::mat4(1.0f),
-    glm::radians(-90.0f),
-    glm::vec3(1.0f, 0.0f, 0.0f)
-);
+
 
 namespace QVR {
 
@@ -29,12 +25,12 @@ namespace QVR {
         void setMaterial(Material* material);
 
         // Record draw calls: bind material then all meshes
-        void draw(VkCommandBuffer cmd, VkPipelineLayout layout);
-
+        void draw(VkCommandBuffer cmd, VkPipelineLayout layout, bool populateGBuffer = true);
+        
         // Free GPU buffers
         void cleanup();
 
-        glm::mat4 getModelMatrix() const { return m_ModelMatrix * ZtoY; }
+        glm::mat4 getModelMatrix() const { return m_ModelMatrix; }
         glm::mat4& getModelMatrixRef()
         {
 	        return m_ModelMatrix;
@@ -47,7 +43,9 @@ namespace QVR {
         void scale(const glm::vec3& factor);
 
     private:
-        glm::mat4 m_ModelMatrix = glm::mat4(1.0f);
+        static const glm::mat4 OBJ_TO_GLM;
+
+        glm::mat4 m_ModelMatrix = OBJ_TO_GLM;
         Device& m_Device;
         std::vector<Mesh>     m_Meshes;
         Material* m_Material = nullptr;

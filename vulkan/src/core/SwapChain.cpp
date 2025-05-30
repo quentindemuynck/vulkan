@@ -13,6 +13,7 @@ namespace QVR {
     {
         createSwapChain();
         createImageViews();
+        createGBufferResources();
     }
 
 
@@ -23,6 +24,19 @@ namespace QVR {
 
     void SwapChain::cleanup()
     {
+
+        // Destroy G-Buffer views/images/memory
+        for (auto view : m_GBufferImageViews) {
+            vkDestroyImageView(m_Device.logical(), view, nullptr);
+        }
+        for (size_t i = 0; i < m_GBufferImages.size(); ++i) {
+            vkDestroyImage(m_Device.logical(), m_GBufferImages[i], nullptr);
+            vkFreeMemory(m_Device.logical(), m_GBufferMemories[i], nullptr);
+        }
+        m_GBufferImageViews.clear();
+        m_GBufferImages.clear();
+        m_GBufferMemories.clear();
+
         for (auto framebuffer : m_SwapChainFramebuffers) {
             vkDestroyFramebuffer(m_Device.logical(), framebuffer, nullptr);
         }
@@ -158,10 +172,11 @@ namespace QVR {
         m_SwapChainFramebuffers.resize(m_SwapChainImageViews.size());
 
         for (size_t i = 0; i < m_SwapChainImageViews.size(); i++) {
-            std::array<VkImageView, 2> attachments = {
-                m_SwapChainImageViews[i],
-                *m_pDepthImageView
-            };
+            std::array<VkImageView, 3> attachments = {
+                m_SwapChainImageViews[i], // [0] swapchain
+                m_GBufferImageViews[i], // [1] dummy G-Buffer
+                *m_pDepthImageView        // [2] depth
+             };
 
             VkFramebufferCreateInfo framebufferInfo{};
             framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -222,5 +237,33 @@ namespace QVR {
             return actualExtent;
         }
     }
+
+// Allocate one offscreen color image + view per swapchain image
+    void SwapChain::createGBufferResources() {
+        size_t count = m_SwapChainImages.size();
+        m_GBufferImages.resize(count);
+        m_GBufferMemories.resize(count);
+        m_GBufferImageViews.resize(count);
+
+        for (size_t i = 0; i < count; i++) {
+            // usage: color attachment + sampled in lighting pass
+            m_Device.createImage(
+                m_SwapChainExtent.width,
+                m_SwapChainExtent.height,
+                m_SwapChainImageFormat,
+                VK_IMAGE_TILING_OPTIMAL,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                m_GBufferImages[i],
+                m_GBufferMemories[i]
+            );
+            m_GBufferImageViews[i] = m_Device.createImageView(
+                m_GBufferImages[i],
+                m_SwapChainImageFormat,
+                VK_IMAGE_ASPECT_COLOR_BIT
+            );
+        }
+    }
+
 
 } // namespace QVR

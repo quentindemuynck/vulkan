@@ -47,8 +47,8 @@ void VulkanAppl::createInstanceAndDevices() {
 void VulkanAppl::loadAssets() {
 
     // In case I want to reuse some textures later I could also make a new array of that model with the textures and then push that back to models
-    std::vector<std::string> TEXTURE_PATHS = { "textures/viking_room.png"};
-    std::vector<std::string> MODEL_PATHS = { "models/viking_room.obj" };
+    std::vector<std::string> TEXTURE_PATHS = { "textures/viking_room.png", "textures/Monkey.png" };
+    std::vector<std::string> MODEL_PATHS = { "models/viking_room.obj", "models/monkey.obj" };
 
     for (const auto& path : TEXTURE_PATHS) {
         Texture* tex = new Texture(*m_Device);
@@ -62,12 +62,16 @@ void VulkanAppl::loadAssets() {
         m_Materials.push_back(mat);
     }
 
+    int idx{};
     for (const auto& path : MODEL_PATHS) {
         Model* mdl = new Model(*m_Device);
         mdl->loadFromOBJ(path);
-        mdl->setMaterial(m_Materials.front());
+        mdl->setMaterial(m_Materials.at(idx));
+        idx++;
     	m_Models.push_back(mdl);
     }
+
+    m_Models.at(1)->scale(glm::vec3{ 0.1,0.1,0.1 });
 }
 
 void VulkanAppl::initVulkan() {
@@ -99,7 +103,7 @@ void VulkanAppl::update(float deltaTime)
 
     for (auto* model : m_Models)
     {
-        model->rotate(angle, glm::vec3(0, 0, 1));
+        //model->rotate(angle, glm::vec3(0, 0, 1));
     }
 }
 

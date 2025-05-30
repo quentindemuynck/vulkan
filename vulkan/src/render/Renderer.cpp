@@ -412,9 +412,10 @@ namespace QVR {
         rpInfo.framebuffer = m_SwapChain.getFramebuffers()[imageIndex];
         rpInfo.renderArea.offset = { 0, 0 };
         rpInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
-        std::array<VkClearValue, 2> clears{};
-        clears[0].color = { {0,0,0,1} };
-        clears[1].depthStencil = { 1.0f, 0 };
+        std::array<VkClearValue, 3> clears{};
+        clears[0].color = { {0,0,0,1} }; // swapchain
+        clears[1].color = { {0,0,0,1} }; // dummy G-Buffer
+        clears[2].depthStencil = { 1.0f, 0 };   // depth
         rpInfo.clearValueCount = static_cast<uint32_t>(clears.size());
         rpInfo.pClearValues = clears.data();
 
@@ -515,17 +516,28 @@ namespace QVR {
         depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
         VkAttachmentReference depthAttachmentRef{};
-        depthAttachmentRef.attachment = 1;
+        depthAttachmentRef.attachment = 2;
         depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
+        //temp to test changes
+        VkAttachmentDescription gbufferAttachment = colorAttachment;
+
+        VkAttachmentReference gbufferAttachmentRef{};
+        gbufferAttachmentRef.attachment = 1;  // index 1 = our G-Buffer attachment
+        gbufferAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
         VkSubpassDescription subpass{};
         subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 
-        subpass.colorAttachmentCount = 1;
-        subpass.pColorAttachments = &colorAttachmentRef;
+        std::array<VkAttachmentReference, 2> colorRefs = {
+            colorAttachmentRef,    // [0] swapchain
+            gbufferAttachmentRef   // [1] G-Buffer
+             };
+        subpass.colorAttachmentCount = static_cast<uint32_t>(colorRefs.size());
+        subpass.pColorAttachments = colorRefs.data();
         subpass.pDepthStencilAttachment = &depthAttachmentRef;
 
-        std::array<VkAttachmentDescription, 2> attachments = { colorAttachment, depthAttachment };
+        std::array<VkAttachmentDescription, 3> attachments = { colorAttachment, gbufferAttachment, depthAttachment };
 
         VkRenderPassCreateInfo renderPassInfo{};
         renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
@@ -714,10 +726,7 @@ namespace QVR {
         multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
         multisampling.sampleShadingEnable = VK_FALSE;
         multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-        multisampling.minSampleShading = 1.0f; // Optional
-        multisampling.pSampleMask = nullptr; // Optional
-        multisampling.alphaToCoverageEnable = VK_FALSE; // Optional
-        multisampling.alphaToOneEnable = VK_FALSE; // Optional
+
 
         // Color blending
         VkPipelineColorBlendAttachmentState colorBlendAttachment{};
@@ -730,16 +739,18 @@ namespace QVR {
         colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO; // Optional
         colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD; // Optional
 
+
+        std::array<VkPipelineColorBlendAttachmentState, 2> blendAttachments = {
+			colorBlendAttachment,
+			colorBlendAttachment
+			};
+      
         VkPipelineColorBlendStateCreateInfo colorBlending{};
         colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
         colorBlending.logicOpEnable = VK_FALSE;
         colorBlending.logicOp = VK_LOGIC_OP_COPY; // Optional
-        colorBlending.attachmentCount = 1;
-        colorBlending.pAttachments = &colorBlendAttachment;
-        colorBlending.blendConstants[0] = 0.0f; // Optional
-        colorBlending.blendConstants[1] = 0.0f; // Optional
-        colorBlending.blendConstants[2] = 0.0f; // Optional
-        colorBlending.blendConstants[3] = 0.0f; // Optional
+        colorBlending.attachmentCount = static_cast<uint32_t>(blendAttachments.size());
+        colorBlending.pAttachments = blendAttachments.data();
 
         // Pipeline layout
         std::array<VkDescriptorSetLayout, 2> setLayouts = {

@@ -55,6 +55,13 @@ namespace QVR {
         VkDeviceMemory* m_pDepthImageMemory = nullptr;
         VkImageView* m_pDepthImageView = nullptr;
 
+    	// G-Buffer attachments (one per swapchain image)
+    	std::vector<VkImage>        m_GBufferImages;
+        std::vector<VkDeviceMemory>  m_GBufferMemories;
+        std::vector<VkImageView>     m_GBufferImageViews;
+        
+        void createGBufferResources(); // Helper to create G-Buffer resource
+
         std::function<void()>       m_depthRecreateCallback;
     };
 
