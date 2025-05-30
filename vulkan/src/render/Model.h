@@ -7,6 +7,13 @@
 #include <tiny_obj_loader.h>
 #include "Mesh.h"
 #include "Material.h"
+#include "glm/gtx/string_cast.hpp"
+
+static const glm::mat4 ZtoY = glm::rotate(
+    glm::mat4(1.0f),
+    glm::radians(-90.0f),
+    glm::vec3(1.0f, 0.0f, 0.0f)
+);
 
 namespace QVR {
 
@@ -27,8 +34,11 @@ namespace QVR {
         // Free GPU buffers
         void cleanup();
 
-        glm::mat4 getModelMatrix() const { return m_ModelMatrix; }
-        glm::mat4& getModelMatrixRef() { return m_ModelMatrix; }
+        glm::mat4 getModelMatrix() const { return m_ModelMatrix * ZtoY; }
+        glm::mat4& getModelMatrixRef()
+        {
+	        return m_ModelMatrix;
+        }
 
 
         void setModelMatrix(glm::mat4 modelMatrix) { m_ModelMatrix = modelMatrix; }

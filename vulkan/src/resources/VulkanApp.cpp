@@ -4,7 +4,17 @@ using namespace QVR;
 
 VulkanAppl::VulkanAppl() {
     m_Window = new Window(800, 600, "Vulkan Renderer");
-    m_Camera = new Camera();
+    m_Camera = new Camera(
+        /* speed */       2.5f,
+        /* sensitivity */ 0.1f,
+        /* FOV */        45.0f,
+        /* position */   glm::vec3(2.0f, 2.0f, 2.0f),  
+        /* worldUp */    glm::vec3(0.0f, 1.0f, 0.0f),  
+        /* yaw */        0.0f,                       
+        /* pitch */      0.0f                        
+    );
+
+    m_Camera->LookAt(glm::vec3(0.0f, 0.0f, 0.0f));
     createInstanceAndDevices();
 }
 

@@ -480,7 +480,7 @@ namespace QVR {
         ubo.proj = camera.GetProjectionMatrix(m_SwapChain.getSwapChainExtent().width
             / (float)m_SwapChain.getSwapChainExtent().height);
 
-        ubo.proj[1][1] *= -1; // Invert Y axis
+
 
         memcpy(m_UniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
     }

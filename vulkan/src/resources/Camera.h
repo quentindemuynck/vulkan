@@ -25,6 +25,8 @@ namespace QVR {
 
         // Handles keyboard, mouse, and scroll input internally
         void ProcessInput(Window* window, float dt);
+        void LookAt(const glm::vec3& target);
+
 
     private:
         // Camera attributes

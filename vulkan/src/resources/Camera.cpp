@@ -1,4 +1,6 @@
 #include "Camera.h"
+#include <glm/gtx/string_cast.hpp>
+#include <iostream>
 
 namespace QVR {
     Camera::Camera(float speed, float sens, float zoom, glm::vec3 position, glm::vec3 up, float yaw, float pitch)
@@ -19,7 +21,9 @@ namespace QVR {
     }
 
     glm::mat4 Camera::GetViewMatrix() const {
-        return glm::lookAt(m_Position, m_Position + m_Front, m_Up);
+        glm::mat4 view = glm::lookAt(m_Position, m_Position + m_Front, m_Up);
+
+        return view;
     }
 
     glm::mat4 Camera::GetProjectionMatrix(float aspectRatio) const {
@@ -102,12 +106,29 @@ namespace QVR {
     }
 
     void Camera::updateCameraVectors() {
+        // 1) build Front in Y-up coords:
+        float rYaw = glm::radians(m_Yaw);
+        float rPitch = glm::radians(m_Pitch);
+
         glm::vec3 front;
-        front.x = cos(glm::radians(m_Yaw)) * cos(glm::radians(m_Pitch));
-        front.y = sin(glm::radians(m_Pitch));
-        front.z = sin(glm::radians(m_Yaw)) * cos(glm::radians(m_Pitch));
+        front.x = cos(rYaw) * cos(rPitch);
+        front.y = sin(rPitch);
+        front.z = sin(rYaw) * cos(rPitch);
         m_Front = glm::normalize(front);
+
+        // 2) Right is Front × WorldUp (points to camera's right)
         m_Right = glm::normalize(glm::cross(m_Front, m_WorldUp));
+
+        // 3) Up is Right × Front
         m_Up = glm::normalize(glm::cross(m_Right, m_Front));
+    }
+
+    void Camera::LookAt(const glm::vec3& target) {
+        glm::vec3 dir = glm::normalize(target - m_Position);
+        // pitch is angle above/below the XZ-plane
+        m_Pitch = glm::degrees(asin(dir.y));
+        // yaw is angle in the XZ-plane from +X toward +Z
+        m_Yaw = glm::degrees(atan2(dir.z, dir.x));
+        updateCameraVectors();
     }
 }
