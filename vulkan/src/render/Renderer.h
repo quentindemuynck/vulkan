@@ -20,6 +20,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 // App-specific includes
+#include "Camera.h"
 #include "helpers.h"
 #include "Device.h"
 #include "SwapChain.h"
@@ -32,7 +33,7 @@ namespace QVR {
         Renderer(Device& device, SwapChain& swapChain, bool& frameBufferResized);
         ~Renderer();
 
-        void drawFrame(const std::vector<Model*>& models, uint32_t currentFrame);
+        void drawFrame(const std::vector<Model*>& models, uint32_t currentFrame, Camera& camera);
         VkDescriptorSetLayout getTextureLayout() const { return m_DescriptorSetLayout_Textures; }
 
     private:
@@ -45,7 +46,7 @@ namespace QVR {
         void createCommandBuffers();
         void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex, const std::vector<Model*>& models);
 
-        void updateUniformBuffer(uint32_t currentImage);
+        void updateUniformBuffer(uint32_t currentImage, Camera& camera);
 
         void createRenderPass();
         void createDescriptorSetLayout();

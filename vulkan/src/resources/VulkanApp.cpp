@@ -4,6 +4,7 @@ using namespace QVR;
 
 VulkanAppl::VulkanAppl() {
     m_Window = new Window(800, 600, "Vulkan Renderer");
+    m_Camera = new Camera();
     createInstanceAndDevices();
 }
 
@@ -72,8 +73,9 @@ void VulkanAppl::mainLoop() {
         float  deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
 
         glfwPollEvents();
+        m_Camera->ProcessInput(m_Window, deltaTime);
         update(deltaTime);
-        m_Renderer->drawFrame(m_Models, m_CurrentFrame);
+        m_Renderer->drawFrame(m_Models, m_CurrentFrame, *m_Camera);
         m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
         lastTime = currentTime;
     }
@@ -114,6 +116,7 @@ void VulkanAppl::cleanup() {
     }
     m_Textures.clear();
 
+    // Delete in reverse order!!!!
     delete m_Renderer;
     m_Renderer = nullptr;
     delete m_SwapChain;
@@ -124,6 +127,8 @@ void VulkanAppl::cleanup() {
     m_Instance = nullptr;
     delete m_Window;
     m_Window = nullptr;
+    delete m_Camera;
+    m_Camera = nullptr;
 
     glfwTerminate();
 }

@@ -61,7 +61,7 @@ FetchContent_MakeAvailable(vma)
 # ─── Your executable & sources ──────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
- "src/core/Instance.cpp" "src/window/Window.cpp" "src/core/Device.cpp"  "src/core/SwapChain.cpp" "src/render/TextureArrayManager.cpp" "src/render/Texture.cpp" "src/render/Model.cpp" "src/render/Material.cpp" "src/render/Mesh.cpp" "src/render/Renderer.cpp" "src/resources/VulkanApp.cpp")
+ "src/core/Instance.cpp" "src/window/Window.cpp" "src/core/Device.cpp"  "src/core/SwapChain.cpp" "src/render/TextureArrayManager.cpp" "src/render/Texture.cpp" "src/render/Model.cpp" "src/render/Material.cpp" "src/render/Mesh.cpp" "src/render/Renderer.cpp" "src/resources/VulkanApp.cpp" "src/resources/Camera.cpp")
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 # includes for your code + third-party libs

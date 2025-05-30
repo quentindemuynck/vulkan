@@ -77,7 +77,7 @@ namespace QVR {
 
     // Implementation of create functions (copy your existing implementations from main.cpp)
 
-    void Renderer::drawFrame(const std::vector<Model*>& models, uint32_t currentFrame)
+    void Renderer::drawFrame(const std::vector<Model*>& models, uint32_t currentFrame, Camera& camera)
     {
         // Wait for previous frame
         vkWaitForFences(m_Device.logical(), 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE, UINT64_MAX);
@@ -100,7 +100,7 @@ namespace QVR {
 
         recordCommandBuffer(m_CommandBuffers[m_CurrentFrame], imageIndex, models);
 
-        updateUniformBuffer(m_CurrentFrame);
+        updateUniformBuffer(m_CurrentFrame, camera);
 
         VkSubmitInfo submitInfo{};
         submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -471,18 +471,14 @@ namespace QVR {
         }
     }
 
-    void Renderer::updateUniformBuffer(uint32_t currentImage)
+    void Renderer::updateUniformBuffer(uint32_t currentImage, Camera& camera)
     {
-        static auto startTime = std::chrono::high_resolution_clock::now();
-
-        auto currentTime = std::chrono::high_resolution_clock::now();
-        float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
-
         UniformBufferObject ubo{};
 
-        ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        ubo.view = camera.GetViewMatrix();
 
-        ubo.proj = glm::perspective(glm::radians(45.0f), m_SwapChain.getSwapChainExtent().width / (float)m_SwapChain.getSwapChainExtent().height, 0.1f, 10.0f);
+        ubo.proj = camera.GetProjectionMatrix(m_SwapChain.getSwapChainExtent().width
+            / (float)m_SwapChain.getSwapChainExtent().height);
 
         ubo.proj[1][1] *= -1; // Invert Y axis
 
