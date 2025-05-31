@@ -33,6 +33,20 @@ namespace QVR {
             VkDeviceMemory* depthImageMemory,
             VkImageView* depthImageView);
 
+
+    	const std::vector<VkImageView>&getGBufferImageViews() const {
+            return m_GBufferImageViews;
+        }
+
+        VkSampler getGBufferSampler() const {
+            return m_GBufferSampler;
+        }
+
+       const  std::vector<VkImage> &getGbufferImagse() const
+    	{
+            return m_GBufferImages;
+    	}
+
     private:
         void createSwapChain();
         void createImageViews();
@@ -59,6 +73,8 @@ namespace QVR {
     	std::vector<VkImage>        m_GBufferImages;
         std::vector<VkDeviceMemory>  m_GBufferMemories;
         std::vector<VkImageView>     m_GBufferImageViews;
+
+        VkSampler m_GBufferSampler;
         
         void createGBufferResources(); // Helper to create G-Buffer resource
 

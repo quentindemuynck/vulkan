@@ -1,16 +1,26 @@
-// Material.cpp
 #include "Material.h"
+
 #include <stdexcept>
 
 namespace QVR {
 
     Material::Material(Device& device, VkDescriptorSetLayout layout)
         : m_Device(device)
+        , m_Layout(layout)
     {
-        // 1) Create a descriptor pool large enough for N combined image samplers
+    }
+
+    Material::~Material() {
+        vkDestroyDescriptorPool(m_Device.logical(), m_Pool, nullptr);
+    }
+
+    void Material::setTextures(const std::vector<Texture*>& textures) {
+        m_Textures = textures;
+
+        // 1) Create a tiny pool for exactly textures.size() samplers
         VkDescriptorPoolSize poolSize{};
         poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSize.descriptorCount = 16; // adjust max number of textures
+        poolSize.descriptorCount = static_cast<uint32_t>(textures.size());
 
         VkDescriptorPoolCreateInfo poolInfo{};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -18,42 +28,47 @@ namespace QVR {
         poolInfo.pPoolSizes = &poolSize;
         poolInfo.maxSets = 1;
 
-        if (vkCreateDescriptorPool(m_Device.logical(), &poolInfo, nullptr, &m_Pool) != VK_SUCCESS)
-            throw std::runtime_error("Failed to create descriptor pool for Material");
+        if (vkCreateDescriptorPool(
+            m_Device.logical(),
+            &poolInfo,
+            nullptr,
+            &m_Pool) != VK_SUCCESS)
+        {
+            throw std::runtime_error("failed to create material descriptor pool");
+        }
 
-        // 2) Allocate one set
+        // 2) Allocate one descriptor set from that pool
         VkDescriptorSetAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
         allocInfo.descriptorPool = m_Pool;
         allocInfo.descriptorSetCount = 1;
-        allocInfo.pSetLayouts = &layout;
+        allocInfo.pSetLayouts = &m_Layout;
 
-        if (vkAllocateDescriptorSets(m_Device.logical(), &allocInfo, &m_Descriptor) != VK_SUCCESS)
-            throw std::runtime_error("Failed to allocate descriptor set for Material");
-    }
+        if (vkAllocateDescriptorSets(
+            m_Device.logical(),
+            &allocInfo,
+            &m_Descriptor) != VK_SUCCESS)
+        {
+            throw std::runtime_error("failed to allocate material descriptor set");
+        }
 
-    Material::~Material() {
-        cleanup();
-    }
-
-    void Material::setTextures(const std::vector<Texture*>& textures) {
-        m_Textures = textures;
+        // 3) Write each texture into binding = index
         std::vector<VkWriteDescriptorSet> writes;
         writes.reserve(textures.size());
 
         for (uint32_t i = 0; i < textures.size(); ++i) {
-            auto info = textures[i]->getDescriptorInfo();
+            VkDescriptorImageInfo dii = textures[i]->getDescriptorInfo();
 
-            VkWriteDescriptorSet wd{};
-            wd.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            wd.dstSet = m_Descriptor;             // that was allocated from the _Textures_ layout
-            wd.dstBinding = i;                        // matches binding in that layout
-            wd.dstArrayElement = 0;
-            wd.descriptorCount = 1;
-            wd.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            wd.pImageInfo = &info;                    // now valid!
+            VkWriteDescriptorSet w{};
+            w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            w.dstSet = m_Descriptor;
+            w.dstBinding = i;  // first texture ? binding 0, second ? binding 1, etc.
+            w.dstArrayElement = 0;
+            w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            w.descriptorCount = 1;
+            w.pImageInfo = &dii;
 
-            writes.push_back(wd);
+            writes.push_back(w);
         }
 
         vkUpdateDescriptorSets(
@@ -64,8 +79,6 @@ namespace QVR {
         );
     }
 
-
-
     VkDescriptorSet Material::getDescriptorSet() const {
         return m_Descriptor;
     }
@@ -74,7 +87,6 @@ namespace QVR {
         if (m_Pool != VK_NULL_HANDLE) {
             vkDestroyDescriptorPool(m_Device.logical(), m_Pool, nullptr);
             m_Pool = VK_NULL_HANDLE;
-            m_Descriptor = VK_NULL_HANDLE;
         }
     }
 

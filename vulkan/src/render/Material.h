@@ -19,6 +19,7 @@ namespace QVR {
         void cleanup();
 
     private:
+        VkDescriptorSetLayout m_Layout;
         Device& m_Device;
         VkDescriptorPool      m_Pool = VK_NULL_HANDLE;
         VkDescriptorSet       m_Descriptor = VK_NULL_HANDLE;

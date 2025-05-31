@@ -182,4 +182,8 @@ namespace QVR {
         m_Device.copyBufferToImage(buffer, image, width, height);
     }
 
+    void Texture::setLayout(VkImageLayout layout) {
+        m_Descriptor.imageLayout = layout;
+    }
+
 } // namespace QVR

@@ -12,8 +12,9 @@ namespace QVR {
         : m_Device(device), m_Window(window)
     {
         createSwapChain();
-        createImageViews();
         createGBufferResources();
+        createImageViews();
+
     }
 
 
@@ -25,7 +26,22 @@ namespace QVR {
     void SwapChain::cleanup()
     {
 
-        // Destroy G-Buffer views/images/memory
+
+
+        vkDestroySampler(m_Device.logical(),
+            m_GBufferSampler,
+            nullptr);
+
+        for (auto framebuffer : m_SwapChainFramebuffers) {
+            vkDestroyFramebuffer(m_Device.logical(), framebuffer, nullptr);
+        }
+        m_SwapChainFramebuffers.clear();
+
+        for (auto imageView : m_SwapChainImageViews) {
+            vkDestroyImageView(m_Device.logical(), imageView, nullptr);
+        }
+        m_SwapChainImageViews.clear();
+    	
         for (auto view : m_GBufferImageViews) {
             vkDestroyImageView(m_Device.logical(), view, nullptr);
         }
@@ -37,20 +53,12 @@ namespace QVR {
         m_GBufferImages.clear();
         m_GBufferMemories.clear();
 
-        for (auto framebuffer : m_SwapChainFramebuffers) {
-            vkDestroyFramebuffer(m_Device.logical(), framebuffer, nullptr);
-        }
-        m_SwapChainFramebuffers.clear();
-
-        for (auto imageView : m_SwapChainImageViews) {
-            vkDestroyImageView(m_Device.logical(), imageView, nullptr);
-        }
-        m_SwapChainImageViews.clear();
-
         if (m_SwapChain != VK_NULL_HANDLE) {
             vkDestroySwapchainKHR(m_Device.logical(), m_SwapChain, nullptr);
             m_SwapChain = VK_NULL_HANDLE;
         }
+
+
     }
 
 
@@ -93,6 +101,7 @@ namespace QVR {
 
             // 3) recreate the swap?chain & its views
             createSwapChain();
+            createGBufferResources();
             createImageViews();
 
             if (m_depthRecreateCallback) {
@@ -165,33 +174,41 @@ namespace QVR {
         for (size_t i = 0; i < m_SwapChainImages.size(); i++) {
             m_SwapChainImageViews[i] = m_Device.createImageView(m_SwapChainImages[i], m_SwapChainImageFormat, VK_IMAGE_ASPECT_COLOR_BIT);
         }
+
     }
 
-    void SwapChain::createFramebuffers(VkRenderPass renderPass)
-    {
+    void SwapChain::createFramebuffers(VkRenderPass renderPass) {
         m_SwapChainFramebuffers.resize(m_SwapChainImageViews.size());
 
         for (size_t i = 0; i < m_SwapChainImageViews.size(); i++) {
+            assert(i < m_GBufferImages.size());
+
             std::array<VkImageView, 3> attachments = {
-                m_SwapChainImageViews[i], // [0] swapchain
-                m_GBufferImageViews[i], // [1] dummy G-Buffer
-                *m_pDepthImageView        // [2] depth
-             };
+                m_SwapChainImageViews[i], // swapchain color (index 0)
+                m_GBufferImageViews[i],   // G-Buffer (index 1)
+                *m_pDepthImageView          // depth (index 2)
+            };
 
-            VkFramebufferCreateInfo framebufferInfo{};
-            framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-            framebufferInfo.renderPass = renderPass;
-            framebufferInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
-            framebufferInfo.pAttachments = attachments.data();
-            framebufferInfo.width = m_SwapChainExtent.width;
-            framebufferInfo.height = m_SwapChainExtent.height;
-            framebufferInfo.layers = 1;
+            VkFramebufferCreateInfo fbInfo{};
+            fbInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+            fbInfo.renderPass = renderPass;
+            fbInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
+            fbInfo.pAttachments = attachments.data();
+            fbInfo.width = m_SwapChainExtent.width;
+            fbInfo.height = m_SwapChainExtent.height;
+            fbInfo.layers = 1;
 
-            if (vkCreateFramebuffer(m_Device.logical(), &framebufferInfo, nullptr, &m_SwapChainFramebuffers[i]) != VK_SUCCESS) {
+            if (vkCreateFramebuffer(
+                m_Device.logical(),
+                &fbInfo,
+                nullptr,
+                &m_SwapChainFramebuffers[i]) != VK_SUCCESS)
+            {
                 throw std::runtime_error("failed to create framebuffer!");
             }
         }
     }
+
 
 
 
@@ -246,13 +263,15 @@ namespace QVR {
         m_GBufferImageViews.resize(count);
 
         for (size_t i = 0; i < count; i++) {
-            // usage: color attachment + sampled in lighting pass
+            // NOTE: Added VK_IMAGE_USAGE_SAMPLED_BIT
             m_Device.createImage(
                 m_SwapChainExtent.width,
                 m_SwapChainExtent.height,
                 m_SwapChainImageFormat,
                 VK_IMAGE_TILING_OPTIMAL,
-                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+                | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT
+                | VK_IMAGE_USAGE_SAMPLED_BIT,   // <— add this
                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                 m_GBufferImages[i],
                 m_GBufferMemories[i]
@@ -263,7 +282,35 @@ namespace QVR {
                 VK_IMAGE_ASPECT_COLOR_BIT
             );
         }
+
+        // (You can keep or remove the sampler creation—it’s now valid for sampling.)
+        VkSamplerCreateInfo samplerInfo{};
+        samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+        samplerInfo.magFilter = VK_FILTER_LINEAR;
+        samplerInfo.minFilter = VK_FILTER_LINEAR;
+        samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        samplerInfo.anisotropyEnable = VK_FALSE;
+        samplerInfo.maxAnisotropy = 1.0f;
+        samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+        samplerInfo.unnormalizedCoordinates = VK_FALSE;
+        samplerInfo.compareEnable = VK_FALSE;
+        samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+        samplerInfo.mipLodBias = 0.0f;
+        samplerInfo.minLod = 0.0f;
+        samplerInfo.maxLod = 0.0f;
+
+        if (vkCreateSampler(
+            m_Device.logical(),
+            &samplerInfo,
+            nullptr,
+            &m_GBufferSampler) != VK_SUCCESS)
+        {
+            throw std::runtime_error("failed to create G-Buffer sampler!");
+        }
     }
+
 
 
 } // namespace QVR

@@ -33,5 +33,7 @@ namespace QVR {
         void createSampler();
         void transitionImageLayout(VkImage image, VkFormat fmt, VkImageLayout oldL, VkImageLayout newL);
         void copyBufferToImage(VkBuffer buf, VkImage img, uint32_t w, uint32_t h);
+        void setLayout(VkImageLayout layout);
+
     };
 }

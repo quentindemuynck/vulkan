@@ -81,6 +81,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 target_link_libraries(${PROJECT_NAME} PRIVATE glfw)
 
 # ─── Find & link Vulkan SDK ────────────────────────────────────────────────
+# ─── Find & link Vulkan SDK ────────────────────────────────────────────────
 find_package(Vulkan REQUIRED)
 if (Vulkan_FOUND)
     target_include_directories(${PROJECT_NAME} PUBLIC ${Vulkan_INCLUDE_DIRS})
@@ -91,7 +92,6 @@ else()
     message(FATAL_ERROR "Vulkan not found")
 endif()
 
-# ─── Compile GLSL → SPIR-V via glslc ────────────────────────────────────────
 set(GLSLC "${VULKAN_SDK_PATH}/Bin/glslc.exe")
 if (NOT EXISTS ${GLSLC})
     message(FATAL_ERROR "glslc not found at ${GLSLC}")
@@ -99,51 +99,79 @@ endif()
 
 set(SHADER_DIR       "${CMAKE_SOURCE_DIR}/vulkan/shaders")
 set(SPIRV_OUTPUT_DIR "${CMAKE_BINARY_DIR}/shaders")
-file(MAKE_DIRECTORY ${SPIRV_OUTPUT_DIR})
+file(MAKE_DIRECTORY "${SPIRV_OUTPUT_DIR}")
 
-set(VERT_SPV "${SPIRV_OUTPUT_DIR}/shader.vert.spv")
-set(FRAG_SPV "${SPIRV_OUTPUT_DIR}/shader.frag.spv")
+# ─── Existing shaders ───────────────────────────────────────────────────────
+set(VERT_SPV   "${SPIRV_OUTPUT_DIR}/shader.vert.spv")
+set(FRAG_SPV   "${SPIRV_OUTPUT_DIR}/shader.frag.spv")
 
 add_custom_command(
-    OUTPUT ${VERT_SPV}
-    COMMAND ${GLSLC} ${SHADER_DIR}/shader.vert -o ${VERT_SPV}
-    DEPENDS ${SHADER_DIR}/shader.vert
-    COMMENT "Compiling vertex shader"
+    OUTPUT "${VERT_SPV}"
+    COMMAND ${GLSLC} "${SHADER_DIR}/shader.vert" -o "${VERT_SPV}"
+    DEPENDS "${SHADER_DIR}/shader.vert"
+    COMMENT "Compiling shader.vert → shader.vert.spv"
 )
 
 add_custom_command(
-    OUTPUT ${FRAG_SPV}
-    COMMAND ${GLSLC} ${SHADER_DIR}/shader.frag -o ${FRAG_SPV}
-    DEPENDS ${SHADER_DIR}/shader.frag
-    COMMENT "Compiling fragment shader"
+    OUTPUT "${FRAG_SPV}"
+    COMMAND ${GLSLC} "${SHADER_DIR}/shader.frag" -o "${FRAG_SPV}"
+    DEPENDS "${SHADER_DIR}/shader.frag"
+    COMMENT "Compiling shader.frag → shader.frag.spv"
 )
 
-add_custom_target(Shaders ALL DEPENDS ${VERT_SPV} ${FRAG_SPV})
+# ─── New deferred‐lighting shaders ───────────────────────────────────────────
+set(FULLSCREEN_SPV "${SPIRV_OUTPUT_DIR}/fullscreen.vert.spv")
+set(LIGHTING_SPV  "${SPIRV_OUTPUT_DIR}/lighting.frag.spv")
+
+add_custom_command(
+    OUTPUT "${FULLSCREEN_SPV}"
+    COMMAND ${GLSLC} "${SHADER_DIR}/fullscreen.vert" -o "${FULLSCREEN_SPV}"
+    DEPENDS "${SHADER_DIR}/fullscreen.vert"
+    COMMENT "Compiling fullscreen.vert → fullscreen.vert.spv"
+)
+
+add_custom_command(
+    OUTPUT "${LIGHTING_SPV}"
+    COMMAND ${GLSLC} "${SHADER_DIR}/lighting.frag" -o "${LIGHTING_SPV}"
+    DEPENDS "${SHADER_DIR}/lighting.frag"
+    COMMENT "Compiling lighting.frag → lighting.frag.spv"
+)
+
+# ─── Glue them into a single “Shaders” target ────────────────────────────────
+add_custom_target(Shaders ALL
+    DEPENDS
+      "${VERT_SPV}"
+      "${FRAG_SPV}"
+      "${FULLSCREEN_SPV}"
+      "${LIGHTING_SPV}"
+)
+
+# Make sure your main executable target depends on “Shaders” so these run first
 add_dependencies(${PROJECT_NAME} Shaders)
 
 # ─── Post-build: copy shaders, textures & models ────────────────────────────
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    # shaders
+    # 1) Copy entire SPIR-V folder
     COMMAND ${CMAKE_COMMAND} -E make_directory
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${VERT_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${FRAG_SPV}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders/"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${SPIRV_OUTPUT_DIR}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
 
-    # textures
+    # 2) Copy textures
     COMMAND ${CMAKE_COMMAND} -E make_directory
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${ASSETS_ROOTDir}/textures"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
 
-    # models
+    # 3) Copy models
     COMMAND ${CMAKE_COMMAND} -E make_directory
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/models"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${ASSETS_ROOTDir}/models"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/models"
 
-    COMMENT "Copying shaders, textures & models"
+    COMMENT "Copying SPIR-V, textures & models to output directory"
 )
+

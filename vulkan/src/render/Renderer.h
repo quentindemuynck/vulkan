@@ -34,7 +34,9 @@ namespace QVR {
         ~Renderer();
 
         void drawFrame(const std::vector<Model*>& models, uint32_t currentFrame, Camera& camera);
-        VkDescriptorSetLayout getTextureLayout() const { return m_DescriptorSetLayout_Textures; }
+        VkDescriptorSetLayout getTextureLayout() const {
+            return m_DescriptorSetLayout_Textures;
+        }
 
     private:
         VkShaderModule createShaderModule(const std::vector<char>& code);
@@ -56,6 +58,8 @@ namespace QVR {
         void createUniformBuffers();
         void createDescriptorPool();
         void createDescriptorSets();
+        void createLightingDescriptors();
+        void createLightningPassPipeline();
 
         Device& m_Device;
         SwapChain& m_SwapChain;
@@ -63,6 +67,8 @@ namespace QVR {
         VkRenderPass m_RenderPass;
         VkDescriptorSetLayout m_DescriptorSetLayout_UBO{ VK_NULL_HANDLE };
         VkDescriptorSetLayout m_DescriptorSetLayout_Textures{ VK_NULL_HANDLE };
+       
+
         VkPipelineLayout m_PipelineLayout{ VK_NULL_HANDLE };
         VkPipeline m_GraphicsPipeline{ VK_NULL_HANDLE };
 
@@ -76,7 +82,13 @@ namespace QVR {
         std::vector<void*> m_UniformBuffersMapped;
 
         VkDescriptorPool m_DescriptorPool;
-        std::vector<VkDescriptorSet> m_DescriptorSets;
+        std::vector<VkDescriptorSet> m_DescriptorSets_UBO;
+
+        // deffered lightning G map
+        VkDescriptorSetLayout m_LightingSetLayout{ VK_NULL_HANDLE };
+        std::vector<VkDescriptorSet> m_LightingDescriptorSets;
+        VkPipeline m_LightingPipeline{ VK_NULL_HANDLE };
+
 
         VkImage m_DepthImage;
         VkDeviceMemory m_DepthImageMemory;
