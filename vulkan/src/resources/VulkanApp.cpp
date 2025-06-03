@@ -103,7 +103,7 @@ void VulkanAppl::update(float deltaTime)
 
     for (auto* model : m_Models)
     {
-        //model->rotate(angle, glm::vec3(0, 0, 1));
+        model->rotate(angle, glm::vec3(0, 0, 1));
     }
 }
 

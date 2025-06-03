@@ -1,13 +1,47 @@
 #version 450
 
-layout(location = 0) in vec2 fragUV;
-layout(location = 0) out vec4 outColor;
+// UBO containing inverse view and inverse projection matrices
+layout(set = 0, binding = 1) uniform InverseUBO {
+    mat4 invView;
+    mat4 invProj;
+} invUbo;
 
-layout(set = 2, binding = 0) uniform sampler2D gBuffer;
+layout(input_attachment_index = 0, set = 0, binding = 3) uniform subpassInput gbufferInput;
+layout(input_attachment_index = 1, set = 0, binding = 4) uniform subpassInput depthInput;
+
+layout(location = 0) out vec4 outFinalColor;
+
+// Reconstruct world-space position from normalized depth
+vec3 reconstructWorldPos(vec2 uv, float depthN)
+{
+    vec4 clipPos = vec4(uv * 2.0 - 1.0, depthN * 2.0 - 1.0, 1.0);
+    vec4 viewPos = invUbo.invProj * clipPos;
+    viewPos       = viewPos / viewPos.w;
+    vec4 worldPos = invUbo.invView * viewPos;
+    return worldPos.xyz;
+}
 
 void main()
 {
-    
-    vec3 albedo = texture(gBuffer, fragUV).rgb;
-    outColor = vec4(albedo, 1.0);
+    // Hardcoded screen size: 800 x 500
+    vec2 screenSize = vec2(800.0, 500.0);
+
+    vec2 uv = gl_FragCoord.xy / screenSize;
+
+    float depthN = subpassLoad(depthInput).r;
+
+    vec3 worldPos = reconstructWorldPos(uv, depthN);
+
+    vec4 gbVal = subpassLoad(gbufferInput);
+    vec3 albedo = gbVal.xyz;
+
+    // Simple diffuse lighting
+    vec3 lightPos   = vec3(0.0, 10.0, 0.0);
+    vec3 lightColor = vec3(1.0, 1.0, 1.0);
+    vec3 N = normalize(vec3(0.0, 1.0, 0.0));
+    vec3 L = normalize(lightPos - worldPos);
+    float diff = max(dot(N, L), 0.0);
+    vec3 diffuse = diff * lightColor * albedo;
+
+    outFinalColor = vec4(diffuse, 1.0);
 }

@@ -271,7 +271,7 @@ namespace QVR {
                 VK_IMAGE_TILING_OPTIMAL,
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
                 | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT
-                | VK_IMAGE_USAGE_SAMPLED_BIT,   // <— add this
+                | VK_IMAGE_USAGE_SAMPLED_BIT,   
                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                 m_GBufferImages[i],
                 m_GBufferMemories[i]
@@ -283,7 +283,6 @@ namespace QVR {
             );
         }
 
-        // (You can keep or remove the sampler creation—it’s now valid for sampling.)
         VkSamplerCreateInfo samplerInfo{};
         samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
         samplerInfo.magFilter = VK_FILTER_LINEAR;
@@ -310,7 +309,4 @@ namespace QVR {
             throw std::runtime_error("failed to create G-Buffer sampler!");
         }
     }
-
-
-
 } // namespace QVR

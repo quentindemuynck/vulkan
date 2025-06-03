@@ -44,7 +44,6 @@ namespace QVR {
 		m_enableValidationLayers = enableValidation;
 		m_ValidationLayers = validationLayers;
 
-        // Must initialize GLFW before this to query extensions
         m_Extensions = getRequiredExtensions();
         if (m_enableValidationLayers) {
             m_Extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);

@@ -40,7 +40,24 @@ namespace QVR {
 
     private:
         VkShaderModule createShaderModule(const std::vector<char>& code);
+        //pipeline creator helper
+        VkPipeline createGeneralPipeline(
+            const std::string& vertPath,
+            const std::string& fragPath,
+            VkPipelineLayout       pipelineLayout,
+            VkRenderPass           renderPass,
+            uint32_t               subpassIndex,
+            bool                   bakeStaticViewport,
+            bool                   enableDepthTest,
+            bool                   enableDepthWrite,
+            const std::vector<VkPipelineColorBlendAttachmentState>& blendAttachments,
+            const std::vector<VkVertexInputBindingDescription>& bindingDescs,
+            const std::vector<VkVertexInputAttributeDescription>& attributeDescs,
+            bool cull = true
+        );
 
+        void createPipelines();
+            
         // command buffers
         void createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory);
         void copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size);
@@ -52,14 +69,12 @@ namespace QVR {
 
         void createRenderPass();
         void createDescriptorSetLayout();
-        void createGraphicsPipeline();
         void createSyncObjects();
         void createDepthResources();
         void createUniformBuffers();
         void createDescriptorPool();
         void createDescriptorSets();
         void createLightingDescriptors();
-        void createLightningPassPipeline();
 
         Device& m_Device;
         SwapChain& m_SwapChain;
@@ -70,7 +85,6 @@ namespace QVR {
        
 
         VkPipelineLayout m_PipelineLayout{ VK_NULL_HANDLE };
-        VkPipeline m_GraphicsPipeline{ VK_NULL_HANDLE };
 
         std::vector<VkCommandBuffer> m_CommandBuffers;
         std::vector<VkSemaphore> m_ImageAvailableSemaphores;
@@ -81,13 +95,23 @@ namespace QVR {
         std::vector<VkDeviceMemory> m_UniformBuffersMemory;
         std::vector<void*> m_UniformBuffersMapped;
 
+        // Inverse?matrix uniform buffers (one per frame-in-flight)
+        std::vector<VkBuffer>       m_InverseUniformBuffers;
+        std::vector<VkDeviceMemory> m_InverseUniformBuffersMemory;
+        std::vector<void*>          m_InverseUniformBuffersMapped;
+
         VkDescriptorPool m_DescriptorPool;
         std::vector<VkDescriptorSet> m_DescriptorSets_UBO;
 
         // deffered lightning G map
         VkDescriptorSetLayout m_LightingSetLayout{ VK_NULL_HANDLE };
         std::vector<VkDescriptorSet> m_LightingDescriptorSets;
+
+        //Pipelines
         VkPipeline m_LightingPipeline{ VK_NULL_HANDLE };
+        VkPipeline m_GbufferPipeline{ VK_NULL_HANDLE };
+        VkPipeline m_DepthPrepassPipeline{ VK_NULL_HANDLE };
+
 
 
         VkImage m_DepthImage;

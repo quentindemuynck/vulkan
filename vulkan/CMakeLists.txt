@@ -81,7 +81,6 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 target_link_libraries(${PROJECT_NAME} PRIVATE glfw)
 
 # ─── Find & link Vulkan SDK ────────────────────────────────────────────────
-# ─── Find & link Vulkan SDK ────────────────────────────────────────────────
 find_package(Vulkan REQUIRED)
 if (Vulkan_FOUND)
     target_include_directories(${PROJECT_NAME} PUBLIC ${Vulkan_INCLUDE_DIRS})
@@ -97,53 +96,44 @@ if (NOT EXISTS ${GLSLC})
     message(FATAL_ERROR "glslc not found at ${GLSLC}")
 endif()
 
-set(SHADER_DIR       "${CMAKE_SOURCE_DIR}/vulkan/shaders")
-set(SPIRV_OUTPUT_DIR "${CMAKE_BINARY_DIR}/shaders")
+# ─── Shader directories ─────────────────────────────────────────────────────
+set(SHADER_DIR        "${CMAKE_SOURCE_DIR}/vulkan/shaders")
+set(SPIRV_OUTPUT_DIR  "${CMAKE_BINARY_DIR}/shaders")
 file(MAKE_DIRECTORY "${SPIRV_OUTPUT_DIR}")
 
-# ─── Existing shaders ───────────────────────────────────────────────────────
-set(VERT_SPV   "${SPIRV_OUTPUT_DIR}/shader.vert.spv")
-set(FRAG_SPV   "${SPIRV_OUTPUT_DIR}/shader.frag.spv")
-
-add_custom_command(
-    OUTPUT "${VERT_SPV}"
-    COMMAND ${GLSLC} "${SHADER_DIR}/shader.vert" -o "${VERT_SPV}"
-    DEPENDS "${SHADER_DIR}/shader.vert"
-    COMMENT "Compiling shader.vert → shader.vert.spv"
+# ─── Collect all .vert and .frag files under ${SHADER_DIR} ────────────────
+file(GLOB_RECURSE ALL_SHADER_SOURCES
+     RELATIVE "${SHADER_DIR}"
+     "${SHADER_DIR}/*.vert"
+     "${SHADER_DIR}/*.frag"
 )
 
-add_custom_command(
-    OUTPUT "${FRAG_SPV}"
-    COMMAND ${GLSLC} "${SHADER_DIR}/shader.frag" -o "${FRAG_SPV}"
-    DEPENDS "${SHADER_DIR}/shader.frag"
-    COMMENT "Compiling shader.frag → shader.frag.spv"
-)
+# ─── For each shader source, generate a .spv target in ${SPIRV_OUTPUT_DIR} ─
+set(SPIRV_TARGETS "")
+foreach(SHADER_SRC IN LISTS ALL_SHADER_SOURCES)
+    # SHADER_SRC is e.g. "depthPrepass.vert" or "lighting.frag"
+    get_filename_component(SHADER_NAME "${SHADER_SRC}" NAME)        # e.g. "depthPrepass.vert"
+    get_filename_component(BASE_NAME "${SHADER_NAME}" NAME_WE)      # e.g. "depthPrepass"
+    get_filename_component(EXT      "${SHADER_NAME}" EXT)            # e.g. ".vert"
+    string(REPLACE "." "" EXT_CLEAN "${EXT}")                        # e.g. "vert" or "frag"
 
-# ─── New deferred‐lighting shaders ───────────────────────────────────────────
-set(FULLSCREEN_SPV "${SPIRV_OUTPUT_DIR}/fullscreen.vert.spv")
-set(LIGHTING_SPV  "${SPIRV_OUTPUT_DIR}/lighting.frag.spv")
+    set(OUT_FILE "${SPIRV_OUTPUT_DIR}/${BASE_NAME}.${EXT_CLEAN}.spv")
+    list(APPEND SPIRV_TARGETS "${OUT_FILE}")
 
-add_custom_command(
-    OUTPUT "${FULLSCREEN_SPV}"
-    COMMAND ${GLSLC} "${SHADER_DIR}/fullscreen.vert" -o "${FULLSCREEN_SPV}"
-    DEPENDS "${SHADER_DIR}/fullscreen.vert"
-    COMMENT "Compiling fullscreen.vert → fullscreen.vert.spv"
-)
+    add_custom_command(
+        OUTPUT "${OUT_FILE}"
+        COMMAND "${GLSLC}"
+                "${SHADER_DIR}/${SHADER_SRC}"
+                -o "${OUT_FILE}"
+        DEPENDS "${SHADER_DIR}/${SHADER_SRC}"
+        COMMENT "Compiling ${SHADER_SRC} to ${BASE_NAME}.${EXT_CLEAN}.spv"
+        VERBATIM
+    )
+endforeach()
 
-add_custom_command(
-    OUTPUT "${LIGHTING_SPV}"
-    COMMAND ${GLSLC} "${SHADER_DIR}/lighting.frag" -o "${LIGHTING_SPV}"
-    DEPENDS "${SHADER_DIR}/lighting.frag"
-    COMMENT "Compiling lighting.frag → lighting.frag.spv"
-)
-
-# ─── Glue them into a single “Shaders” target ────────────────────────────────
+# ─── Glue them into a single “Shaders” target ───────────────────────────────
 add_custom_target(Shaders ALL
-    DEPENDS
-      "${VERT_SPV}"
-      "${FRAG_SPV}"
-      "${FULLSCREEN_SPV}"
-      "${LIGHTING_SPV}"
+    DEPENDS ${SPIRV_TARGETS}
 )
 
 # Make sure your main executable target depends on “Shaders” so these run first
@@ -174,4 +164,5 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
 
     COMMENT "Copying SPIR-V, textures & models to output directory"
 )
+
 

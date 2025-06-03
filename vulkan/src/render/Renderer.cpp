@@ -7,8 +7,7 @@ namespace QVR {
     {
         createRenderPass();
         createDescriptorSetLayout();
-        createGraphicsPipeline();
-        createLightningPassPipeline();
+        createPipelines();
         createDepthResources();
 
         m_SwapChain.setDepthResources(&m_DepthImage, &m_DepthImageMemory, &m_DepthImageView);
@@ -61,6 +60,10 @@ namespace QVR {
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
             vkDestroyBuffer(m_Device.logical(), m_UniformBuffers[i], nullptr);
             vkFreeMemory(m_Device.logical(), m_UniformBuffersMemory[i], nullptr);
+
+            vkDestroyBuffer(m_Device.logical(), m_InverseUniformBuffers[i], nullptr);
+            vkFreeMemory(m_Device.logical(), m_InverseUniformBuffersMemory[i], nullptr);
+
             vkDestroySemaphore(m_Device.logical(), m_ImageAvailableSemaphores[i], nullptr);
             vkDestroySemaphore(m_Device.logical(), m_RenderFinishedSemaphores[i], nullptr);
             vkDestroyFence(m_Device.logical(), m_InFlightFences[i], nullptr);
@@ -72,10 +75,16 @@ namespace QVR {
             m_LightingPipeline = VK_NULL_HANDLE;
         }
 
-        if (m_GraphicsPipeline != VK_NULL_HANDLE) {
-            vkDestroyPipeline(m_Device.logical(), m_GraphicsPipeline, nullptr);
-            m_GraphicsPipeline = VK_NULL_HANDLE;
+        if (m_GbufferPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(m_Device.logical(), m_GbufferPipeline, nullptr);
+            m_GbufferPipeline = VK_NULL_HANDLE;
         }
+
+        if (m_DepthPrepassPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(m_Device.logical(), m_DepthPrepassPipeline, nullptr);
+            m_DepthPrepassPipeline = VK_NULL_HANDLE;
+        }
+
         if (m_PipelineLayout != VK_NULL_HANDLE) {
             vkDestroyPipelineLayout(m_Device.logical(), m_PipelineLayout, nullptr);
             m_PipelineLayout = VK_NULL_HANDLE;
@@ -86,6 +95,8 @@ namespace QVR {
             vkDestroyRenderPass(m_Device.logical(), m_RenderPass, nullptr);
             m_RenderPass = VK_NULL_HANDLE;
         }
+
+
 
         vkDestroyImageView(m_Device.logical(), m_DepthImageView, nullptr);
         vkDestroyImage(m_Device.logical(), m_DepthImage, nullptr);
@@ -177,6 +188,283 @@ namespace QVR {
         }
         return shaderModule;
     }
+
+    VkPipeline Renderer::createGeneralPipeline(
+        const std::string& vertPath,
+        const std::string& fragPath,
+        VkPipelineLayout       pipelineLayout,
+        VkRenderPass           renderPass,
+        uint32_t               subpassIndex,
+        bool                   bakeStaticViewport,   
+        bool                   enableDepthTest,
+        bool                   enableDepthWrite,
+        const std::vector<VkPipelineColorBlendAttachmentState>& blendAttachments,
+        const std::vector<VkVertexInputBindingDescription>& bindingDescs,
+        const std::vector<VkVertexInputAttributeDescription>& attributeDescs,
+        bool cull
+    ) {
+        // 1) Load SPIR-V from disk and create shader modules
+        auto vertCode = readFile(vertPath);
+        auto fragCode = readFile(fragPath);
+
+        VkShaderModule vertModule = createShaderModule(vertCode);
+        VkShaderModule fragModule = createShaderModule(fragCode);
+
+        VkPipelineShaderStageCreateInfo vertStageInfo{};
+        vertStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        vertStageInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
+        vertStageInfo.module = vertModule;
+        vertStageInfo.pName = "main";
+
+        VkPipelineShaderStageCreateInfo fragStageInfo{};
+        fragStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        fragStageInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+        fragStageInfo.module = fragModule;
+        fragStageInfo.pName = "main";
+
+        std::array<VkPipelineShaderStageCreateInfo, 2> shaderStages = {
+            vertStageInfo, fragStageInfo
+        };
+
+        // 2) Vertex‐input setup (could be empty for fullscreen pass)
+        VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
+        vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+        vertexInputInfo.vertexBindingDescriptionCount = static_cast<uint32_t>(bindingDescs.size());
+        vertexInputInfo.pVertexBindingDescriptions = bindingDescs.empty() ? nullptr : bindingDescs.data();
+        vertexInputInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescs.size());
+        vertexInputInfo.pVertexAttributeDescriptions = attributeDescs.empty() ? nullptr : attributeDescs.data();
+
+        // 3) Input‐assembly: always triangle list (you can modify if you need patches/lines, etc.)
+        VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+        inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+        inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        inputAssembly.primitiveRestartEnable = VK_FALSE;
+
+        // 4) Viewport / Scissor
+        VkPipelineViewportStateCreateInfo viewportState{};
+        VkViewport               viewport{};
+        VkRect2D                 scissor{};
+
+        std::vector<VkDynamicState> dynamicStates;
+        VkPipelineDynamicStateCreateInfo dynamicStateInfo{};
+        if (bakeStaticViewport) {
+            viewport.x = 0.0f;
+            viewport.y = 0.0f;
+            viewport.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
+            viewport.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
+            viewport.minDepth = 0.0f;
+            viewport.maxDepth = 1.0f;
+
+            scissor.offset = { 0,0 };
+            scissor.extent = m_SwapChain.getSwapChainExtent();
+
+            viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+            viewportState.viewportCount = 1;
+            viewportState.pViewports = &viewport;
+            viewportState.scissorCount = 1;
+            viewportState.pScissors = &scissor;
+            // no dynamic states in this path:
+            viewportState.flags = 0;
+            dynamicStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+            dynamicStateInfo.dynamicStateCount = 0;
+            dynamicStateInfo.pDynamicStates = nullptr;
+        }
+        else {
+            // dynamic viewport + scissor
+            viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+            viewportState.viewportCount = 1;
+            viewportState.pViewports = nullptr; // set at draw time
+            viewportState.scissorCount = 1;
+            viewportState.pScissors = nullptr;
+
+            dynamicStates = {
+                VK_DYNAMIC_STATE_VIEWPORT,
+                VK_DYNAMIC_STATE_SCISSOR
+            };
+            dynamicStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+            dynamicStateInfo.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
+            dynamicStateInfo.pDynamicStates = dynamicStates.data();
+        }
+
+        // 5) Rasterizer (always fill + cull back faces here)
+        VkPipelineRasterizationStateCreateInfo rasterizer{};
+        rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+        rasterizer.depthClampEnable = VK_FALSE;
+        rasterizer.rasterizerDiscardEnable = VK_FALSE;
+        rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+        rasterizer.lineWidth = 1.0f;
+        rasterizer.cullMode = cull ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE;
+        rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+        rasterizer.depthBiasEnable = VK_FALSE;
+        rasterizer.depthBiasConstantFactor = 0.0f;
+        rasterizer.depthBiasClamp = 0.0f;
+        rasterizer.depthBiasSlopeFactor = 0.0f;
+
+        // 6) Multisampling (off by default)
+        VkPipelineMultisampleStateCreateInfo multisampling{};
+        multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+        multisampling.sampleShadingEnable = VK_FALSE;
+        multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+        // 7) Depth‐stencil state
+        VkPipelineDepthStencilStateCreateInfo depthStencil{};
+        depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+        depthStencil.depthTestEnable = enableDepthTest ? VK_TRUE : VK_FALSE;
+        depthStencil.depthWriteEnable = enableDepthWrite ? VK_TRUE : VK_FALSE;
+        depthStencil.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+        depthStencil.depthBoundsTestEnable = VK_FALSE;
+        depthStencil.stencilTestEnable = VK_FALSE;
+
+        // 8) Color blending (we take whatever blend attachments you pass in)
+        VkPipelineColorBlendStateCreateInfo colorBlending{};
+        colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+        colorBlending.logicOpEnable = VK_FALSE;
+        colorBlending.logicOp = VK_LOGIC_OP_COPY;
+        colorBlending.attachmentCount = static_cast<uint32_t>(blendAttachments.size());
+        colorBlending.pAttachments = blendAttachments.empty() ? nullptr : blendAttachments.data();
+        colorBlending.blendConstants[0] = 0.0f;
+        colorBlending.blendConstants[1] = 0.0f;
+        colorBlending.blendConstants[2] = 0.0f;
+        colorBlending.blendConstants[3] = 0.0f;
+
+        // 9) Finally, assemble the pipeline create info
+        VkGraphicsPipelineCreateInfo pipelineInfo{};
+        pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+        pipelineInfo.stageCount = static_cast<uint32_t>(shaderStages.size());
+        pipelineInfo.pStages = shaderStages.data();
+        pipelineInfo.pVertexInputState = &vertexInputInfo;
+        pipelineInfo.pInputAssemblyState = &inputAssembly;
+        pipelineInfo.pViewportState = &viewportState;
+        pipelineInfo.pRasterizationState = &rasterizer;
+        pipelineInfo.pMultisampleState = &multisampling;
+        pipelineInfo.pDepthStencilState = &depthStencil;
+        pipelineInfo.pColorBlendState = &colorBlending;
+        pipelineInfo.pDynamicState = bakeStaticViewport ? nullptr : &dynamicStateInfo;
+        pipelineInfo.layout = pipelineLayout;
+        pipelineInfo.renderPass = renderPass;
+        pipelineInfo.subpass = subpassIndex;
+        pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
+        pipelineInfo.basePipelineIndex = -1;
+
+        VkPipeline newPipeline;
+        if (vkCreateGraphicsPipelines(
+            m_Device.logical(),
+            VK_NULL_HANDLE,
+            1,
+            &pipelineInfo,
+            nullptr,
+            &newPipeline) != VK_SUCCESS)
+        {
+            throw std::runtime_error("failed to create a general pipeline!");
+        }
+
+        // 10) Clean up shader modules
+        vkDestroyShaderModule(m_Device.logical(), fragModule, nullptr);
+        vkDestroyShaderModule(m_Device.logical(), vertModule, nullptr);
+
+        return newPipeline;
+    }
+
+    void Renderer::createPipelines()
+    {
+        //
+        // 1) DEPTH‐ONLY PREPASS (Subpass 0)
+        //
+
+        std::vector<VkPipelineColorBlendAttachmentState> noColorAtt;
+        auto bindingDesc = Vertex::getBindingDescription();
+        auto attributeArray = Vertex::getAttributeDescriptions();
+        std::vector<VkVertexInputAttributeDescription> attrDescs(
+            attributeArray.begin(),
+            attributeArray.end()
+        );
+
+        std::vector<VkVertexInputAttributeDescription> depthAttrs = {
+    attributeArray[0]   // <— only the entry whose .location == 0
+        };
+
+        std::vector<VkVertexInputBindingDescription>    bindVec = { bindingDesc };
+        std::vector<VkVertexInputAttributeDescription>  attrVec = attrDescs;
+        std::cout << "About to create DepthPrepass pipeline (index 0)\n";
+        m_DepthPrepassPipeline = createGeneralPipeline(
+            "shaders/depthPrepass.vert.spv",    
+            "shaders/depthPrepass.frag.spv",    
+            m_PipelineLayout,
+            m_RenderPass,
+            0,               // subpass index = 0
+            false,          
+            /*enableDepthTest=*/  true,
+            /*enableDepthWrite=*/ true,
+            noColorAtt,      
+            bindVec,        
+            depthAttrs          
+        );
+        std::cout << "Done DepthPrepass pipeline\n";
+
+        //
+        // 2) G-BUFFER PASS (Subpass 1)
+        //
+        VkPipelineColorBlendAttachmentState gbufBlend{};
+        gbufBlend.colorWriteMask =
+            VK_COLOR_COMPONENT_R_BIT
+            | VK_COLOR_COMPONENT_G_BIT
+            | VK_COLOR_COMPONENT_B_BIT
+            | VK_COLOR_COMPONENT_A_BIT;
+        gbufBlend.blendEnable = VK_FALSE;
+        std::vector<VkPipelineColorBlendAttachmentState> gbufferBlends = { gbufBlend };
+
+        std::cout << "About to create GBuffer pipeline (index 1)\n";
+        m_GbufferPipeline = createGeneralPipeline(
+            "shaders/shader.vert.spv",    // your normal G-Buffer vertex shader
+            "shaders/shader.frag.spv",    // writes worldPos/normals/albedo → color attachment 1
+            m_PipelineLayout,
+            m_RenderPass,
+            1,                  
+            false,              
+            /*enableDepthTest=*/  true,
+            /*enableDepthWrite=*/ false, 
+            gbufferBlends,
+            bindVec,           
+            attrVec             
+        );
+        std::cout << "Done GBuffer pipeline\n";
+
+        //
+        // 3) LIGHTING PASS (Subpass 2)
+        //
+        
+        VkPipelineColorBlendAttachmentState lightBlend{};
+        lightBlend.colorWriteMask =
+            VK_COLOR_COMPONENT_R_BIT
+            | VK_COLOR_COMPONENT_G_BIT
+            | VK_COLOR_COMPONENT_B_BIT
+            | VK_COLOR_COMPONENT_A_BIT;
+        lightBlend.blendEnable = VK_FALSE;
+        std::vector<VkPipelineColorBlendAttachmentState> lightingBlends = { lightBlend };
+
+        // Since this is a fullscreen‐quad pipeline, pass empty vertex/input lists:
+        std::vector<VkVertexInputBindingDescription>    emptyBindings;
+        std::vector<VkVertexInputAttributeDescription>  emptyAttributes;
+
+        std::cout << "About to create Lighting pipeline (index 2)\n";
+        m_LightingPipeline = createGeneralPipeline(
+            "shaders/fullscreen.vert.spv", 
+            "shaders/lighting.frag.spv",   
+            m_PipelineLayout,
+            m_RenderPass,
+            2,                  
+            false,               
+            /*enableDepthTest=*/  false,
+            /*enableDepthWrite=*/ false,
+            lightingBlends,
+            emptyBindings,      
+            emptyAttributes,
+            false
+        );
+        std::cout << " Done Lighting pipeline\n";
+    }
+
+
 
     void Renderer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory)
     {
@@ -290,7 +578,8 @@ namespace QVR {
     void Renderer::createDepthResources()
     {
         VkFormat depthFormat = findDepthFormat();
-        m_Device.createImage(m_SwapChain.getSwapChainExtent().width, m_SwapChain.getSwapChainExtent().height, depthFormat, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_DepthImage, m_DepthImageMemory);
+        m_Device.createImage(m_SwapChain.getSwapChainExtent().width, m_SwapChain.getSwapChainExtent().height, depthFormat, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT
+            , VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_DepthImage, m_DepthImageMemory);
         m_DepthImageView = m_Device.createImageView(m_DepthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
     }
 
@@ -305,27 +594,68 @@ namespace QVR {
             createBuffer(bufferSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, m_UniformBuffers[i], m_UniformBuffersMemory[i]);
             vkMapMemory(m_Device.logical(), m_UniformBuffersMemory[i], 0, bufferSize, 0, &m_UniformBuffersMapped[i]);
         }
+
+
+        VkDeviceSize invBufferSize = sizeof(InverseUBO);
+        // Replace InverseUBO with whatever struct you pass to lighting.frag.
+
+        m_InverseUniformBuffers.resize(MAX_FRAMES_IN_FLIGHT);
+        m_InverseUniformBuffersMemory.resize(MAX_FRAMES_IN_FLIGHT);
+        m_InverseUniformBuffersMapped.resize(MAX_FRAMES_IN_FLIGHT);
+
+        for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+            // 1) Create a host‐visible uniform buffer for the inverse matrix
+            createBuffer(
+                invBufferSize,
+                VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                m_InverseUniformBuffers[i],
+                m_InverseUniformBuffersMemory[i]
+            );
+
+            // 2) Map it so we can write to it each frame
+            vkMapMemory(
+                m_Device.logical(),
+                m_InverseUniformBuffersMemory[i],
+                0,
+                invBufferSize,
+                0,
+                &m_InverseUniformBuffersMapped[i]
+            );
+        }
     }
 
     void Renderer::createDescriptorPool()
     {
-        std::array<VkDescriptorPoolSize, 3> poolSizes{};
 
+        std::array<VkDescriptorPoolSize, 5> poolSizes{};
+
+        // 1) camera UBO (binding 0)
         poolSizes[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         poolSizes[0].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 
-        poolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSizes[1].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 2;
+        // 2) inverse UBO (binding 1)
+        poolSizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        poolSizes[1].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 
-        poolSizes[2].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        // 3) G-Buffer color input attachment (binding 3)
+        poolSizes[2].type = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
         poolSizes[2].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+
+        // 4) Depth input attachment (binding 4)
+        poolSizes[3].type = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        poolSizes[3].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+
+        // 5) Material textures (set 1)—a combined image sampler for each material slot.
+        poolSizes[4].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        poolSizes[4].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 2;
 
         VkDescriptorPoolCreateInfo poolInfo{};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size()); // = 3
+        poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
         poolInfo.pPoolSizes = poolSizes.data();
 
-        poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 3;
+        poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 2;
 
         if (vkCreateDescriptorPool(
             m_Device.logical(),
@@ -336,6 +666,7 @@ namespace QVR {
             throw std::runtime_error("failed to create descriptor pool!");
         }
     }
+
 
     void Renderer::createDescriptorSets()
     {
@@ -381,7 +712,63 @@ namespace QVR {
                 1, &uboWrite,
                 0, nullptr
             );
+
+            // Inverse‐matrix UBO: binding 1
+            VkDescriptorBufferInfo invBufferInfo{};
+            invBufferInfo.buffer = m_InverseUniformBuffers[i];   // the buffer you created in Step 2
+            invBufferInfo.offset = 0;
+            invBufferInfo.range = sizeof(InverseUBO);            // match your struct size
+
+            VkWriteDescriptorSet invWrite{};
+            invWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            invWrite.dstSet = m_DescriptorSets_UBO[i];
+            invWrite.dstBinding = 1;                         //binding 1 = inverse UBO
+            invWrite.dstArrayElement = 0;
+            invWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            invWrite.descriptorCount = 1;
+            invWrite.pBufferInfo = &invBufferInfo;
+
+            vkUpdateDescriptorSets(m_Device.logical(), 1, &invWrite, 0, nullptr);
+
+
+            // G‐buffer color input attachment: binding 3
+            VkDescriptorImageInfo gbufInputInfo{};
+            gbufInputInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            gbufInputInfo.imageView = m_SwapChain.getGBufferImageViews()[i]; // your G‐buffer view per frame
+            gbufInputInfo.sampler = VK_NULL_HANDLE;                        // must be null for input‐attachment
+
+            VkWriteDescriptorSet gbufInputWrite{};
+            gbufInputWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            gbufInputWrite.dstSet = m_DescriptorSets_UBO[i];
+            gbufInputWrite.dstBinding = 3;                                 //binding 3 = G-buffer
+            gbufInputWrite.dstArrayElement = 0;
+            gbufInputWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            gbufInputWrite.descriptorCount = 1;
+            gbufInputWrite.pImageInfo = &gbufInputInfo;
+
+            vkUpdateDescriptorSets(m_Device.logical(), 1, &gbufInputWrite, 0, nullptr);
+
+
+            // Depth input attachment: binding 4
+            VkDescriptorImageInfo depthInputInfo{};
+            depthInputInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+            depthInputInfo.imageView = m_DepthImageView;      // your single depth view
+            depthInputInfo.sampler = VK_NULL_HANDLE;         // null for input‐attachment
+
+            VkWriteDescriptorSet depthInputWrite{};
+            depthInputWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            depthInputWrite.dstSet = m_DescriptorSets_UBO[i];
+            depthInputWrite.dstBinding = 4;                  // binding 4 = depth input
+            depthInputWrite.dstArrayElement = 0;
+            depthInputWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            depthInputWrite.descriptorCount = 1;
+            depthInputWrite.pImageInfo = &depthInputInfo;
+
+            vkUpdateDescriptorSets(m_Device.logical(), 1, &depthInputWrite, 0, nullptr);
+
         }
+
+
 
     }
 
@@ -424,163 +811,6 @@ namespace QVR {
             );
         }
     }
-
-
-    void Renderer::createLightningPassPipeline() {
-        //
-        // 1) Load and create shader modules
-        //
-        auto fsLight = readFile("shaders/lighting.frag.spv");
-        auto fsFullScreen = readFile("shaders/fullscreen.vert.spv");
-
-        VkShaderModule vertShaderModule = createShaderModule(fsFullScreen);
-        VkShaderModule fragShaderModule = createShaderModule(fsLight);
-
-        VkPipelineShaderStageCreateInfo vertStage{};
-        vertStage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        vertStage.stage = VK_SHADER_STAGE_VERTEX_BIT;
-        vertStage.module = vertShaderModule;
-        vertStage.pName = "main";
-
-        VkPipelineShaderStageCreateInfo fragStage{};
-        fragStage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        fragStage.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-        fragStage.module = fragShaderModule;
-        fragStage.pName = "main";
-
-        VkPipelineShaderStageCreateInfo shaderStages[] = { vertStage, fragStage };
-
-        //
-        // 2) Vertex input: none (we’ll draw a 3‐vertex full‐screen triangle via gl_VertexIndex)
-        //
-        VkPipelineVertexInputStateCreateInfo vertexInput{};
-        vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-        vertexInput.vertexBindingDescriptionCount = 0;
-        vertexInput.pVertexBindingDescriptions = nullptr;
-        vertexInput.vertexAttributeDescriptionCount = 0;
-        vertexInput.pVertexAttributeDescriptions = nullptr;
-
-        //
-        // 3) Input assembly: draw a triangle list
-        //
-        VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
-        inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        inputAssembly.primitiveRestartEnable = VK_FALSE;
-
-        //
-        // 4) Viewport / scissor (dynamic, or we can bake in a static one)
-        //
-        VkViewport viewport{};
-        viewport.x = 0.0f;
-        viewport.y = 0.0f;
-        viewport.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
-        viewport.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
-        viewport.minDepth = 0.0f;
-        viewport.maxDepth = 1.0f;
-
-        VkRect2D scissor{};
-        scissor.offset = { 0, 0 };
-        scissor.extent = m_SwapChain.getSwapChainExtent();
-
-        VkPipelineViewportStateCreateInfo vpState{};
-        vpState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-        vpState.viewportCount = 1;
-        vpState.pViewports = &viewport;
-        vpState.scissorCount = 1;
-        vpState.pScissors = &scissor;
-
-        //
-        // 5) Rasterizer (no culling needed for full‐screen)
-        //
-        VkPipelineRasterizationStateCreateInfo rasterizer{};
-        rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-        rasterizer.depthClampEnable = VK_FALSE;
-        rasterizer.rasterizerDiscardEnable = VK_FALSE;
-        rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
-        rasterizer.lineWidth = 1.0f;
-        rasterizer.cullMode = VK_CULL_MODE_NONE;
-        rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-        rasterizer.depthBiasEnable = VK_FALSE;
-
-        //
-        // 6) Multisampling (disabled)
-        //
-        VkPipelineMultisampleStateCreateInfo multisampling{};
-        multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        multisampling.sampleShadingEnable = VK_FALSE;
-        multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-
-        //
-        // 7) No depth/stencil for lighting pass
-        //
-        VkPipelineDepthStencilStateCreateInfo depthStencil{};
-        depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-        depthStencil.depthTestEnable = VK_FALSE;
-        depthStencil.depthWriteEnable = VK_FALSE;
-        depthStencil.depthCompareOp = VK_COMPARE_OP_ALWAYS;
-        depthStencil.depthBoundsTestEnable = VK_FALSE;
-        depthStencil.stencilTestEnable = VK_FALSE;
-
-        //
-        // 8) Color blending: just write the final color
-        //
-        VkPipelineColorBlendAttachmentState colorBlendAttachment{};
-        colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT
-            | VK_COLOR_COMPONENT_G_BIT
-            | VK_COLOR_COMPONENT_B_BIT
-            | VK_COLOR_COMPONENT_A_BIT;
-        colorBlendAttachment.blendEnable = VK_FALSE;
-
-        VkPipelineColorBlendStateCreateInfo colorBlending{};
-        colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-        colorBlending.logicOpEnable = VK_FALSE;
-        colorBlending.attachmentCount = 1;
-        colorBlending.pAttachments = &colorBlendAttachment;
-
-        //
-        // 9) Finally, assemble the pipeline create info
-        //
-        VkGraphicsPipelineCreateInfo pipelineInfo{};
-        pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-        pipelineInfo.stageCount = 2;
-        pipelineInfo.pStages = shaderStages;
-        pipelineInfo.pVertexInputState = &vertexInput;
-        pipelineInfo.pInputAssemblyState = &inputAssembly;
-        pipelineInfo.pViewportState = &vpState;
-        pipelineInfo.pRasterizationState = &rasterizer;
-        pipelineInfo.pMultisampleState = &multisampling;
-        pipelineInfo.pDepthStencilState = &depthStencil;
-        pipelineInfo.pColorBlendState = &colorBlending;
-        pipelineInfo.pDynamicState = nullptr;  // we baked in viewport/scissor
-
-        // **Use the same pipeline layout** (which already has set0, set1, set2)
-        pipelineInfo.layout = m_PipelineLayout;
-
-        // **IMPORTANT**: this pipeline targets subpass 1 of your render pass
-        pipelineInfo.renderPass = m_RenderPass;
-        pipelineInfo.subpass = 1;  // <-- second subpass (lighting)
-
-        pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
-        pipelineInfo.basePipelineIndex = -1;
-
-        if (vkCreateGraphicsPipelines(
-            m_Device.logical(),
-            VK_NULL_HANDLE,
-            1,
-            &pipelineInfo,
-            nullptr,
-            &m_LightingPipeline) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create lighting pipeline!");
-        }
-
-        // Clean up shader modules
-        vkDestroyShaderModule(m_Device.logical(), fragShaderModule, nullptr);
-        vkDestroyShaderModule(m_Device.logical(), vertShaderModule, nullptr);
-    }
-
-
 
     uint32_t Renderer::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
     {
@@ -625,7 +855,7 @@ namespace QVR {
         uint32_t                   imageIndex,
         const std::vector<Model*>& models)
     {
-        // 1) Begin command buffer
+        // 1) Begin the command buffer
         VkCommandBufferBeginInfo beginInfo{};
         beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
         beginInfo.flags = 0;
@@ -635,138 +865,114 @@ namespace QVR {
             throw std::runtime_error("failed to begin recording command buffer!");
         }
 
-        // 2) Begin the (two-subpass) render pass
-        VkRenderPassBeginInfo rpInfo{};
-        rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        rpInfo.renderPass = m_RenderPass;
-        rpInfo.framebuffer = m_SwapChain.getFramebuffers()[imageIndex];
-        rpInfo.renderArea.offset = { 0, 0 };
-        rpInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
+        // 2) Begin the render pass (with 3 attachments: swapchain, G-buffer, depth)
+        VkRenderPassBeginInfo renderPassInfo{};
+        renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+        renderPassInfo.renderPass = m_RenderPass;
+        renderPassInfo.framebuffer = m_SwapChain.getFramebuffers()[imageIndex];
+        renderPassInfo.renderArea.offset = { 0, 0 };
+        renderPassInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
 
-        // We have 3 attachments (in exactly this order):
-        //   [0] = swapchain color (final lighting output)
-        //   [1] = G-Buffer (written in Subpass 0, read in Subpass 1)
-        //   [2] = depth (for Subpass 0)
+        // We have 3 clear values (swapchain color, G-buffer color, depth)
         std::array<VkClearValue, 3> clearValues{};
-        // [0] Clear swapchain to black (Subpass 1 will write into it)
-        clearValues[0].color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-        // [1] Clear G-Buffer to (0,0,0,0)
-        clearValues[1].color = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-        // [2] Clear depth to 1.0
-        clearValues[2].depthStencil = { 1.0f, 0 };
-
-        rpInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
-        rpInfo.pClearValues = clearValues.data();
+        clearValues[0].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // swapchain
+        clearValues[1].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
+        clearValues[2].depthStencil = { 1.0f, 0 };                    // depth
+        renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
+        renderPassInfo.pClearValues = clearValues.data();
 
         vkCmdBeginRenderPass(
             commandBuffer,
-            &rpInfo,
+            &renderPassInfo,
             VK_SUBPASS_CONTENTS_INLINE
         );
 
         //
-        // ─── Subpass 0: GEOMETRY PASS (writes into G-Buffer and depth) ─────────────
+        // SUBPASS 0: DEPTH‐ONLY PREPASS
         //
-
-        // 3) Bind geometry pipeline (writes world‐pos/normal/albedo into Attachment 1)
         vkCmdBindPipeline(
             commandBuffer,
             VK_PIPELINE_BIND_POINT_GRAPHICS,
-            m_GraphicsPipeline
+            m_DepthPrepassPipeline
         );
 
-        // 4) Because m_GraphicsPipeline was created with DYNAMIC viewport & scissor,
-        //    we must set them here for Subpass 0:
-        VkViewport vp{};
-        vp.x = 0.0f;
-        vp.y = 0.0f;
-        vp.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
-        vp.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
-        vp.minDepth = 0.0f;
-        vp.maxDepth = 1.0f;
-        vkCmdSetViewport(commandBuffer, 0, 1, &vp);
-
-        VkRect2D sc{};
-        sc.offset = { 0, 0 };
-        sc.extent = m_SwapChain.getSwapChainExtent();
-        vkCmdSetScissor(commandBuffer, 0, 1, &sc);
-
-        // 5) Bind UBO (set 0) for camera/matrices in Subpass 0:
-        vkCmdBindDescriptorSets(
-            commandBuffer,
-            VK_PIPELINE_BIND_POINT_GRAPHICS,
-            m_PipelineLayout,              // layout used by m_GraphicsPipeline
-            /*firstSet=*/0,
-            /*descriptorSetCount=*/1,
-            &m_DescriptorSets_UBO[imageIndex],
-            /*dynamicOffsetCount=*/0,
-            nullptr
-        );
-
-        // 6) Draw all models. Each model->draw() should bind its own material descriptors (set 1).
-        for (auto& mdl : models) {
-            // Push‐constant: model matrix (assumed 4x4 glm::mat4 at offset 0)
-            vkCmdPushConstants(
+        // For each mesh, call Model::draw(..., false)
+        for (auto const& mesh : models) {
+            mesh->draw(
                 commandBuffer,
                 m_PipelineLayout,
-                VK_SHADER_STAGE_VERTEX_BIT,
-                /*offset=*/0,
-                sizeof(glm::mat4),
-                &mdl->getModelMatrixRef()
+                &m_SwapChain,
+                m_DescriptorSets_UBO.data(),
+                m_CurrentFrame,
+                /*populateGBuffer=*/ false
             );
-
-            // The model’s draw() call should bind set 1 = material‐descriptor, then draw meshes:
-            mdl->draw(commandBuffer, m_PipelineLayout);
         }
 
-        // 7) Advance to Subpass 1 (Lighting). Vulkan automatically transitions:
-        //    Attachment 1: COLOR_ATTACHMENT_OPTIMAL → SHADER_READ_ONLY_OPTIMAL
+        //
+        // Advance to subpass 1
+        //
         vkCmdNextSubpass(commandBuffer, VK_SUBPASS_CONTENTS_INLINE);
 
         //
-        // ─── Subpass 1: LIGHTING PASS (reads G-Buffer via subpassLoad) ─────────────────
+        //SUBPASS 1: G-BUFFER GEOMETRY
         //
+        vkCmdBindPipeline(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_GbufferPipeline
+        );
 
-        // 8) Bind lighting pipeline (full-screen pass, reads from Attachment 1)
+
+        for (auto const& mesh : models) {
+            mesh->draw(
+                commandBuffer,
+                m_PipelineLayout,
+                &m_SwapChain,
+                m_DescriptorSets_UBO.data(),
+                m_CurrentFrame,
+                /*populateGBuffer=*/ true
+            );
+        }
+
+        //
+        //Advance to subpass 2
+        //
+        vkCmdNextSubpass(commandBuffer, VK_SUBPASS_CONTENTS_INLINE);
+
+        //
+        //SUBPASS 2: LIGHTING PASS
+        //
         vkCmdBindPipeline(
             commandBuffer,
             VK_PIPELINE_BIND_POINT_GRAPHICS,
             m_LightingPipeline
         );
 
-        // 9) (Optional) Set viewport & scissor again if m_LightingPipeline uses DYNAMIC state:
-        //    If your lighting pipeline was created without dynamic state (i.e. baked viewport/scissor),
-        //    you can skip this block. Otherwise, un-comment these lines:
-        /*
-        vkCmdSetViewport(commandBuffer, 0, 1, &vp);
-        vkCmdSetScissor(commandBuffer, 0, 1, &sc);
-        */
-
-        // 10) Bind G-Buffer sampler (set 2) in Subpass 1:
-        //     We assume m_LightingDescriptorSets[imageIndex] holds a VkDescriptorSet at set 2
-        //     describing a combined‐image‐sampler whose imageView points to the G-Buffer (Attachment 1).
         vkCmdBindDescriptorSets(
             commandBuffer,
             VK_PIPELINE_BIND_POINT_GRAPHICS,
-            m_PipelineLayout,               // same layout: set 2 slot must exist in m_PipelineLayout
-            /*firstSet=*/2,
-            /*descriptorSetCount=*/1,
-            &m_LightingDescriptorSets[imageIndex],
-            /*dynamicOffsetCount=*/0,
+            m_PipelineLayout,
+            /*firstSet=*/ 0,
+            /*descriptorSetCount=*/ 1,
+            &m_DescriptorSets_UBO[imageIndex],
+            /*dynamicOffsetCount=*/ 0,
             nullptr
         );
 
-        // 11) Draw a full‐screen triangle (3 vertices). The fragment shader will call subpassLoad()
-        //     on "layout(input_attachment_index = 0) uniform subpassInput gBuffer;" to fetch from Attachment 1.
-        vkCmdDraw(
+        vkCmdBindDescriptorSets(
             commandBuffer,
-            /*vertexCount=*/3,
-            /*instanceCount=*/1,
-            /*firstVertex=*/0,
-            /*firstInstance=*/0
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_PipelineLayout,
+            /*firstSet=*/ 2,
+            /*descriptorSetCount=*/ 1,
+            &m_LightingDescriptorSets[imageIndex],
+            0,
+            nullptr
         );
 
-        // 12) End render pass (both subpasses done)
+        vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+
+
         vkCmdEndRenderPass(commandBuffer);
 
         // 13) End command buffer
@@ -774,8 +980,6 @@ namespace QVR {
             throw std::runtime_error("failed to record command buffer!");
         }
     }
-
-
 
 
 
@@ -791,225 +995,306 @@ namespace QVR {
 
 
         memcpy(m_UniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
+
+
+        InverseUBO invUbo{};
+        invUbo.invProj = glm::inverse(ubo.proj);
+        invUbo.invView = glm::inverse(ubo.view);
+
+        // Copy into the mapped inverse‐UBO buffer:
+        memcpy(m_InverseUniformBuffersMapped[currentImage], &invUbo, sizeof(invUbo));
     }
 
-    // -----------------------------------------------------------------------------
-// In Renderer.cpp:
-//
+
     void QVR::Renderer::createRenderPass()
     {
         //
         // 1) Describe Attachment 0 = Swapchain Color (final lighting output)
         //
-        VkAttachmentDescription colorAttachment{};
-        colorAttachment.format = m_SwapChain.getSwapChainImageFormat();
-        colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        VkAttachmentDescription swapchainColorAttachment{};
+        swapchainColorAttachment.format = m_SwapChain.getSwapChainImageFormat();
+        swapchainColorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+        swapchainColorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        swapchainColorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        swapchainColorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        swapchainColorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        // For the final swapchain image we’ll transition to PRESENT
+        swapchainColorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        swapchainColorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
         //
         // 2) Describe Attachment 1 = G‐Buffer (single offscreen color image)
         //
         VkAttachmentDescription gbufferAttachment{};
-        gbufferAttachment.format = m_SwapChain.getSwapChainImageFormat();
+        gbufferAttachment.format = m_SwapChain.getSwapChainImageFormat();     
         gbufferAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
         gbufferAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         gbufferAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         gbufferAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         gbufferAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        // After lighting we’ll transition it to SHADER_READ_ONLY if you sample elsewhere, or DONT_CARE
         gbufferAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        // At the end of Subpass 0 we want to read this in Subpass 1:
         gbufferAttachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
         //
         // 3) Describe Attachment 2 = Depth
         //
+        // 2: Depth
         VkAttachmentDescription depthAttachment{};
-        depthAttachment.format = findDepthFormat();
+        depthAttachment.format = findDepthFormat();  
         depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+        // For Subpass 0: we CLEAR depth; for Subpass 1: we LOAD depth
         depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        // We won’t need depth after Subpass 2, so we can store or not:
+        depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        // We start UNDEFINED, Subpass 0 (DEPTH_STENCIL_ATTACHMENT_OPTIMAL) need it in the last subpass
         depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
+        depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 
         //
         // 4) Put all three attachments into one array, in this exact order:
         //    [0] = swapchain color, [1] = G‐Buffer, [2] = depth
         //
         std::array<VkAttachmentDescription, 3> attachments = {
-            colorAttachment,
+            swapchainColorAttachment,
             gbufferAttachment,
             depthAttachment
         };
 
-        //
-        // 5) Subpass 0 (Geometry Pass): 
-        //    - Writes to Attachment 1 (G‐Buffer) as COLOR_ATTACHMENT_OPTIMAL
-        //    - Writes depth to Attachment 2
-        //
+        ////////////////
+        //ATACHMENT REFS
+        ////////////////
+
+       // Subpass 0: depth only
+        VkAttachmentReference depthOnlyRef{};
+        depthOnlyRef.attachment = 2;   // index of depthAttachment
+        depthOnlyRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
+        // Subpass 1: G-buffer
         VkAttachmentReference gbufferColorRef{};
-        gbufferColorRef.attachment = 1;
+        gbufferColorRef.attachment = 1; // index of gbufferAttachment
         gbufferColorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
-        VkAttachmentReference depthRef{};
-        depthRef.attachment = 2;
-        depthRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        // SubPass 1
+        VkAttachmentReference depthReadRef{};
+        depthReadRef.attachment = 2;   // same depthAttachment
+        depthReadRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
-        VkSubpassDescription subpassGeom{};
-        subpassGeom.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        subpassGeom.colorAttachmentCount = 1;
-        subpassGeom.pColorAttachments = &gbufferColorRef;   // Write G‐Buffer
-        subpassGeom.pDepthStencilAttachment = &depthRef;          // Write depth
-        subpassGeom.inputAttachmentCount = 0;
-        subpassGeom.pInputAttachments = nullptr;
-        subpassGeom.preserveAttachmentCount = 0;
-        subpassGeom.pPreserveAttachments = nullptr;
+        // Subpass 2: lighting
+        VkAttachmentReference swapchainColorRef{};
+        swapchainColorRef.attachment = 0; // index of swapchainColorAttachment
+        swapchainColorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
-        //
-        // 6) Subpass 1 (Lighting Pass):
-        //    - Reads Attachment 1 (G‐Buffer) as SHADER_READ_ONLY_OPTIMAL (input attachment)
-        //    - Writes its final color to Attachment 0 (swapchain) as COLOR_ATTACHMENT_OPTIMAL
-        //
-        VkAttachmentReference finalColorRef{};
-        finalColorRef.attachment = 0;
-        finalColorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
+        // We also need an input reference for the G-buffer in Subpass 2:
         VkAttachmentReference gbufferInputRef{};
-        gbufferInputRef.attachment = 1;
+        gbufferInputRef.attachment = 1;                   // G‐buffer is attachment index 1
         gbufferInputRef.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
-        VkSubpassDescription subpassLight{};
-        subpassLight.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        // (a) Output → swapchain color
-        subpassLight.colorAttachmentCount = 1;
-        subpassLight.pColorAttachments = &finalColorRef;
-        // (b) No depth/stencil in lighting
-        subpassLight.pDepthStencilAttachment = nullptr;
-        // (c) Input attachments → G‐Buffer
-        subpassLight.inputAttachmentCount = 1;
-        subpassLight.pInputAttachments = &gbufferInputRef;
-        subpassLight.preserveAttachmentCount = 0;
-        subpassLight.pPreserveAttachments = nullptr;
+        // Add this for depth‐as‐input (attachment index 2):
+        VkAttachmentReference depthInputRef{};
+        depthInputRef.attachment = 2;                      // depth is attachment index 2
+        depthInputRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+
+
+        ////////////////
+        //Subpasses 
+        ////////////////
+
+        // DESCRIPTIONS
+        std::array<VkSubpassDescription, 3> subpasses{};
+
+        // Subpass 0: Depth‐only pre-pass
+        subpasses[0].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+        subpasses[0].colorAttachmentCount = 0;                      // no color
+        subpasses[0].pColorAttachments = nullptr;
+        subpasses[0].pDepthStencilAttachment = &depthOnlyRef;
+        subpasses[0].pInputAttachments = nullptr;
+        subpasses[0].pResolveAttachments = nullptr;
+        subpasses[0].preserveAttachmentCount = 0;
+        subpasses[0].pPreserveAttachments = nullptr;
+
+        // Subpass 1: G-Buffer pass
+        subpasses[1].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+        // one color output: G-buffer
+        subpasses[1].colorAttachmentCount = 1;
+        subpasses[1].pColorAttachments = &gbufferColorRef;
+        // same depth attachment, but depth write will be disabled inside the pipeline
+        subpasses[1].pDepthStencilAttachment = &depthReadRef;
+        subpasses[1].pInputAttachments = nullptr;
+        subpasses[1].pResolveAttachments = nullptr;
+        subpasses[1].preserveAttachmentCount = 0;
+        subpasses[1].pPreserveAttachments = nullptr;
+
+        // Subpass 2: Lighting pass
+        subpasses[2].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+
+        // Bind color output to swapchain
+        subpasses[2].colorAttachmentCount = 1;
+        subpasses[2].pColorAttachments = &swapchainColorRef;
+
+        // No depth‐write here
+        subpasses[2].pDepthStencilAttachment = nullptr;
+
+        // Now read TWO input attachments: [0]=G‐buffer, [1]=depth
+        VkAttachmentReference subpass2Inputs[2] = { gbufferInputRef, depthInputRef };
+        subpasses[2].inputAttachmentCount = 2;
+        subpasses[2].pInputAttachments = subpass2Inputs;
+
+        subpasses[2].pResolveAttachments = nullptr;
+        subpasses[2].preserveAttachmentCount = 0;
+        subpasses[2].pPreserveAttachments = nullptr;
+
+
+        //SUBPASS DEPENDENCIES
+        std::array<VkSubpassDependency, 3> dependencies{};
+
+        // Subpass 0 to Subpass 1:  
+        dependencies[0].srcSubpass = 0;
+        dependencies[0].dstSubpass = 1;
+        dependencies[0].srcStageMask = VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;    // finished writing depth
+        dependencies[0].dstStageMask = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;   // begin depth test in Subpass 1
+        dependencies[0].srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        dependencies[0].dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+        dependencies[0].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+
+        // Subpass 1 to Subpass 2:
+        dependencies[1].srcSubpass = 1;
+        dependencies[1].dstSubpass = 2;
+        dependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        dependencies[1].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dependencies[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        dependencies[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        dependencies[1].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+
+        dependencies[2].srcSubpass = 1;  // depth was written in subpass 1
+        dependencies[2].dstSubpass = 2;  // now we read it in subpass 2
+        dependencies[2].srcStageMask = VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+        dependencies[2].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dependencies[2].srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        dependencies[2].dstAccessMask = VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
+        dependencies[2].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+
+
 
         //
-        // 7) Subpass dependencies:
-        //    a) External → Subpass 0 (initial layout transitions)
-        //    b) Subpass 0 → Subpass 1 (G‐Buffer transition)
-        //
-        VkSubpassDependency externalToGeom{};
-        externalToGeom.srcSubpass = VK_SUBPASS_EXTERNAL;
-        externalToGeom.dstSubpass = 0;
-        externalToGeom.srcStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-        externalToGeom.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
-            VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        externalToGeom.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT;
-        externalToGeom.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
-            VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-        externalToGeom.dependencyFlags = 0;
-
-        VkSubpassDependency geomToLight{};
-        geomToLight.srcSubpass = 0;
-        geomToLight.dstSubpass = 1;
-        geomToLight.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        geomToLight.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        geomToLight.dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-        geomToLight.dstAccessMask = VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
-        geomToLight.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
-
-        std::array<VkSubpassDependency, 2> dependencies = {
-            externalToGeom,
-            geomToLight
-        };
-
-        //
-        // 8) Create the RenderPass
+        // Create the RenderPass
         //
         VkRenderPassCreateInfo renderPassInfo{};
         renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
         renderPassInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
         renderPassInfo.pAttachments = attachments.data();
-        // two subpasses:
-        std::array<VkSubpassDescription, 2> subpasses = { subpassGeom, subpassLight };
         renderPassInfo.subpassCount = static_cast<uint32_t>(subpasses.size());
         renderPassInfo.pSubpasses = subpasses.data();
-        // dependencies:
         renderPassInfo.dependencyCount = static_cast<uint32_t>(dependencies.size());
         renderPassInfo.pDependencies = dependencies.data();
 
-        if (vkCreateRenderPass(
-            m_Device.logical(),
-            &renderPassInfo,
-            nullptr,
-            &m_RenderPass) != VK_SUCCESS)
-        {
+        if (vkCreateRenderPass(m_Device.logical(), &renderPassInfo, nullptr, &m_RenderPass) != VK_SUCCESS) {
             throw std::runtime_error("failed to create render pass!");
         }
     }
 
 
-
-
-
-
-
     void Renderer::createDescriptorSetLayout()
     {
-        VkDescriptorSetLayoutBinding uboBinding{};
-        uboBinding.binding = 0;
-        uboBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        uboBinding.descriptorCount = 1;
-        uboBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-        uboBinding.pImmutableSamplers = nullptr;
 
-        VkDescriptorSetLayoutCreateInfo uboLayoutInfo{};
-        uboLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        uboLayoutInfo.bindingCount = 1;
-        uboLayoutInfo.pBindings = &uboBinding;
+        std::vector<VkDescriptorSetLayoutBinding> set0Bindings;
 
-        vkCreateDescriptorSetLayout(
+        // 1) Camera UBO at binding = 0 (used in depth & G‐buffer passes)
+        VkDescriptorSetLayoutBinding cameraBinding{};
+        cameraBinding.binding = 0;
+        cameraBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        cameraBinding.descriptorCount = 1;
+        cameraBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+        // only my vertex shaders (subpass 0 & 1) read this
+        cameraBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(cameraBinding);
+
+        // 2) Inverse UBO at binding = 1 (used in lighting.frag to reconstruct world‐pos)
+        VkDescriptorSetLayoutBinding invUBOBinding{};
+        invUBOBinding.binding = 1;
+        invUBOBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        invUBOBinding.descriptorCount = 1;
+        invUBOBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        // only your lighting fragment reads this
+        invUBOBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(invUBOBinding);
+
+        // 3) Input attachment for G‐Buffer color
+        VkDescriptorSetLayoutBinding gbufferInputBinding{};
+        gbufferInputBinding.binding = 3;
+        gbufferInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        gbufferInputBinding.descriptorCount = 1;
+        gbufferInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        // read in lighting.frag
+        gbufferInputBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(gbufferInputBinding);
+
+        // 4) Input attachment for depth (binding = 4)
+        VkDescriptorSetLayoutBinding depthInputBinding{};
+        depthInputBinding.binding = 4;
+        depthInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        depthInputBinding.descriptorCount = 1;
+        depthInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        // read in lighting.frag
+        depthInputBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(depthInputBinding);
+
+        // Create set 0 layout using all four bindings
+        VkDescriptorSetLayoutCreateInfo set0Info{};
+        set0Info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        set0Info.bindingCount = static_cast<uint32_t>(set0Bindings.size());
+        set0Info.pBindings = set0Bindings.data();
+
+        if (vkCreateDescriptorSetLayout(
             m_Device.logical(),
-            &uboLayoutInfo,
+            &set0Info,
             nullptr,
-            &m_DescriptorSetLayout_UBO
-        );
+            &m_DescriptorSetLayout_UBO  // This is now the “set 0” layout
+        ) != VK_SUCCESS) {
+            throw std::runtime_error("failed to create descriptor set layout for set 0!");
+        }
 
-
+        //
+        //Set 1: Material textures
+        //
         VkDescriptorSetLayoutBinding texBinding{};
         texBinding.binding = 0;
         texBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        texBinding.descriptorCount = 1;                            // diffuse
+        texBinding.descriptorCount = 1; // diffuse
         texBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
         texBinding.pImmutableSamplers = nullptr;
 
-        VkDescriptorSetLayoutBinding gbufBinding{};
-        gbufBinding.binding = 1;
-        gbufBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        gbufBinding.descriptorCount = 1;                            // (optional) normal/depth
-        gbufBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        VkDescriptorSetLayoutBinding normalBinding{};
+        normalBinding.binding = 1;
+        normalBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        normalBinding.descriptorCount = 1; 
+        normalBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        normalBinding.pImmutableSamplers = nullptr;
 
-        std::array<VkDescriptorSetLayoutBinding, 2> texBindings = {
+        std::array<VkDescriptorSetLayoutBinding, 2> set1Bindings = {
             texBinding,
-            gbufBinding
+            normalBinding
         };
 
-        VkDescriptorSetLayoutCreateInfo texLayoutInfo{};
-        texLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        texLayoutInfo.bindingCount = static_cast<uint32_t>(texBindings.size());
-        texLayoutInfo.pBindings = texBindings.data();
+        VkDescriptorSetLayoutCreateInfo set1Info{};
+        set1Info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        set1Info.bindingCount = static_cast<uint32_t>(set1Bindings.size());
+        set1Info.pBindings = set1Bindings.data();
 
-        vkCreateDescriptorSetLayout(
+        if (vkCreateDescriptorSetLayout(
             m_Device.logical(),
-            &texLayoutInfo,
+            &set1Info,
             nullptr,
-            &m_DescriptorSetLayout_Textures
-        );
+            &m_DescriptorSetLayout_Textures  // This is the “set 1” layout
+        ) != VK_SUCCESS) {
+            throw std::runtime_error("failed to create descriptor set layout for set 1!");
+        }
 
+
+        // ──────────── Set 2: Lighting sampler (only if you sample by sampler2D in lighting.frag) ────────────
 
         VkDescriptorSetLayoutBinding lightingBinding{};
         lightingBinding.binding = 0;
@@ -1018,24 +1303,30 @@ namespace QVR {
         lightingBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
         lightingBinding.pImmutableSamplers = nullptr;
 
-        VkDescriptorSetLayoutCreateInfo lightingInfo{};
-        lightingInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        lightingInfo.bindingCount = 1;
-        lightingInfo.pBindings = &lightingBinding;
+        VkDescriptorSetLayoutCreateInfo set2Info{};
+        set2Info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        set2Info.bindingCount = 1;
+        set2Info.pBindings = &lightingBinding;
 
-        vkCreateDescriptorSetLayout(
+        if (vkCreateDescriptorSetLayout(
             m_Device.logical(),
-            &lightingInfo,
+            &set2Info,
             nullptr,
-            &m_LightingSetLayout
-        );
+            &m_LightingSetLayout  // This is the “set 2” layout
+        ) != VK_SUCCESS) {
+            throw std::runtime_error("failed to create descriptor set layout for set 2!");
+        }
 
+        //
+        // Create the pipeline layout combining sets 0, 1, 2
+        //
         std::array<VkDescriptorSetLayout, 3> setLayouts = {
-    m_DescriptorSetLayout_UBO,
-		m_DescriptorSetLayout_Textures,
-            m_LightingSetLayout
+            m_DescriptorSetLayout_UBO,       // set 0 (bindings 0,1,3,4)
+            m_DescriptorSetLayout_Textures,  // set 1 (bindings 0,1)
+            m_LightingSetLayout              // set 2 (binding 0)
         };
 
+        // push constant for model matrix
         VkPushConstantRange pcRange{};
         pcRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
         pcRange.offset = 0;
@@ -1053,193 +1344,9 @@ namespace QVR {
             &pipelineLayoutInfo,
             nullptr,
             &m_PipelineLayout
-        ) != VK_SUCCESS)
-        {
+        ) != VK_SUCCESS) {
             throw std::runtime_error("failed to create pipeline layout!");
         }
-
     }
-
-
-    void Renderer::createGraphicsPipeline()
-    {
-        // Load shaders
-        auto vertShaderCode = readFile("shaders/shader.vert.spv");
-        auto fragShaderCode = readFile("shaders/shader.frag.spv");
-
-        // Create shader modules
-        VkShaderModule vertShaderModule = createShaderModule(vertShaderCode);
-        VkShaderModule fragShaderModule = createShaderModule(fragShaderCode);
-
-        VkPipelineShaderStageCreateInfo vertShaderStageInfo{};
-        vertShaderStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        vertShaderStageInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
-
-        vertShaderStageInfo.module = vertShaderModule;
-        vertShaderStageInfo.pName = "main";
-
-        VkPipelineShaderStageCreateInfo fragShaderStageInfo{};
-        fragShaderStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        fragShaderStageInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-        fragShaderStageInfo.module = fragShaderModule;
-        fragShaderStageInfo.pName = "main";
-
-        VkPipelineShaderStageCreateInfo shaderStages[] = { vertShaderStageInfo, fragShaderStageInfo };
-
-        // Fixed functions
-        std::vector<VkDynamicState> dynamicStates =
-        {
-        VK_DYNAMIC_STATE_VIEWPORT,
-        VK_DYNAMIC_STATE_SCISSOR
-        };
-
-
-        VkPipelineDynamicStateCreateInfo dynamicState{};
-        dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-        dynamicState.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
-        dynamicState.pDynamicStates = dynamicStates.data();
-
-        auto bindingDescription = Vertex::getBindingDescription();
-        auto attributeDescriptions = Vertex::getAttributeDescriptions();
-
-        // Vertex input for shader
-        VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
-        vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-        vertexInputInfo.vertexBindingDescriptionCount = 1;
-        vertexInputInfo.pVertexBindingDescriptions = &bindingDescription; // Optional
-        vertexInputInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size());
-        vertexInputInfo.pVertexAttributeDescriptions = attributeDescriptions.data(); // Optional
-
-        // Input assembly
-        VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
-        inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        inputAssembly.primitiveRestartEnable = VK_FALSE;
-
-        // Viewport
-        VkViewport viewport{};
-        viewport.x = 0.0f;
-        viewport.y = 0.0f;
-        viewport.width = static_cast<float>(m_SwapChain.getSwapChainExtent().width);
-        viewport.height = static_cast<float>(m_SwapChain.getSwapChainExtent().height);
-        viewport.minDepth = 0.0f;
-        viewport.maxDepth = 1.0f;
-
-        //Cuts out the rest of the screen
-        VkRect2D scissor{};
-        scissor.offset = { 0, 0 };
-        scissor.extent = m_SwapChain.getSwapChainExtent();
-
-        VkPipelineViewportStateCreateInfo viewportState{};
-        viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-        viewportState.viewportCount = 1;
-        viewportState.pViewports = &viewport;
-        viewportState.scissorCount = 1;
-        viewportState.pScissors = &scissor;
-
-        // Rasterizer
-        VkPipelineRasterizationStateCreateInfo rasterizer{};
-        rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-        rasterizer.depthClampEnable = VK_FALSE;
-        rasterizer.rasterizerDiscardEnable = VK_FALSE;
-        rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
-        rasterizer.lineWidth = 1.0f;
-        rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
-        rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-
-        rasterizer.depthBiasEnable = VK_FALSE;
-
-        //Depth bias is disabled but I still like to specify it incase I enabe it later
-        rasterizer.depthBiasConstantFactor = 0.0f; // Optional
-        rasterizer.depthBiasClamp = 0.0f; // Optional
-        rasterizer.depthBiasSlopeFactor = 0.0f; // Optional
-
-        // Multisampling (disabled for now)
-        VkPipelineMultisampleStateCreateInfo multisampling{};
-        multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        multisampling.sampleShadingEnable = VK_FALSE;
-        multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-
-
-        // Color blending
-        VkPipelineColorBlendAttachmentState colorBlendAttachment{};
-        colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
-        colorBlendAttachment.blendEnable = VK_FALSE;
-        colorBlendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE; // Optional
-        colorBlendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO; // Optional
-        colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD; // Optional
-        colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // Optional
-        colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO; // Optional
-        colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD; // Optional
-
-
-        std::array<VkPipelineColorBlendAttachmentState, 1> blendAttachments = {
-			colorBlendAttachment
-			};
-      
-        VkPipelineColorBlendStateCreateInfo colorBlending{};
-        colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-        colorBlending.logicOpEnable = VK_FALSE;
-        colorBlending.logicOp = VK_LOGIC_OP_COPY; // Optional
-        colorBlending.attachmentCount = static_cast<uint32_t>(blendAttachments.size());
-        colorBlending.pAttachments = blendAttachments.data();
-
-        // Pipeline layout
-        std::array<VkDescriptorSetLayout, 2> setLayouts = {
-        m_DescriptorSetLayout_UBO,      // set = 0
-        m_DescriptorSetLayout_Textures  // set = 1
-        };
-
-        VkPipelineDepthStencilStateCreateInfo depthStencil{};
-        depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-        depthStencil.depthTestEnable = VK_TRUE;
-        depthStencil.depthWriteEnable = VK_TRUE;
-
-        depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
-
-        depthStencil.depthBoundsTestEnable = VK_FALSE;
-        depthStencil.minDepthBounds = 0.0f; // Optional
-        depthStencil.maxDepthBounds = 1.0f; // Optional
-
-        depthStencil.stencilTestEnable = VK_FALSE;
-        depthStencil.front = {}; // Optional
-        depthStencil.back = {}; // Optional
-
-
-
-
-
-        // 5) Create the graphics pipeline
-        VkGraphicsPipelineCreateInfo pipelineInfo{};
-        pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-        pipelineInfo.stageCount = 2;
-        pipelineInfo.pStages = shaderStages;
-
-        pipelineInfo.pVertexInputState = &vertexInputInfo;
-        pipelineInfo.pInputAssemblyState = &inputAssembly;
-        pipelineInfo.pViewportState = &viewportState;
-        pipelineInfo.pRasterizationState = &rasterizer;
-        pipelineInfo.pMultisampleState = &multisampling;
-        pipelineInfo.pDepthStencilState = &depthStencil; // Optional
-        pipelineInfo.pColorBlendState = &colorBlending;
-        pipelineInfo.pDynamicState = &dynamicState; // Optional
-
-        pipelineInfo.layout = m_PipelineLayout;
-
-        pipelineInfo.renderPass = m_RenderPass;
-        pipelineInfo.subpass = 0;
-
-        pipelineInfo.basePipelineHandle = VK_NULL_HANDLE; // Optional
-        pipelineInfo.basePipelineIndex = -1; // Optional
-
-        if (vkCreateGraphicsPipelines(m_Device.logical(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_GraphicsPipeline) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create graphics pipeline!");
-        }
-
-        vkDestroyShaderModule(m_Device.logical(), fragShaderModule, nullptr);
-        vkDestroyShaderModule(m_Device.logical(), vertShaderModule, nullptr);
-    }
-
 
 } // namespace QVR

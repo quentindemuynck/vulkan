@@ -12,8 +12,9 @@
 
 
 namespace QVR {
+	class SwapChain;
 
-    class Model {
+	class Model {
     public:
         Model(Device& device);
         ~Model();
@@ -23,9 +24,20 @@ namespace QVR {
 
         // Assign a material (set of textures & descriptor set)
         void setMaterial(Material* material);
+        Material getMaterial()
+        {
+            return *m_Material;
+        }
 
         // Record draw calls: bind material then all meshes
-        void draw(VkCommandBuffer cmd, VkPipelineLayout layout, bool populateGBuffer = true);
+        void draw(
+            VkCommandBuffer   cmd,
+            VkPipelineLayout  pipelineLayout,
+            SwapChain* swapchain,
+            VkDescriptorSet* uboSets,
+            uint32_t          currentFrame,
+            bool              populateGBuffer = true
+        );
         
         // Free GPU buffers
         void cleanup();

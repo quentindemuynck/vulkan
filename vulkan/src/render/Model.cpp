@@ -4,6 +4,8 @@
 #include <iostream>
 #include <unordered_map>
 
+#include "SwapChain.h"
+
 //Used this because I couldnt manage to rotate my camera accordingly
 const glm::mat4 QVR::Model::OBJ_TO_GLM = glm::rotate(
     glm::mat4(1.0f),
@@ -97,28 +99,149 @@ namespace QVR {
         m_Material = material;
     }
 
-    void Model::draw(VkCommandBuffer cmd, VkPipelineLayout layout, bool populateGBuffer) {
-        // For depth-only pass, skip descriptor binding
-        if (populateGBuffer) {
-            // Bind material textures
-            if (m_Material) {
-                VkDescriptorSet ds = m_Material->getDescriptorSet();
-                vkCmdBindDescriptorSets(
-                    cmd,
-                    VK_PIPELINE_BIND_POINT_GRAPHICS,
-                    layout,
-                    1, 1,
-                    &ds,
-                    0, nullptr
-                );
+    void Model::draw(
+        VkCommandBuffer   cmd,
+        VkPipelineLayout  pipelineLayout,
+        SwapChain* swapchain,
+        VkDescriptorSet* uboSets,        // array of set-0 (camera UBO) per frame
+        uint32_t          currentFrame,
+        bool              populateGBuffer
+    ) {
+        // === SUBPASS 0: DEPTH?ONLY PREPASS ===
+        if (!populateGBuffer) {
+            //
+            // 1) Bind camera UBO at set 0
+            //
+            vkCmdBindDescriptorSets(
+                cmd,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                pipelineLayout,
+                /*firstSet=*/ 0,
+                /*descriptorSetCount=*/ 1,
+                &uboSets[currentFrame],
+                /*dynamicOffsetCount=*/ 0,
+                nullptr
+            );
+
+            //
+            // 2) Push model matrix via push?constant (offset = 0, size = sizeof(glm::mat4))
+            //
+            const glm::mat4& M = getModelMatrixRef();
+            vkCmdPushConstants(
+                cmd,
+                pipelineLayout,
+                VK_SHADER_STAGE_VERTEX_BIT,
+                /*offset=*/ 0,
+                /*size=*/   sizeof(glm::mat4),
+                &M
+            );
+
+            //
+            // 3) Set dynamic viewport + scissor to cover the full swapchain extent
+            //
+            VkExtent2D extent = swapchain->getSwapChainExtent();
+            VkViewport vp{};
+            vp.x = 0.0f;
+            vp.y = 0.0f;
+            vp.width = float(extent.width);
+            vp.height = float(extent.height);
+            vp.minDepth = 0.0f;
+            vp.maxDepth = 1.0f;
+            vkCmdSetViewport(cmd, 0, 1, &vp);
+
+            VkRect2D sc{};
+            sc.offset = { 0, 0 };
+            sc.extent = extent;
+            vkCmdSetScissor(cmd, 0, 1, &sc);
+
+            //
+            // 4) Bind each mesh’s vertex/index buffers and draw
+            //
+            for (auto& mesh : m_Meshes) {
+                mesh.bind(cmd);
+                mesh.draw(cmd);
             }
+            // Done with depth?only pass for this model
+            return;
         }
 
+        // === SUBPASS 1: G-BUFFER PASS (TEXTURED) ===
+
+        //
+        // 1) (Re-)bind camera UBO at set 0
+        //
+        vkCmdBindDescriptorSets(
+            cmd,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            pipelineLayout,
+            /*firstSet=*/ 0,
+            /*descriptorSetCount=*/ 1,
+            &uboSets[currentFrame],
+            /*dynamicOffsetCount=*/ 0,
+            nullptr
+        );
+
+        //
+        // 2) Bind this model’s “material” descriptor set (albedo sampler) at set 1
+        //
+        VkDescriptorSet materialDS = m_Material->getDescriptorSet();
+        vkCmdBindDescriptorSets(
+            cmd,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            pipelineLayout,
+            /*firstSet=*/ 1,
+            /*descriptorSetCount=*/ 1,
+            &materialDS,
+            0,
+            nullptr
+        );
+
+        //
+        // 3) Push the model matrix again via push-constant
+        //
+        {
+            const glm::mat4& M = getModelMatrixRef();
+            vkCmdPushConstants(
+                cmd,
+                pipelineLayout,
+                VK_SHADER_STAGE_VERTEX_BIT,
+                /*offset=*/ 0,
+                /*size=*/   sizeof(glm::mat4),
+                &M
+            );
+        }
+
+        //
+        // 4) Set dynamic viewport + scissor again (full screen)
+        //
+        {
+            VkExtent2D extent = swapchain->getSwapChainExtent();
+            VkViewport vp{};
+            vp.x = 0.0f;
+            vp.y = 0.0f;
+            vp.width = float(extent.width);
+            vp.height = float(extent.height);
+            vp.minDepth = 0.0f;
+            vp.maxDepth = 1.0f;
+            vkCmdSetViewport(cmd, 0, 1, &vp);
+
+            VkRect2D sc{};
+            sc.offset = { 0, 0 };
+            sc.extent = extent;
+            vkCmdSetScissor(cmd, 0, 1, &sc);
+        }
+
+        //
+        // 5) Bind vertex/index buffers and draw each mesh
+        //
         for (auto& mesh : m_Meshes) {
             mesh.bind(cmd);
             mesh.draw(cmd);
         }
     }
+
+
+
 
     void Model::cleanup() {
         // Mesh destructor handles buffer cleanup
