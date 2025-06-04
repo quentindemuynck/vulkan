@@ -293,7 +293,7 @@ namespace QVR {
         rasterizer.rasterizerDiscardEnable = VK_FALSE;
         rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
         rasterizer.lineWidth = 1.0f;
-        rasterizer.cullMode = cull ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE;
+        rasterizer.cullMode = cull ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_NONE;
         rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
         rasterizer.depthBiasEnable = VK_FALSE;
         rasterizer.depthBiasConstantFactor = 0.0f;
@@ -416,7 +416,7 @@ namespace QVR {
         std::cout << "About to create GBuffer pipeline (index 1)\n";
         m_GbufferPipeline = createGeneralPipeline(
             "shaders/shader.vert.spv",    // your normal G-Buffer vertex shader
-            "shaders/shader.frag.spv",    // writes worldPos/normals/albedo → color attachment 1
+            "shaders/shader.frag.spv",    // writes worldPos/normals/albedo → normal attachment 1
             m_PipelineLayout,
             m_RenderPass,
             1,                  
@@ -638,7 +638,7 @@ namespace QVR {
         poolSizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         poolSizes[1].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 
-        // 3) G-Buffer color input attachment (binding 3)
+        // 3) G-Buffer normal input attachment (binding 3)
         poolSizes[2].type = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
         poolSizes[2].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 
@@ -731,7 +731,7 @@ namespace QVR {
             vkUpdateDescriptorSets(m_Device.logical(), 1, &invWrite, 0, nullptr);
 
 
-            // G‐buffer color input attachment: binding 3
+            // G‐buffer normal input attachment: binding 3
             VkDescriptorImageInfo gbufInputInfo{};
             gbufInputInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
             gbufInputInfo.imageView = m_SwapChain.getGBufferImageViews()[i]; // your G‐buffer view per frame
@@ -873,7 +873,7 @@ namespace QVR {
         renderPassInfo.renderArea.offset = { 0, 0 };
         renderPassInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
 
-        // We have 3 clear values (swapchain color, G-buffer color, depth)
+        // We have 3 clear values (swapchain normal, G-buffer normal, depth)
         std::array<VkClearValue, 3> clearValues{};
         clearValues[0].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // swapchain
         clearValues[1].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
@@ -1023,7 +1023,7 @@ namespace QVR {
         swapchainColorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
         //
-        // 2) Describe Attachment 1 = G‐Buffer (single offscreen color image)
+        // 2) Describe Attachment 1 = G‐Buffer (single offscreen normal image)
         //
         VkAttachmentDescription gbufferAttachment{};
         gbufferAttachment.format = m_SwapChain.getSwapChainImageFormat();     
@@ -1056,7 +1056,7 @@ namespace QVR {
 
         //
         // 4) Put all three attachments into one array, in this exact order:
-        //    [0] = swapchain color, [1] = G‐Buffer, [2] = depth
+        //    [0] = swapchain normal, [1] = G‐Buffer, [2] = depth
         //
         std::array<VkAttachmentDescription, 3> attachments = {
             swapchainColorAttachment,
@@ -1108,7 +1108,7 @@ namespace QVR {
 
         // Subpass 0: Depth‐only pre-pass
         subpasses[0].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        subpasses[0].colorAttachmentCount = 0;                      // no color
+        subpasses[0].colorAttachmentCount = 0;                      // no normal
         subpasses[0].pColorAttachments = nullptr;
         subpasses[0].pDepthStencilAttachment = &depthOnlyRef;
         subpasses[0].pInputAttachments = nullptr;
@@ -1118,7 +1118,7 @@ namespace QVR {
 
         // Subpass 1: G-Buffer pass
         subpasses[1].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        // one color output: G-buffer
+        // one normal output: G-buffer
         subpasses[1].colorAttachmentCount = 1;
         subpasses[1].pColorAttachments = &gbufferColorRef;
         // same depth attachment, but depth write will be disabled inside the pipeline
@@ -1131,7 +1131,7 @@ namespace QVR {
         // Subpass 2: Lighting pass
         subpasses[2].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 
-        // Bind color output to swapchain
+        // Bind normal output to swapchain
         subpasses[2].colorAttachmentCount = 1;
         subpasses[2].pColorAttachments = &swapchainColorRef;
 
@@ -1222,7 +1222,7 @@ namespace QVR {
         invUBOBinding.pImmutableSamplers = nullptr;
         set0Bindings.push_back(invUBOBinding);
 
-        // 3) Input attachment for G‐Buffer color
+        // 3) Input attachment for G‐Buffer normal
         VkDescriptorSetLayoutBinding gbufferInputBinding{};
         gbufferInputBinding.binding = 3;
         gbufferInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;

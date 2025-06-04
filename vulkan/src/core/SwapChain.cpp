@@ -82,7 +82,7 @@ namespace QVR {
 
             vkDeviceWaitIdle(m_Device.logical());
 
-            // 1) destroy old color framebuffers & image?views
+            // 1) destroy old normal framebuffers & image?views
             cleanup();
 
             // 2) destroy old depth resources
@@ -184,7 +184,7 @@ namespace QVR {
             assert(i < m_GBufferImages.size());
 
             std::array<VkImageView, 3> attachments = {
-                m_SwapChainImageViews[i], // swapchain color (index 0)
+                m_SwapChainImageViews[i], // swapchain normal (index 0)
                 m_GBufferImageViews[i],   // G-Buffer (index 1)
                 *m_pDepthImageView          // depth (index 2)
             };
@@ -255,7 +255,7 @@ namespace QVR {
         }
     }
 
-// Allocate one offscreen color image + view per swapchain image
+// Allocate one offscreen normal image + view per swapchain image
     void SwapChain::createGBufferResources() {
         size_t count = m_SwapChainImages.size();
         m_GBufferImages.resize(count);

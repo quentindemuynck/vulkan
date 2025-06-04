@@ -62,16 +62,27 @@ void VulkanAppl::loadAssets() {
         m_Materials.push_back(mat);
     }
 
-    int idx{};
-    for (const auto& path : MODEL_PATHS) {
-        Model* mdl = new Model(*m_Device);
-        mdl->loadFromOBJ(path);
-        mdl->setMaterial(m_Materials.at(idx));
-        idx++;
-    	m_Models.push_back(mdl);
-    }
+   //int idx{};
+   //for (const auto& path : MODEL_PATHS) {
+   //    Model* mdl = new Model(*m_Device);
+   //    mdl->loadFromOBJ(path);
+   //    mdl->setMaterial(m_Materials.at(idx));
+   //    idx++;
+   //	m_Models.push_back(mdl);
+   //}
 
-    //m_Models.at(1)->scale(glm::vec3{ 0.1,0.1,0.1 });
+    Model* sponzaModel = new Model(*m_Device);
+    
+    try {
+        sponzaModel->loadFromGLTF("models/Sponza/Sponza.gltf");
+    }
+    catch (const std::runtime_error& e) {
+        std::cerr << "Failed to load Sponza: " << e.what() << std::endl;
+        return;
+    }
+    sponzaModel->setMaterial(m_Materials.at(0));
+    m_Models.push_back(sponzaModel);
+    m_Models.at(0)->scale(glm::vec3{ 0.005,0.005,0.005 });
 }
 
 void VulkanAppl::initVulkan() {
@@ -103,7 +114,7 @@ void VulkanAppl::update(float deltaTime)
 
     for (auto* model : m_Models)
     {
-        model->rotate(angle, glm::vec3(0, 0, 1));
+        //model->rotate(angle, glm::vec3(0, 0, 1));
     }
 }
 

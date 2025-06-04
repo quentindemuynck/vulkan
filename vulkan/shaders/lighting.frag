@@ -44,4 +44,5 @@ void main()
     vec3 diffuse = diff * lightColor * albedo;
 
     outFinalColor = vec4(diffuse, 1.0);
+    outFinalColor = subpassLoad(gbufferInput);
 }

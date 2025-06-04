@@ -58,7 +58,16 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(vma)
 
-# ─── Your executable & sources ──────────────────────────────────────────────
+# ─── Assimp ────────────────────────────────────────────────────────────────
+FetchContent_Declare(
+  assimp
+  GIT_REPOSITORY https://github.com/assimp/assimp.git
+  GIT_TAG        v5.2.5           # or any recent stable tag that supports glTF
+)
+FetchContent_MakeAvailable(assimp)
+
+
+# ─── executable & sources ──────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
  "src/core/Instance.cpp" "src/window/Window.cpp" "src/core/Device.cpp"  "src/core/SwapChain.cpp" "src/render/TextureArrayManager.cpp" "src/render/Texture.cpp" "src/render/Model.cpp" "src/render/Material.cpp" "src/render/Mesh.cpp" "src/render/Renderer.cpp" "src/resources/VulkanApp.cpp" "src/resources/Camera.cpp")
@@ -79,6 +88,9 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
 # link GLFW so its include dirs (GLFW/glfw3.h) are added
 target_link_libraries(${PROJECT_NAME} PRIVATE glfw)
+
+target_include_directories(${PROJECT_NAME} PUBLIC ${assimp_SOURCE_DIR}/include)
+target_link_libraries(${PROJECT_NAME} PRIVATE assimp)
 
 # ─── Find & link Vulkan SDK ────────────────────────────────────────────────
 find_package(Vulkan REQUIRED)

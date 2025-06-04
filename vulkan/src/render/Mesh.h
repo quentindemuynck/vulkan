@@ -4,12 +4,17 @@
 #include <vulkan/vulkan.h>
 #include "../src/core/Device.h"
 #include "helpers.h" // For Vertex struct
-
 namespace QVR {
 
     class Mesh {
     public:
         Mesh(Device& device, const std::vector<Vertex>& verts, const std::vector<uint32_t>& idx);
+        Mesh(Mesh&& other) noexcept;
+        Mesh& operator=(Mesh&& other) noexcept;
+
+        // Disable copy semantics
+        Mesh(const Mesh&) = delete;
+        Mesh& operator=(const Mesh&) = delete;
         ~Mesh();
 
         void bind(VkCommandBuffer cmd);
@@ -25,5 +30,7 @@ namespace QVR {
 
         void createVertexBuffer(const std::vector<Vertex>& verts);
         void createIndexBuffer(const std::vector<uint32_t>& idx);
+
+        void cleanup();
     };
 }

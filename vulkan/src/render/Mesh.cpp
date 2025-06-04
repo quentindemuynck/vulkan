@@ -14,14 +14,55 @@ namespace QVR {
         createIndexBuffer(idx);
     }
 
+    Mesh::Mesh(Mesh&& other) noexcept
+        : m_Device(other.m_Device),
+        m_VertexBuffer(other.m_VertexBuffer),
+        m_VertexMemory(other.m_VertexMemory),
+        m_IndexBuffer(other.m_IndexBuffer),
+        m_IndexMemory(other.m_IndexMemory),
+        m_IndexCount(other.m_IndexCount)
+    {
+        other.m_VertexBuffer = VK_NULL_HANDLE;
+        other.m_VertexMemory = VK_NULL_HANDLE;
+        other.m_IndexBuffer = VK_NULL_HANDLE;
+        other.m_IndexMemory = VK_NULL_HANDLE;
+        other.m_IndexCount = 0;
+    }
+
+    Mesh& Mesh::operator=(Mesh&& other) noexcept {
+        if (this != &other) {
+            cleanup();
+
+            // Steal handles
+            m_VertexBuffer = other.m_VertexBuffer;
+            m_VertexMemory = other.m_VertexMemory;
+            m_IndexBuffer = other.m_IndexBuffer;
+            m_IndexMemory = other.m_IndexMemory;
+            m_IndexCount = other.m_IndexCount;
+
+            other.m_VertexBuffer = VK_NULL_HANDLE;
+            other.m_VertexMemory = VK_NULL_HANDLE;
+            other.m_IndexBuffer = VK_NULL_HANDLE;
+            other.m_IndexMemory = VK_NULL_HANDLE;
+            other.m_IndexCount = 0;
+        }
+        return *this;
+    }
+
     Mesh::~Mesh() {
-        vkDestroyBuffer(m_Device.logical(), m_VertexBuffer, nullptr);
-        vkFreeMemory(m_Device.logical(), m_VertexMemory, nullptr);
-        vkDestroyBuffer(m_Device.logical(), m_IndexBuffer, nullptr);
-        vkFreeMemory(m_Device.logical(), m_IndexMemory, nullptr);
+        cleanup();
     }
 
     void Mesh::bind(VkCommandBuffer cmd) {
+
+        if (m_VertexBuffer == VK_NULL_HANDLE) {
+            std::cerr << "Error: m_VertexBuffer == VK_NULL_HANDLE when binding!\n";
+        }
+        if (m_IndexBuffer == VK_NULL_HANDLE) {
+            std::cerr << "Error: m_IndexBuffer == VK_NULL_HANDLE when binding!\n";
+        }
+
+
         VkBuffer buffers[] = { m_VertexBuffer };
         VkDeviceSize offsets[] = { 0 };
         vkCmdBindVertexBuffers(cmd, 0, 1, buffers, offsets);
@@ -67,4 +108,23 @@ namespace QVR {
         vkFreeMemory(m_Device.logical(), stagingBufferMemory, nullptr);
     }
 
+    void Mesh::cleanup()
+    {
+        if (m_IndexBuffer != VK_NULL_HANDLE) {
+            vkDestroyBuffer(m_Device.logical(), m_IndexBuffer, nullptr);
+            m_IndexBuffer = VK_NULL_HANDLE;
+        }
+        if (m_IndexMemory != VK_NULL_HANDLE) {
+            vkFreeMemory(m_Device.logical(), m_IndexMemory, nullptr);
+            m_IndexMemory = VK_NULL_HANDLE;
+        }
+        if (m_VertexBuffer != VK_NULL_HANDLE) {
+            vkDestroyBuffer(m_Device.logical(), m_VertexBuffer, nullptr);
+            m_VertexBuffer = VK_NULL_HANDLE;
+        }
+        if (m_VertexMemory != VK_NULL_HANDLE) {
+            vkFreeMemory(m_Device.logical(), m_VertexMemory, nullptr);
+            m_VertexMemory = VK_NULL_HANDLE;
+        }
+    }
 } // namespace QVR

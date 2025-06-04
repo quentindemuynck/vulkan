@@ -10,6 +10,8 @@
 #include "glm/gtx/string_cast.hpp"
 
 
+struct aiScene;
+struct aiMesh;
 
 namespace QVR {
 	class SwapChain;
@@ -21,6 +23,7 @@ namespace QVR {
 
         // Load only .obj meshes via tinyobjloader
         void loadFromOBJ(const std::string& filepath);
+        void loadFromGLTF(const std::string& filepath);
 
         // Assign a material (set of textures & descriptor set)
         void setMaterial(Material* material);
@@ -57,7 +60,7 @@ namespace QVR {
     private:
         static const glm::mat4 OBJ_TO_GLM;
 
-        glm::mat4 m_ModelMatrix = OBJ_TO_GLM;
+        glm::mat4 m_ModelMatrix = glm::mat4(1.0f);
         Device& m_Device;
         std::vector<Mesh>     m_Meshes;
         Material* m_Material = nullptr;
@@ -65,6 +68,8 @@ namespace QVR {
         // Helper to convert tinyobj shapes into Mesh instances
         void processShapes(const tinyobj::attrib_t& attrib,
             const std::vector<tinyobj::shape_t>& shapes);
+
+        void processMesh(aiMesh* mesh, const aiScene* scenePtr);
     };
 
 } // namespace QVR

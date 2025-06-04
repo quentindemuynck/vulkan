@@ -5,6 +5,10 @@
 #include <unordered_map>
 
 #include "SwapChain.h"
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
+
 
 //Used this because I couldnt manage to rotate my camera accordingly
 const glm::mat4 QVR::Model::OBJ_TO_GLM = glm::rotate(
@@ -47,8 +51,108 @@ namespace QVR {
         processShapes(attrib, shapes);
     }
 
+    void Model::loadFromGLTF(const std::string& filepath) {
+        // Create an Assimp Importer
+        Assimp::Importer importer;
+
+        // Specify post?processing flags
+        const unsigned int assimpFlags =
+            aiProcess_Triangulate
+            | aiProcess_GenSmoothNormals
+            | aiProcess_CalcTangentSpace
+            | aiProcess_JoinIdenticalVertices;
+
+        const aiScene* scene = importer.ReadFile(filepath, assimpFlags);
+
+        if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
+            std::cerr << "ERROR::ASSIMP:: " << importer.GetErrorString() << std::endl;
+            throw std::runtime_error("Failed to load glTF file: " + filepath);
+        }
+
+        //Clear any existing meshes 
+        m_Meshes.clear();
+
+        // Recursively process nodes, starting from the root
+        std::function<void(aiNode*, const aiScene*)> processNode;
+        processNode = [&](aiNode* node, const aiScene* scenePtr) {
+            // Process all meshes at this node
+            for (unsigned int i = 0; i < node->mNumMeshes; ++i) {
+				aiMesh* mesh = scenePtr->mMeshes[node->mMeshes[i]];
+                processMesh(mesh, scenePtr);
+            }
+
+            // Recurse on each child
+            for (unsigned int c = 0; c < node->mNumChildren; ++c) {
+                processNode(node->mChildren[c], scenePtr);
+            }
+            };
+
+        // Kickoff the recursion at the root node
+        processNode(scene->mRootNode, scene);
+    }
+
+    void Model::processMesh(aiMesh* mesh, const aiScene* scenePtr) {
+        // Temporary arrays for Raw Vertex Data
+        std::vector<Vertex>       vertices;
+        std::vector<uint32_t>     indices;
+
+        vertices.reserve(mesh->mNumVertices);
+        indices.reserve(mesh->mNumFaces * 3);
+
+        // Extract every vertex
+        for (unsigned int v = 0; v < mesh->mNumVertices; ++v) {
+            Vertex vert{};
+
+            // Position
+            aiVector3D pos = mesh->mVertices[v];
+            vert.pos = { pos.x, pos.y, pos.z };
+
+            // Normal
+            if (mesh->HasNormals()) {
+                aiVector3D nrm = mesh->mNormals[v];
+                vert.normal = { nrm.x, nrm.y, nrm.z };
+            }
+            else {
+                vert.normal = { 0.0f, 0.0f, 0.0f };
+            }
+
+            // Tangent & Bitangent
+            if (mesh->HasTangentsAndBitangents()) {
+                aiVector3D tan = mesh->mTangents[v];
+                aiVector3D bitan = mesh->mBitangents[v];
+                vert.tangent = { tan.x, tan.y, tan.z };
+                vert.bitangent = { bitan.x, bitan.y, bitan.z };
+            }
+            else {
+                vert.tangent = { 0.0f, 0.0f, 0.0f };
+                vert.bitangent = { 0.0f, 0.0f, 0.0f };
+            }
+
+            // Texture Coordinates
+            if (mesh->mTextureCoords[0]) {
+                aiVector3D uv = mesh->mTextureCoords[0][v];
+                vert.texCoord = { uv.x, uv.y };
+            }
+            else {
+                vert.texCoord = { 0.0f, 0.0f };
+            }
+
+            vertices.push_back(vert);
+        }
+
+        // Extract Indices from each face
+        for (unsigned int f = 0; f < mesh->mNumFaces; ++f) {
+            aiFace face = mesh->mFaces[f];
+            for (unsigned int j = 0; j < face.mNumIndices; ++j) {
+                indices.push_back(face.mIndices[j]);
+            }
+        }
+
+        m_Meshes.emplace_back(m_Device, vertices, indices);
+    }
+
     void Model::processShapes(const tinyobj::attrib_t& attrib,
-        const std::vector<tinyobj::shape_t>& shapes) {
+                              const std::vector<tinyobj::shape_t>& shapes) {
         for (const auto& shape : shapes) {
             std::vector<QVR::Vertex> vertices;
             std::vector<uint32_t> indices;
@@ -82,7 +186,7 @@ namespace QVR {
                         1.0f - attrib.texcoords[2 * idx.texcoord_index + 1]
                     };
 
-                    vertex.color = { 1.0f, 1.0f, 1.0f };
+                    vertex.normal = { 1.0f, 1.0f, 1.0f };
 
                     uint32_t newIndex = static_cast<uint32_t>(vertices.size());
                     vertices.push_back(vertex);
