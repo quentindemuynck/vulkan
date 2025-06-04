@@ -71,7 +71,7 @@ void VulkanAppl::loadAssets() {
    //	m_Models.push_back(mdl);
    //}
 
-    Model* sponzaModel = new Model(*m_Device);
+    Model* sponzaModel = new Model(*m_Device, *m_Renderer);
     
     try {
         sponzaModel->loadFromGLTF("models/Sponza/Sponza.gltf");
@@ -80,7 +80,6 @@ void VulkanAppl::loadAssets() {
         std::cerr << "Failed to load Sponza: " << e.what() << std::endl;
         return;
     }
-    sponzaModel->setMaterial(m_Materials.at(0));
     m_Models.push_back(sponzaModel);
     m_Models.at(0)->scale(glm::vec3{ 0.005,0.005,0.005 });
 }

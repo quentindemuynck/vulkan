@@ -1,32 +1,20 @@
-// Model.cpp
 #include "Model.h"
 #include <stdexcept>
 #include <iostream>
 #include <unordered_map>
+#include <functional>
 
 #include "SwapChain.h"
+
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
-
-
-//Used this because I couldnt manage to rotate my camera accordingly
-const glm::mat4 QVR::Model::OBJ_TO_GLM = glm::rotate(
-    glm::mat4(1.0f),
-    glm::radians(-90.0f),        // rotate -90° around X
-    glm::vec3(1.0f, 0.0f, 0.0f)
-);
-
-static const glm::mat3 OBJ_TO_GLM_3 = glm::mat3(glm::rotate(
-    glm::mat4(1.0f),
-    glm::radians(-90.0f),
-    glm::vec3(1.0f, 0.0f, 0.0f)
-));
+#include "Renderer.h"
 
 namespace QVR {
 
-    Model::Model(Device& device)
-        : m_Device(device)
+    Model::Model(Device& device, Renderer& renderer)
+        : m_Device(device), m_Renderer(renderer)
     {
     }
 
@@ -34,28 +22,45 @@ namespace QVR {
         cleanup();
     }
 
-    void Model::loadFromOBJ(const std::string& filepath) {
-        tinyobj::attrib_t attrib;
-        std::vector<tinyobj::shape_t> shapes;
-        std::vector<tinyobj::material_t> materials;
-        std::string warn, err;
-
-        bool ret = tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, filepath.c_str());
-        if (!warn.empty())
-            std::cerr << "tinyobj warning: " << warn << '\n';
-        if (!err.empty())
-            throw std::runtime_error("tinyobj error: " + err);
-        if (!ret)
-            throw std::runtime_error("Failed to load OBJ file: " + filepath);
-
-        processShapes(attrib, shapes);
-    }
+    //void Model::loadFromOBJ(const std::string& filepath) {
+    //    tinyobj::attrib_t attrib;
+    //    std::vector<tinyobj::shape_t> shapes;
+    //    std::vector<tinyobj::material_t> materials;
+    //    std::string warn, err;
+    //
+    //    bool ret = tinyobj::LoadObj(
+    //        &attrib, &shapes, &materials,
+    //        &warn, &err,
+    //        filepath.c_str()
+    //    );
+    //
+    //    if (!warn.empty())
+    //        std::cerr << "tinyobj warning: " << warn << '\n';
+    //    if (!err.empty())
+    //        throw std::runtime_error("tinyobj error: " + err);
+    //    if (!ret)
+    //        throw std::runtime_error("Failed to load OBJ file: " + filepath);
+    //
+    //
+    //    m_Meshes.clear();
+    //    m_MeshMaterials.clear();
+    //    processShapes(attrib, shapes);
+    //}
 
     void Model::loadFromGLTF(const std::string& filepath) {
-        // Create an Assimp Importer
-        Assimp::Importer importer;
+        // Compute the parent directory of 'filepath'
+        {
+            std::filesystem::path p(filepath);
+            std::string parent = p.parent_path().string();
+            if (!parent.empty()) {
+                m_BaseDir = parent + "/";
+            }
+            else {
+                m_BaseDir.clear();
+            }
+        }
 
-        // Specify post?processing flags
+        Assimp::Importer importer;
         const unsigned int assimpFlags =
             aiProcess_Triangulate
             | aiProcess_GenSmoothNormals
@@ -63,75 +68,69 @@ namespace QVR {
             | aiProcess_JoinIdenticalVertices;
 
         const aiScene* scene = importer.ReadFile(filepath, assimpFlags);
-
-        if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
+        if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !scene->mRootNode) {
             std::cerr << "ERROR::ASSIMP:: " << importer.GetErrorString() << std::endl;
             throw std::runtime_error("Failed to load glTF file: " + filepath);
         }
 
-        //Clear any existing meshes 
+        // Clear any previously loaded meshes & materials
         m_Meshes.clear();
+        m_MeshMaterials.clear();
 
-        // Recursively process nodes, starting from the root
+        // Recursively process the node graph
         std::function<void(aiNode*, const aiScene*)> processNode;
         processNode = [&](aiNode* node, const aiScene* scenePtr) {
-            // Process all meshes at this node
             for (unsigned int i = 0; i < node->mNumMeshes; ++i) {
-				aiMesh* mesh = scenePtr->mMeshes[node->mMeshes[i]];
+                aiMesh* mesh = scenePtr->mMeshes[node->mMeshes[i]];
                 processMesh(mesh, scenePtr);
             }
-
-            // Recurse on each child
             for (unsigned int c = 0; c < node->mNumChildren; ++c) {
                 processNode(node->mChildren[c], scenePtr);
             }
             };
 
-        // Kickoff the recursion at the root node
         processNode(scene->mRootNode, scene);
     }
 
     void Model::processMesh(aiMesh* mesh, const aiScene* scenePtr) {
-        // Temporary arrays for Raw Vertex Data
-        std::vector<Vertex>       vertices;
-        std::vector<uint32_t>     indices;
-
+        // Extract all the vertex data exactly as before:
+        std::vector<Vertex>   vertices;
+        std::vector<uint32_t> indices;
         vertices.reserve(mesh->mNumVertices);
         indices.reserve(mesh->mNumFaces * 3);
 
-        // Extract every vertex
         for (unsigned int v = 0; v < mesh->mNumVertices; ++v) {
             Vertex vert{};
 
             // Position
-            aiVector3D pos = mesh->mVertices[v];
-            vert.pos = { pos.x, pos.y, pos.z };
+            aiVector3D aiPos = mesh->mVertices[v];
+            vert.pos = { aiPos.x, aiPos.y, aiPos.z };
 
             // Normal
             if (mesh->HasNormals()) {
-                aiVector3D nrm = mesh->mNormals[v];
-                vert.normal = { nrm.x, nrm.y, nrm.z };
+                aiVector3D aiN = mesh->mNormals[v];
+                vert.normal = { aiN.x, aiN.y, aiN.z };
             }
             else {
                 vert.normal = { 0.0f, 0.0f, 0.0f };
             }
 
-            // Tangent & Bitangent
+            // Tangent / Bitangent
             if (mesh->HasTangentsAndBitangents()) {
-                aiVector3D tan = mesh->mTangents[v];
-                aiVector3D bitan = mesh->mBitangents[v];
-                vert.tangent = { tan.x, tan.y, tan.z };
-                vert.bitangent = { bitan.x, bitan.y, bitan.z };
+                aiVector3D aiT = mesh->mTangents[v];
+                aiVector3D aiBT = mesh->mBitangents[v];
+                vert.tangent = { aiT.x,  aiT.y,  aiT.z };
+                vert.bitangent = { aiBT.x, aiBT.y, aiBT.z };
             }
             else {
                 vert.tangent = { 0.0f, 0.0f, 0.0f };
                 vert.bitangent = { 0.0f, 0.0f, 0.0f };
             }
 
-            // Texture Coordinates
+            // UV
             if (mesh->mTextureCoords[0]) {
-                aiVector3D uv = mesh->mTextureCoords[0][v];
-                vert.texCoord = { uv.x, uv.y };
+                aiVector3D aiUV = mesh->mTextureCoords[0][v];
+                vert.texCoord = { aiUV.x, 1.0f - aiUV.y };
             }
             else {
                 vert.texCoord = { 0.0f, 0.0f };
@@ -140,7 +139,7 @@ namespace QVR {
             vertices.push_back(vert);
         }
 
-        // Extract Indices from each face
+        // 2) Extract indices
         for (unsigned int f = 0; f < mesh->mNumFaces; ++f) {
             aiFace face = mesh->mFaces[f];
             for (unsigned int j = 0; j < face.mNumIndices; ++j) {
@@ -148,74 +147,61 @@ namespace QVR {
             }
         }
 
+        // Create the Vulkan Mesh from these vertices/indices
         m_Meshes.emplace_back(m_Device, vertices, indices);
-    }
 
-    void Model::processShapes(const tinyobj::attrib_t& attrib,
-                              const std::vector<tinyobj::shape_t>& shapes) {
-        for (const auto& shape : shapes) {
-            std::vector<QVR::Vertex> vertices;
-            std::vector<uint32_t> indices;
-            vertices.reserve(shape.mesh.indices.size());
-            indices.reserve(shape.mesh.indices.size());
+        
+        Material* newMat = nullptr;
 
-            // Map to avoid duplicate vertices
-            std::unordered_map<size_t, uint32_t> indexMap;
+        if (scenePtr->mMaterials && mesh->mMaterialIndex < scenePtr->mNumMaterials) {
+            aiMaterial* aiMat = scenePtr->mMaterials[mesh->mMaterialIndex];
+            aiString texPath;
 
-            for (const auto& idx : shape.mesh.indices) {
-                size_t key = (static_cast<size_t>(idx.vertex_index) << 32)
-                    | (static_cast<size_t>(idx.normal_index) << 16)
-                    | static_cast<size_t>(idx.texcoord_index);
-                auto it = indexMap.find(key);
-                if (it != indexMap.end()) {
-                    indices.push_back(it->second);
-                }
-                else {
-                    QVR::Vertex vertex{};
-                    // Positions
-                    vertex.pos =
-                    {
-                        attrib.vertices[3 * idx.vertex_index + 0],
-                        attrib.vertices[3 * idx.vertex_index + 1],
-                        attrib.vertices[3 * idx.vertex_index + 2]
-                    };
+            if (aiMat->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS) {
+                // Albedo
+                std::string filename = texPath.C_Str();
+                std::string fullAlbedoPath = m_BaseDir + filename;
+                newMat = new Material(m_Device, m_Renderer.getTextureLayout());
+                Texture* albedoTex = new Texture(m_Device);
+                albedoTex->loadFromFile(fullAlbedoPath);
+                std::vector<Texture*> textures = { albedoTex };
+                newMat->setTextures(textures);
 
-                    vertex.texCoord =
-                    {
-                        attrib.texcoords[2 * idx.texcoord_index + 0],
-                        1.0f - attrib.texcoords[2 * idx.texcoord_index + 1]
-                    };
-
-                    vertex.normal = { 1.0f, 1.0f, 1.0f };
-
-                    uint32_t newIndex = static_cast<uint32_t>(vertices.size());
-                    vertices.push_back(vertex);
-                    indices.push_back(newIndex);
-                    indexMap[key] = newIndex;
-                }
             }
+            else {
+                std::string fallbackPath = m_BaseDir + "white.png";
+                newMat = new Material(m_Device, m_Renderer.getTextureLayout());
 
-            m_Meshes.emplace_back(m_Device, vertices, indices);
+                Texture* whiteTex = new Texture(m_Device);
+                whiteTex->loadFromFile(fallbackPath);
+                std::vector<Texture*> textures = { whiteTex };
+                newMat->setTextures(textures);
+            }
         }
+        else {
+            std::string fallbackPath = m_BaseDir + "white.png";
+            newMat = new Material(m_Device, m_Renderer.getTextureLayout());
+
+            Texture* whiteTex = new Texture(m_Device);
+            whiteTex->loadFromFile(fallbackPath);
+            std::vector<Texture*> textures = { whiteTex };
+            newMat->setTextures(textures);
+        }
+
+        m_MeshMaterials.push_back(newMat);
     }
 
-    void Model::setMaterial(Material* material) {
-        m_Material = material;
-    }
+
 
     void Model::draw(
         VkCommandBuffer   cmd,
         VkPipelineLayout  pipelineLayout,
         SwapChain* swapchain,
-        VkDescriptorSet* uboSets,        // array of set-0 (camera UBO) per frame
+        VkDescriptorSet* uboSets,
         uint32_t          currentFrame,
         bool              populateGBuffer
     ) {
-        // === SUBPASS 0: DEPTH?ONLY PREPASS ===
         if (!populateGBuffer) {
-            //
-            // 1) Bind camera UBO at set 0
-            //
             vkCmdBindDescriptorSets(
                 cmd,
                 VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -227,9 +213,6 @@ namespace QVR {
                 nullptr
             );
 
-            //
-            // 2) Push model matrix via push?constant (offset = 0, size = sizeof(glm::mat4))
-            //
             const glm::mat4& M = getModelMatrixRef();
             vkCmdPushConstants(
                 cmd,
@@ -240,17 +223,12 @@ namespace QVR {
                 &M
             );
 
-            //
-            // 3) Set dynamic viewport + scissor to cover the full swapchain extent
-            //
             VkExtent2D extent = swapchain->getSwapChainExtent();
             VkViewport vp{};
-            vp.x = 0.0f;
-            vp.y = 0.0f;
+            vp.x = 0.0f; vp.y = 0.0f;
             vp.width = float(extent.width);
             vp.height = float(extent.height);
-            vp.minDepth = 0.0f;
-            vp.maxDepth = 1.0f;
+            vp.minDepth = 0.0f; vp.maxDepth = 1.0f;
             vkCmdSetViewport(cmd, 0, 1, &vp);
 
             VkRect2D sc{};
@@ -258,22 +236,14 @@ namespace QVR {
             sc.extent = extent;
             vkCmdSetScissor(cmd, 0, 1, &sc);
 
-            //
-            // 4) Bind each mesh’s vertex/index buffers and draw
-            //
             for (auto& mesh : m_Meshes) {
                 mesh.bind(cmd);
                 mesh.draw(cmd);
             }
-            // Done with depth?only pass for this model
             return;
         }
 
-        // === SUBPASS 1: G-BUFFER PASS (TEXTURED) ===
-
-        //
-        // 1) (Re-)bind camera UBO at set 0
-        //
+        // Bind camera UBO at set=0 (same as before)
         vkCmdBindDescriptorSets(
             cmd,
             VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -285,24 +255,7 @@ namespace QVR {
             nullptr
         );
 
-        //
-        // 2) Bind this model’s “material” descriptor set (albedo sampler) at set 1
-        //
-        VkDescriptorSet materialDS = m_Material->getDescriptorSet();
-        vkCmdBindDescriptorSets(
-            cmd,
-            VK_PIPELINE_BIND_POINT_GRAPHICS,
-            pipelineLayout,
-            /*firstSet=*/ 1,
-            /*descriptorSetCount=*/ 1,
-            &materialDS,
-            0,
-            nullptr
-        );
-
-        //
-        // 3) Push the model matrix again via push-constant
-        //
+        // Push model matrix
         {
             const glm::mat4& M = getModelMatrixRef();
             vkCmdPushConstants(
@@ -315,18 +268,14 @@ namespace QVR {
             );
         }
 
-        //
-        // 4) Set dynamic viewport + scissor again (full screen)
-        //
+        // Set viewport & scissor again
         {
             VkExtent2D extent = swapchain->getSwapChainExtent();
             VkViewport vp{};
-            vp.x = 0.0f;
-            vp.y = 0.0f;
+            vp.x = 0.0f; vp.y = 0.0f;
             vp.width = float(extent.width);
             vp.height = float(extent.height);
-            vp.minDepth = 0.0f;
-            vp.maxDepth = 1.0f;
+            vp.minDepth = 0.0f; vp.maxDepth = 1.0f;
             vkCmdSetViewport(cmd, 0, 1, &vp);
 
             VkRect2D sc{};
@@ -335,35 +284,51 @@ namespace QVR {
             vkCmdSetScissor(cmd, 0, 1, &sc);
         }
 
-        //
-        // 5) Bind vertex/index buffers and draw each mesh
-        //
-        for (auto& mesh : m_Meshes) {
-            mesh.bind(cmd);
-            mesh.draw(cmd);
+        // Loop over each mesh + bind its own material descriptor set
+        for (size_t i = 0; i < m_Meshes.size(); ++i) {
+            // Bind the material for this mesh (set=1)
+            Material* mat = m_MeshMaterials[i];
+            VkDescriptorSet matDS = mat->getDescriptorSet();
+            vkCmdBindDescriptorSets(
+                cmd,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                pipelineLayout,
+                /*firstSet=*/ 1,
+                /*descriptorSetCount=*/ 1,
+                &matDS,
+                0,
+                nullptr
+            );
+
+            m_Meshes[i].bind(cmd);
+            m_Meshes[i].draw(cmd);
         }
     }
 
-
-
-
     void Model::cleanup() {
-        // Mesh destructor handles buffer cleanup
         m_Meshes.clear();
+        for (auto* mat : m_MeshMaterials) {
+            delete mat;
+        }
+        m_MeshMaterials.clear();
+    }
+
+    void Model::addMaterial(Material* material) {
+        m_MeshMaterials.push_back(material);
     }
 
     void Model::translate(const glm::vec3& delta) {
-        glm::vec3 d = OBJ_TO_GLM_3 * delta;
+        glm::vec3 d = delta;
         m_ModelMatrix = glm::translate(glm::mat4(1.0f), d) * m_ModelMatrix;
     }
 
     void Model::rotate(float angleRadians, const glm::vec3& axis) {
-        glm::vec3 a = glm::normalize(OBJ_TO_GLM_3 * axis);
+        glm::vec3 a = glm::normalize(axis);
         m_ModelMatrix = glm::rotate(glm::mat4(1.0f), angleRadians, a) * m_ModelMatrix;
     }
 
     void Model::scale(const glm::vec3& factor) {
-        glm::vec3 s = OBJ_TO_GLM_3 * factor;
+        glm::vec3 s = factor;
         m_ModelMatrix = glm::scale(glm::mat4(1.0f), s) * m_ModelMatrix;
     }
 
