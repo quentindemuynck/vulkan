@@ -12,6 +12,12 @@ namespace QVR {
 
     Material::~Material() {
         vkDestroyDescriptorPool(m_Device.logical(), m_Pool, nullptr);
+        for (auto texture : m_Textures)
+        {
+            delete texture;
+            texture = nullptr;
+        }
+        m_Textures.clear();
     }
 
     void Material::setTextures(const std::vector<Texture*>& textures) {

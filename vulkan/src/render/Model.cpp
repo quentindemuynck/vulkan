@@ -152,42 +152,108 @@ namespace QVR {
 
         
         Material* newMat = nullptr;
+        std::string basePath = m_BaseDir;  // Path where textures live on disk
+
+       
+        newMat = new Material(m_Device, m_Renderer.getTextureLayout());
 
         if (scenePtr->mMaterials && mesh->mMaterialIndex < scenePtr->mNumMaterials) {
             aiMaterial* aiMat = scenePtr->mMaterials[mesh->mMaterialIndex];
-            aiString texPath;
+            aiString aiPath;
 
-            if (aiMat->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS) {
-                // Albedo
-                std::string filename = texPath.C_Str();
-                std::string fullAlbedoPath = m_BaseDir + filename;
-                newMat = new Material(m_Device, m_Renderer.getTextureLayout());
-                Texture* albedoTex = new Texture(m_Device);
-                albedoTex->loadFromFile(fullAlbedoPath);
-                std::vector<Texture*> textures = { albedoTex };
-                newMat->setTextures(textures);
+         
+            auto loadOrFallback = [&](aiTextureType type, const char* fallbackFilename) -> Texture* {
+                if (aiMat->GetTexture(type, 0, &aiPath) == AI_SUCCESS) {
+                    std::string filename = aiPath.C_Str();
+                    std::string fullPath = basePath + filename;
+                    Texture* tex = new Texture(m_Device);
+                    tex->loadFromFile(fullPath);
+                    return tex;
+                }
+                else {
+                    std::string fbPath = basePath + std::string(fallbackFilename);
+                    Texture* tex = new Texture(m_Device);
+                    tex->loadFromFile(fbPath);
+                    return tex;
+                }
+                };
 
+            //  Albedo (Base Color)
+            Texture* albedoTex = nullptr;
+			if (aiMat->GetTexture(aiTextureType_DIFFUSE, 0, &aiPath) == AI_SUCCESS) {
+                std::string fname = aiPath.C_Str();
+                albedoTex = new Texture(m_Device);
+                albedoTex->loadFromFile(basePath + fname);
             }
             else {
-                std::string fallbackPath = m_BaseDir + "white.png";
-                newMat = new Material(m_Device, m_Renderer.getTextureLayout());
-
-                Texture* whiteTex = new Texture(m_Device);
-                whiteTex->loadFromFile(fallbackPath);
-                std::vector<Texture*> textures = { whiteTex };
-                newMat->setTextures(textures);
+                albedoTex = new Texture(m_Device);
+                albedoTex->loadFromFile(basePath + "white.png");
             }
+
+            // Normal map 
+            Texture* normalTex = nullptr;
+            if (aiMat->GetTexture(aiTextureType_NORMALS, 0, &aiPath) == AI_SUCCESS) {
+                std::string fname = aiPath.C_Str();
+                normalTex = new Texture(m_Device, VK_FORMAT_R8G8B8A8_UNORM);
+                normalTex->loadFromFile(basePath + fname);
+            }
+            else {
+                normalTex = new Texture(m_Device);
+                normalTex->loadFromFile(basePath + "white.png");
+            }
+
+            // Metallic map 
+            Texture* metallicTex = nullptr;
+            if (aiMat->GetTexture(aiTextureType_METALNESS, 0, &aiPath) == AI_SUCCESS) {
+                std::string fname = aiPath.C_Str();
+                metallicTex = new Texture(m_Device);
+                metallicTex->loadFromFile(basePath + fname);
+            }
+            else {
+                metallicTex = new Texture(m_Device);
+                metallicTex->loadFromFile(basePath + "white.png");
+            }
+
+            Texture* roughnessTex = nullptr;
+            if (aiMat->GetTexture(aiTextureType_DIFFUSE_ROUGHNESS, 0, &aiPath) == AI_SUCCESS) {
+                std::string fname = aiPath.C_Str();
+                roughnessTex = new Texture(m_Device);
+                roughnessTex->loadFromFile(basePath + fname);
+            }
+            else {
+                roughnessTex = new Texture(m_Device);
+                roughnessTex->loadFromFile(basePath + "white.png");
+            }
+
+            std::vector<Texture*> textures = {
+                albedoTex,
+				normalTex,
+				metallicTex,
+                roughnessTex,
+            };
+
+            newMat->setTextures(textures);
         }
         else {
-            std::string fallbackPath = m_BaseDir + "white.png";
-            newMat = new Material(m_Device, m_Renderer.getTextureLayout());
-
             Texture* whiteTex = new Texture(m_Device);
-            whiteTex->loadFromFile(fallbackPath);
-            std::vector<Texture*> textures = { whiteTex };
+            whiteTex->loadFromFile(basePath + "white.png");
+            Texture* flatNormal = new Texture(m_Device, VK_FORMAT_R8G8B8_UNORM);
+
+            flatNormal->loadFromFile(basePath + "white.png");
+            Texture* blackTex = new Texture(m_Device);
+            blackTex->loadFromFile(basePath + "white.png");
+
+            // Albedo: white, Normal: flat, Metallic: black, Roughness: white
+            std::vector<Texture*> textures = {
+                whiteTex,
+                flatNormal,
+                blackTex,
+                whiteTex
+            };
             newMat->setTextures(textures);
         }
 
+        // 5) Store the material pointer for this mesh
         m_MeshMaterials.push_back(newMat);
     }
 
@@ -309,6 +375,7 @@ namespace QVR {
         m_Meshes.clear();
         for (auto* mat : m_MeshMaterials) {
             delete mat;
+            mat = nullptr;
         }
         m_MeshMaterials.clear();
     }

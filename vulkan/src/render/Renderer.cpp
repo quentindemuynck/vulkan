@@ -19,7 +19,7 @@ namespace QVR {
         createUniformBuffers();
         createDescriptorPool();
         createDescriptorSets();
-        createLightingDescriptors();
+        //createLightingDescriptors();
         createCommandBuffers();
         createSyncObjects();
     }
@@ -380,7 +380,7 @@ namespace QVR {
         );
 
         std::vector<VkVertexInputAttributeDescription> depthAttrs = {
-    attributeArray[0]   // <— only the entry whose .location == 0
+			attributeArray[0]   // <— only the entry whose .location == 0
         };
 
         std::vector<VkVertexInputBindingDescription>    bindVec = { bindingDesc };
@@ -411,7 +411,7 @@ namespace QVR {
             | VK_COLOR_COMPONENT_B_BIT
             | VK_COLOR_COMPONENT_A_BIT;
         gbufBlend.blendEnable = VK_FALSE;
-        std::vector<VkPipelineColorBlendAttachmentState> gbufferBlends = { gbufBlend };
+        std::vector<VkPipelineColorBlendAttachmentState> gbufferBlends(4, gbufBlend);
 
         std::cout << "About to create GBuffer pipeline (index 1)\n";
         m_GbufferPipeline = createGeneralPipeline(
@@ -440,7 +440,7 @@ namespace QVR {
             | VK_COLOR_COMPONENT_B_BIT
             | VK_COLOR_COMPONENT_A_BIT;
         lightBlend.blendEnable = VK_FALSE;
-        std::vector<VkPipelineColorBlendAttachmentState> lightingBlends = { lightBlend };
+        std::vector<VkPipelineColorBlendAttachmentState> lightingBlends(1, lightBlend);
 
         // Since this is a fullscreen‐quad pipeline, pass empty vertex/input lists:
         std::vector<VkVertexInputBindingDescription>    emptyBindings;
@@ -648,7 +648,7 @@ namespace QVR {
 
         // 5) Material textures (set 1)—a combined image sampler for each material slot.
         poolSizes[4].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSizes[4].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 2;
+        poolSizes[4].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 4;
 
         VkDescriptorPoolCreateInfo poolInfo{};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -668,16 +668,13 @@ namespace QVR {
     }
 
 
-    void Renderer::createDescriptorSets()
-    {
-     
+    void Renderer::createDescriptorSets() {
+        // 1) Allocate m_DescriptorSets_UBO using m_DescriptorSetLayout_UBO…
         std::vector<VkDescriptorSetLayout> uboLayouts(
             MAX_FRAMES_IN_FLIGHT,
             m_DescriptorSetLayout_UBO
         );
-
-        VkDescriptorSetAllocateInfo allocInfo{};
-        allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        VkDescriptorSetAllocateInfo allocInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
         allocInfo.descriptorPool = m_DescriptorPool;
         allocInfo.descriptorSetCount = static_cast<uint32_t>(uboLayouts.size());
         allocInfo.pSetLayouts = uboLayouts.data();
@@ -692,85 +689,156 @@ namespace QVR {
             throw std::runtime_error("failed to allocate UBO descriptor sets!");
         }
 
+        // 2) For each frame, write exactly 7 descriptors into set 0:
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            VkDescriptorBufferInfo bufferInfo{};
-            bufferInfo.buffer = m_UniformBuffers[i];
-            bufferInfo.offset = 0;
-            bufferInfo.range = sizeof(UniformBufferObject);
+            //
+            // 2a) Camera UBO → binding 0
+            //
+            VkDescriptorBufferInfo cameraBufInfo{};
+            cameraBufInfo.buffer = m_UniformBuffers[i];
+            cameraBufInfo.offset = 0;
+            cameraBufInfo.range = sizeof(UniformBufferObject);
 
-            VkWriteDescriptorSet uboWrite{};
-            uboWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            uboWrite.dstSet = m_DescriptorSets_UBO[i];
-            uboWrite.dstBinding = 0; // binding 0 in set 0
-            uboWrite.dstArrayElement = 0;
-            uboWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-            uboWrite.descriptorCount = 1;
-            uboWrite.pBufferInfo = &bufferInfo;
+            VkWriteDescriptorSet cameraWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            cameraWrite.dstSet = m_DescriptorSets_UBO[i];
+            cameraWrite.dstBinding = 0;  // binding 0
+            cameraWrite.dstArrayElement = 0;
+            cameraWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            cameraWrite.descriptorCount = 1;
+            cameraWrite.pBufferInfo = &cameraBufInfo;
 
             vkUpdateDescriptorSets(
                 m_Device.logical(),
-                1, &uboWrite,
+                1, &cameraWrite,
                 0, nullptr
             );
 
-            // Inverse‐matrix UBO: binding 1
-            VkDescriptorBufferInfo invBufferInfo{};
-            invBufferInfo.buffer = m_InverseUniformBuffers[i];   // the buffer you created in Step 2
-            invBufferInfo.offset = 0;
-            invBufferInfo.range = sizeof(InverseUBO);            // match your struct size
+            //
+            // 2b) Inverse UBO → binding 1
+            //
+            VkDescriptorBufferInfo invBufInfo{};
+            invBufInfo.buffer = m_InverseUniformBuffers[i];
+            invBufInfo.offset = 0;
+            invBufInfo.range = sizeof(InverseUBO);
 
-            VkWriteDescriptorSet invWrite{};
-            invWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            VkWriteDescriptorSet invWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
             invWrite.dstSet = m_DescriptorSets_UBO[i];
-            invWrite.dstBinding = 1;                         //binding 1 = inverse UBO
+            invWrite.dstBinding = 1;  // binding 1
             invWrite.dstArrayElement = 0;
             invWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             invWrite.descriptorCount = 1;
-            invWrite.pBufferInfo = &invBufferInfo;
+            invWrite.pBufferInfo = &invBufInfo;
 
-            vkUpdateDescriptorSets(m_Device.logical(), 1, &invWrite, 0, nullptr);
+            vkUpdateDescriptorSets(
+                m_Device.logical(),
+                1, &invWrite,
+                0, nullptr
+            );
 
+            //
+            // 2c) G-buffer albedo → binding 2
+            //
+            VkDescriptorImageInfo albedoInfo{};
+            albedoInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            albedoInfo.imageView = m_SwapChain.getGBufferAlbedoImageViews()[i];
+            albedoInfo.sampler = VK_NULL_HANDLE;  // must be null for input attachment
 
-            // G‐buffer normal input attachment: binding 3
-            VkDescriptorImageInfo gbufInputInfo{};
-            gbufInputInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            gbufInputInfo.imageView = m_SwapChain.getGBufferImageViews()[i]; // your G‐buffer view per frame
-            gbufInputInfo.sampler = VK_NULL_HANDLE;                        // must be null for input‐attachment
+            VkWriteDescriptorSet albedoWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            albedoWrite.dstSet = m_DescriptorSets_UBO[i];
+            albedoWrite.dstBinding = 2;  // binding 2
+            albedoWrite.dstArrayElement = 0;
+            albedoWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            albedoWrite.descriptorCount = 1;
+            albedoWrite.pImageInfo = &albedoInfo;
 
-            VkWriteDescriptorSet gbufInputWrite{};
-            gbufInputWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            gbufInputWrite.dstSet = m_DescriptorSets_UBO[i];
-            gbufInputWrite.dstBinding = 3;                                 //binding 3 = G-buffer
-            gbufInputWrite.dstArrayElement = 0;
-            gbufInputWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
-            gbufInputWrite.descriptorCount = 1;
-            gbufInputWrite.pImageInfo = &gbufInputInfo;
+            //
+            // 2d) G-buffer normal → binding 3
+            //
+            VkDescriptorImageInfo normalInfo{};
+            normalInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            normalInfo.imageView = m_SwapChain.getGBufferNormalImageViews()[i];
+            normalInfo.sampler = VK_NULL_HANDLE;
 
-            vkUpdateDescriptorSets(m_Device.logical(), 1, &gbufInputWrite, 0, nullptr);
+            VkWriteDescriptorSet normalWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            normalWrite.dstSet = m_DescriptorSets_UBO[i];
+            normalWrite.dstBinding = 3;  // binding 3
+            normalWrite.dstArrayElement = 0;
+            normalWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            normalWrite.descriptorCount = 1;
+            normalWrite.pImageInfo = &normalInfo;
 
+            //
+            // 2e) G-buffer metallic → binding 4
+            //
+            VkDescriptorImageInfo metallicInfo{};
+            metallicInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            metallicInfo.imageView = m_SwapChain.getGBufferMetallicImageViews()[i];
+            metallicInfo.sampler = VK_NULL_HANDLE;
 
-            // Depth input attachment: binding 4
-            VkDescriptorImageInfo depthInputInfo{};
-            depthInputInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
-            depthInputInfo.imageView = m_DepthImageView;      // your single depth view
-            depthInputInfo.sampler = VK_NULL_HANDLE;         // null for input‐attachment
+            VkWriteDescriptorSet metallicWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            metallicWrite.dstSet = m_DescriptorSets_UBO[i];
+            metallicWrite.dstBinding = 4;  // binding 4
+            metallicWrite.dstArrayElement = 0;
+            metallicWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            metallicWrite.descriptorCount = 1;
+            metallicWrite.pImageInfo = &metallicInfo;
 
-            VkWriteDescriptorSet depthInputWrite{};
-            depthInputWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            depthInputWrite.dstSet = m_DescriptorSets_UBO[i];
-            depthInputWrite.dstBinding = 4;                  // binding 4 = depth input
-            depthInputWrite.dstArrayElement = 0;
-            depthInputWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
-            depthInputWrite.descriptorCount = 1;
-            depthInputWrite.pImageInfo = &depthInputInfo;
+            //
+            // 2f) G-buffer roughness → binding 5
+            //
+            VkDescriptorImageInfo roughnessInfo{};
+            roughnessInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            roughnessInfo.imageView = m_SwapChain.getGBufferRoughnessImageViews()[i];
+            roughnessInfo.sampler = VK_NULL_HANDLE;
 
-            vkUpdateDescriptorSets(m_Device.logical(), 1, &depthInputWrite, 0, nullptr);
+            VkWriteDescriptorSet roughnessWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            roughnessWrite.dstSet = m_DescriptorSets_UBO[i];
+            roughnessWrite.dstBinding = 5;  // binding 5
+            roughnessWrite.dstArrayElement = 0;
+            roughnessWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            roughnessWrite.descriptorCount = 1;
+            roughnessWrite.pImageInfo = &roughnessInfo;
 
+            //
+            // 2g) Depth → binding 6
+            //
+            VkDescriptorImageInfo depthInfo{};
+            depthInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+            depthInfo.imageView = m_DepthImageView;  // your single depth‐image view
+            depthInfo.sampler = VK_NULL_HANDLE;
+
+            VkWriteDescriptorSet depthWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            depthWrite.dstSet = m_DescriptorSets_UBO[i];
+            depthWrite.dstBinding = 6;  // binding 6
+            depthWrite.dstArrayElement = 0;
+            depthWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            depthWrite.descriptorCount = 1;
+            depthWrite.pImageInfo = &depthInfo;
+
+            // Finally, update all 4 G-buffer input attachments at once:
+            std::array<VkWriteDescriptorSet, 4> gbufWrites = {
+                albedoWrite,
+                normalWrite,
+                metallicWrite,
+                roughnessWrite
+            };
+            vkUpdateDescriptorSets(
+                m_Device.logical(),
+                static_cast<uint32_t>(gbufWrites.size()),
+                gbufWrites.data(),
+                0,
+                nullptr
+            );
+
+            // Update depth separately:
+            vkUpdateDescriptorSets(
+                m_Device.logical(),
+                1, &depthWrite,
+                0, nullptr
+            );
         }
-
-
-
     }
+
 
     void Renderer::createLightingDescriptors() {
         // allocate one set per frame
@@ -791,23 +859,79 @@ namespace QVR {
         );
 
         // write each G-Buffer view+sampler
-        for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-            VkDescriptorImageInfo dii{};
-            dii.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            dii.imageView = m_SwapChain.getGBufferImageViews()[i];
-            dii.sampler = m_SwapChain.getGBufferSampler();
 
-            VkWriteDescriptorSet write{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-            write.dstSet = m_LightingDescriptorSets[i];
-            write.dstBinding = 0;
-            write.descriptorCount = 1;
-            write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            write.pImageInfo = &dii;
+        VkSampler gbufferSampler = m_SwapChain.getGBufferSampler();
+
+        // One loop per in-flight frame:
+        for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+            // (1) Build four VkDescriptorImageInfo structs—one for each G-buffer channel:
+            VkDescriptorImageInfo albedoInfo{};
+            albedoInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            albedoInfo.imageView = m_SwapChain.getGBufferAlbedoImageViews()[i];
+            albedoInfo.sampler = gbufferSampler;
+
+            VkDescriptorImageInfo normalInfo{};
+            normalInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            normalInfo.imageView = m_SwapChain.getGBufferNormalImageViews()[i];
+            normalInfo.sampler = gbufferSampler;
+
+            VkDescriptorImageInfo roughnessInfo{};
+            roughnessInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            roughnessInfo.imageView = m_SwapChain.getGBufferRoughnessImageViews()[i];
+            roughnessInfo.sampler = gbufferSampler;
+
+            VkDescriptorImageInfo metallicInfo{};
+            metallicInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            metallicInfo.imageView = m_SwapChain.getGBufferMetallicImageViews()[i];
+            metallicInfo.sampler = gbufferSampler;
+
+            // (2) Create one VkWriteDescriptorSet per binding:
+            VkWriteDescriptorSet writeAlbedo{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            writeAlbedo.dstSet = m_LightingDescriptorSets[i];
+            writeAlbedo.dstBinding = 0; // binding 0: albedo
+            writeAlbedo.dstArrayElement = 0;
+            writeAlbedo.descriptorCount = 1;
+            writeAlbedo.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writeAlbedo.pImageInfo = &albedoInfo;
+
+            VkWriteDescriptorSet writeNormal{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            writeNormal.dstSet = m_LightingDescriptorSets[i];
+            writeNormal.dstBinding = 1; // binding 1: normal
+            writeNormal.dstArrayElement = 0;
+            writeNormal.descriptorCount = 1;
+            writeNormal.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writeNormal.pImageInfo = &normalInfo;
+
+            VkWriteDescriptorSet writeRoughness{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            writeRoughness.dstSet = m_LightingDescriptorSets[i];
+            writeRoughness.dstBinding = 2; // binding 2: roughness
+            writeRoughness.dstArrayElement = 0;
+            writeRoughness.descriptorCount = 1;
+            writeRoughness.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writeRoughness.pImageInfo = &roughnessInfo;
+
+            VkWriteDescriptorSet writeMetallic{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            writeMetallic.dstSet = m_LightingDescriptorSets[i];
+            writeMetallic.dstBinding = 3; // binding 3: metallic
+            writeMetallic.dstArrayElement = 0;
+            writeMetallic.descriptorCount = 1;
+            writeMetallic.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writeMetallic.pImageInfo = &metallicInfo;
+
+            // (3) Pack them into an array and update in one call:
+            std::array<VkWriteDescriptorSet, 4> descriptorWrites = {
+                writeAlbedo,
+                writeNormal,
+                writeRoughness,
+                writeMetallic
+            };
 
             vkUpdateDescriptorSets(
                 m_Device.logical(),
-                1, &write,
-                0, nullptr
+                static_cast<uint32_t>(descriptorWrites.size()),
+                descriptorWrites.data(),
+                0,
+                nullptr
             );
         }
     }
@@ -874,10 +998,13 @@ namespace QVR {
         renderPassInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
 
         // We have 3 clear values (swapchain normal, G-buffer normal, depth)
-        std::array<VkClearValue, 3> clearValues{};
+        std::array<VkClearValue, 6> clearValues{};
         clearValues[0].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // swapchain
         clearValues[1].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
-        clearValues[2].depthStencil = { 1.0f, 0 };                    // depth
+        clearValues[2].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
+        clearValues[3].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
+        clearValues[4].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
+        clearValues[5].depthStencil = { 1.0f, 0 };                    // depth
         renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
         renderPassInfo.pClearValues = clearValues.data();
 
@@ -959,17 +1086,6 @@ namespace QVR {
             nullptr
         );
 
-        vkCmdBindDescriptorSets(
-            commandBuffer,
-            VK_PIPELINE_BIND_POINT_GRAPHICS,
-            m_PipelineLayout,
-            /*firstSet=*/ 2,
-            /*descriptorSetCount=*/ 1,
-            &m_LightingDescriptorSets[imageIndex],
-            0,
-            nullptr
-        );
-
         vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 
 
@@ -1036,6 +1152,33 @@ namespace QVR {
         gbufferAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         gbufferAttachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
+        VkAttachmentDescription gnormalsAttachment{};
+        gnormalsAttachment.format = VK_FORMAT_R8G8B8A8_UNORM;
+        gnormalsAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+        gnormalsAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        gnormalsAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        gnormalsAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        gnormalsAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        // After lighting we’ll transition it to SHADER_READ_ONLY if you sample elsewhere, or DONT_CARE
+        gnormalsAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        gnormalsAttachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+        VkAttachmentDescription gmetalnessAttachment{};
+        gmetalnessAttachment.format = VK_FORMAT_B8G8R8A8_SRGB;
+        gmetalnessAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+        gmetalnessAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        gmetalnessAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        gmetalnessAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        gmetalnessAttachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+        VkAttachmentDescription grougnessAttachment{};
+        grougnessAttachment.format = VK_FORMAT_B8G8R8A8_SRGB;
+        grougnessAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+        grougnessAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        grougnessAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        grougnessAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        grougnessAttachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
         //
         // 3) Describe Attachment 2 = Depth
         //
@@ -1058,10 +1201,13 @@ namespace QVR {
         // 4) Put all three attachments into one array, in this exact order:
         //    [0] = swapchain normal, [1] = G‐Buffer, [2] = depth
         //
-        std::array<VkAttachmentDescription, 3> attachments = {
-            swapchainColorAttachment,
-            gbufferAttachment,
-            depthAttachment
+        std::array<VkAttachmentDescription, 6> attachments = {
+        	swapchainColorAttachment,   // index 0: final output
+			gbufferAttachment,           // index 1: store diffuse (RGBA8)
+        	gnormalsAttachment,           // index 2: store normals (RGBA16 or RGBA8)
+            gmetalnessAttachment,         // index 3: store metalness (R8)
+            grougnessAttachment,        // index 4: store roughness (R8)
+			depthAttachment             // index 5: depth (D32)
         };
 
         ////////////////
@@ -1070,17 +1216,19 @@ namespace QVR {
 
        // Subpass 0: depth only
         VkAttachmentReference depthOnlyRef{};
-        depthOnlyRef.attachment = 2;   // index of depthAttachment
+        depthOnlyRef.attachment = 5;   // index of depthAttachment
         depthOnlyRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
         // Subpass 1: G-buffer
-        VkAttachmentReference gbufferColorRef{};
-        gbufferColorRef.attachment = 1; // index of gbufferAttachment
-        gbufferColorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        VkAttachmentReference albedoRef{ 1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
+        VkAttachmentReference normalRef{ 2,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
+        VkAttachmentReference metalRef{ 3, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
+        VkAttachmentReference roughRef{ 4, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
+        std::array<VkAttachmentReference, 4> colorRefs = { albedoRef, normalRef, metalRef, roughRef };
 
         // SubPass 1
         VkAttachmentReference depthReadRef{};
-        depthReadRef.attachment = 2;   // same depthAttachment
+        depthReadRef.attachment = 5;   // same depthAttachment
         depthReadRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
         // Subpass 2: lighting
@@ -1089,13 +1237,20 @@ namespace QVR {
         swapchainColorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
         // We also need an input reference for the G-buffer in Subpass 2:
-        VkAttachmentReference gbufferInputRef{};
-        gbufferInputRef.attachment = 1;                   // G‐buffer is attachment index 1
-        gbufferInputRef.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        VkAttachmentReference albedoInputRef{ 1,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        VkAttachmentReference normalInputRef{ 2,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        VkAttachmentReference metalInputRef{ 3, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        VkAttachmentReference roughInputRef{ 4, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        std::array<VkAttachmentReference, 4> gBufferInputRefs = {
+            albedoInputRef,
+            normalInputRef,
+            metalInputRef,
+            roughInputRef
+        };
 
         // Add this for depth‐as‐input (attachment index 2):
         VkAttachmentReference depthInputRef{};
-        depthInputRef.attachment = 2;                      // depth is attachment index 2
+        depthInputRef.attachment = 5;                      // depth is attachment index 2
         depthInputRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 
 
@@ -1119,8 +1274,8 @@ namespace QVR {
         // Subpass 1: G-Buffer pass
         subpasses[1].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
         // one normal output: G-buffer
-        subpasses[1].colorAttachmentCount = 1;
-        subpasses[1].pColorAttachments = &gbufferColorRef;
+        subpasses[1].colorAttachmentCount = colorRefs.size();
+        subpasses[1].pColorAttachments = colorRefs.data();
         // same depth attachment, but depth write will be disabled inside the pipeline
         subpasses[1].pDepthStencilAttachment = &depthReadRef;
         subpasses[1].pInputAttachments = nullptr;
@@ -1138,10 +1293,17 @@ namespace QVR {
         // No depth‐write here
         subpasses[2].pDepthStencilAttachment = nullptr;
 
-        // Now read TWO input attachments: [0]=G‐buffer, [1]=depth
-        VkAttachmentReference subpass2Inputs[2] = { gbufferInputRef, depthInputRef };
-        subpasses[2].inputAttachmentCount = 2;
-        subpasses[2].pInputAttachments = subpass2Inputs;
+
+        std::array<VkAttachmentReference, 5> subpass2Inputs = {
+           
+            gBufferInputRefs[0],
+            gBufferInputRefs[1],
+            gBufferInputRefs[2],
+            gBufferInputRefs[3],
+        	depthInputRef,
+        };
+        subpasses[2].inputAttachmentCount = subpass2Inputs.size();
+        subpasses[2].pInputAttachments = subpass2Inputs.data();
 
         subpasses[2].pResolveAttachments = nullptr;
         subpasses[2].preserveAttachmentCount = 0;
@@ -1202,47 +1364,71 @@ namespace QVR {
 
         std::vector<VkDescriptorSetLayoutBinding> set0Bindings;
 
-        // 1) Camera UBO at binding = 0 (used in depth & G‐buffer passes)
+        // Binding 0: camera UBO
         VkDescriptorSetLayoutBinding cameraBinding{};
         cameraBinding.binding = 0;
         cameraBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         cameraBinding.descriptorCount = 1;
         cameraBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-        // only my vertex shaders (subpass 0 & 1) read this
         cameraBinding.pImmutableSamplers = nullptr;
         set0Bindings.push_back(cameraBinding);
 
-        // 2) Inverse UBO at binding = 1 (used in lighting.frag to reconstruct world‐pos)
-        VkDescriptorSetLayoutBinding invUBOBinding{};
-        invUBOBinding.binding = 1;
-        invUBOBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        invUBOBinding.descriptorCount = 1;
-        invUBOBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        // only your lighting fragment reads this
-        invUBOBinding.pImmutableSamplers = nullptr;
-        set0Bindings.push_back(invUBOBinding);
+        // Binding 1: inverse UBO (used in lighting.frag)
+        VkDescriptorSetLayoutBinding invBinding{};
+        invBinding.binding = 1;
+        invBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        invBinding.descriptorCount = 1;
+        invBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        invBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(invBinding);
 
-        // 3) Input attachment for G‐Buffer normal
-        VkDescriptorSetLayoutBinding gbufferInputBinding{};
-        gbufferInputBinding.binding = 3;
-        gbufferInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
-        gbufferInputBinding.descriptorCount = 1;
-        gbufferInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        // read in lighting.frag
-        gbufferInputBinding.pImmutableSamplers = nullptr;
-        set0Bindings.push_back(gbufferInputBinding);
+        // Binding 2: albedo (input attachment)
+        VkDescriptorSetLayoutBinding albedoInputBinding{};
+        albedoInputBinding.binding = 2;
+        albedoInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        albedoInputBinding.descriptorCount = 1;
+        albedoInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        albedoInputBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(albedoInputBinding);
 
-        // 4) Input attachment for depth (binding = 4)
+        // Binding 3: normal (input attachment)
+        VkDescriptorSetLayoutBinding normalInputBinding{};
+        normalInputBinding.binding = 3;
+        normalInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        normalInputBinding.descriptorCount = 1;
+        normalInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        normalInputBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(normalInputBinding);
+
+        // Binding 4: metallic (input attachment)
+        VkDescriptorSetLayoutBinding metallicInputBinding{};
+        metallicInputBinding.binding = 4;
+        metallicInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        metallicInputBinding.descriptorCount = 1;
+        metallicInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        metallicInputBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(metallicInputBinding);
+
+        // Binding 5: roughness (input attachment)
+        VkDescriptorSetLayoutBinding roughnessInputBinding{};
+        roughnessInputBinding.binding = 5;
+        roughnessInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        roughnessInputBinding.descriptorCount = 1;
+        roughnessInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        roughnessInputBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(roughnessInputBinding);
+
+        // Binding 6: depth (input attachment)
         VkDescriptorSetLayoutBinding depthInputBinding{};
-        depthInputBinding.binding = 4;
+        depthInputBinding.binding = 6;
         depthInputBinding.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
         depthInputBinding.descriptorCount = 1;
         depthInputBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        // read in lighting.frag
         depthInputBinding.pImmutableSamplers = nullptr;
         set0Bindings.push_back(depthInputBinding);
 
-        // Create set 0 layout using all four bindings
+
+        // Finally create the VkDescriptorSetLayout using all 7 bindings:
         VkDescriptorSetLayoutCreateInfo set0Info{};
         set0Info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
         set0Info.bindingCount = static_cast<uint32_t>(set0Bindings.size());
@@ -1252,37 +1438,47 @@ namespace QVR {
             m_Device.logical(),
             &set0Info,
             nullptr,
-            &m_DescriptorSetLayout_UBO  // This is now the “set 0” layout
-        ) != VK_SUCCESS) {
+            &m_DescriptorSetLayout_UBO   // this is “set 0”
+        ) != VK_SUCCESS)
+        {
             throw std::runtime_error("failed to create descriptor set layout for set 0!");
         }
 
         //
         //Set 1: Material textures
         //
-        VkDescriptorSetLayoutBinding texBinding{};
-        texBinding.binding = 0;
-        texBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        texBinding.descriptorCount = 1; // diffuse
-        texBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        texBinding.pImmutableSamplers = nullptr;
+        std::array<VkDescriptorSetLayoutBinding, 4> bindingsOne{};
 
-        VkDescriptorSetLayoutBinding normalBinding{};
-        normalBinding.binding = 1;
-        normalBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        normalBinding.descriptorCount = 1; 
-        normalBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        normalBinding.pImmutableSamplers = nullptr;
+        // Albedo binding 0
+        bindingsOne[0].binding = 0;
+        bindingsOne[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindingsOne[0].descriptorCount = 1;
+        bindingsOne[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
-        std::array<VkDescriptorSetLayoutBinding, 2> set1Bindings = {
-            texBinding,
-            normalBinding
-        };
+        // Normal binding 1
+        bindingsOne[1].binding = 1;
+        bindingsOne[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindingsOne[1].descriptorCount = 1;
+        bindingsOne[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+        // Metallic binding 2
+        bindingsOne[2].binding = 2;
+        bindingsOne[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindingsOne[2].descriptorCount = 1;
+        bindingsOne[2].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+        // Roughness binding 3
+        bindingsOne[3].binding = 3;
+        bindingsOne[3].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindingsOne[3].descriptorCount = 1;
+        bindingsOne[3].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+
 
         VkDescriptorSetLayoutCreateInfo set1Info{};
         set1Info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        set1Info.bindingCount = static_cast<uint32_t>(set1Bindings.size());
-        set1Info.pBindings = set1Bindings.data();
+        set1Info.bindingCount = static_cast<uint32_t>(bindingsOne.size());
+        set1Info.pBindings = bindingsOne.data();
 
         if (vkCreateDescriptorSetLayout(
             m_Device.logical(),
@@ -1294,7 +1490,7 @@ namespace QVR {
         }
 
 
-        // ──────────── Set 2: Lighting sampler (only if you sample by sampler2D in lighting.frag) ────────────
+        //Set 2: Lighting sampler
 
         VkDescriptorSetLayoutBinding lightingBinding{};
         lightingBinding.binding = 0;

@@ -6,8 +6,11 @@ layout(set = 0, binding = 1) uniform InverseUBO {
     mat4 invProj;
 } invUbo;
 
-layout(input_attachment_index = 0, set = 0, binding = 3) uniform subpassInput gbufferInput;
-layout(input_attachment_index = 1, set = 0, binding = 4) uniform subpassInput depthInput;
+layout(input_attachment_index = 0, set = 0, binding = 2) uniform subpassInput albedoInput;
+layout(input_attachment_index = 1, set = 0, binding = 3) uniform subpassInput gNormal;
+layout(input_attachment_index = 2, set = 0, binding = 4) uniform subpassInput gMetallic;
+layout(input_attachment_index = 3, set = 0, binding = 5) uniform subpassInput gRoughness;
+layout(input_attachment_index = 4, set = 0, binding = 6) uniform subpassInput depthInput;
 
 layout(location = 0) out vec4 outFinalColor;
 
@@ -32,7 +35,7 @@ void main()
 
     vec3 worldPos = reconstructWorldPos(uv, depthN);
 
-    vec4 gbVal = subpassLoad(gbufferInput);
+    vec4 gbVal = subpassLoad(albedoInput);
     vec3 albedo = gbVal.xyz;
 
     // Simple diffuse lighting
@@ -44,5 +47,5 @@ void main()
     vec3 diffuse = diff * lightColor * albedo;
 
     outFinalColor = vec4(diffuse, 1.0);
-    outFinalColor = subpassLoad(gbufferInput);
+    outFinalColor = subpassLoad(albedoInput);
 }

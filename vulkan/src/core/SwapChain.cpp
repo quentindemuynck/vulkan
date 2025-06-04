@@ -25,41 +25,79 @@ namespace QVR {
 
     void SwapChain::cleanup()
     {
-
-
-
+        // 1) Destroy the shared G-Buffer sampler
         vkDestroySampler(m_Device.logical(),
             m_GBufferSampler,
             nullptr);
 
+        // 2) Destroy all framebuffers
         for (auto framebuffer : m_SwapChainFramebuffers) {
             vkDestroyFramebuffer(m_Device.logical(), framebuffer, nullptr);
         }
         m_SwapChainFramebuffers.clear();
 
+        // 3) Destroy swapchain image?views
         for (auto imageView : m_SwapChainImageViews) {
             vkDestroyImageView(m_Device.logical(), imageView, nullptr);
         }
         m_SwapChainImageViews.clear();
-    	
-        for (auto view : m_GBufferImageViews) {
-            vkDestroyImageView(m_Device.logical(), view, nullptr);
-        }
-        for (size_t i = 0; i < m_GBufferImages.size(); ++i) {
-            vkDestroyImage(m_Device.logical(), m_GBufferImages[i], nullptr);
-            vkFreeMemory(m_Device.logical(), m_GBufferMemories[i], nullptr);
-        }
-        m_GBufferImageViews.clear();
-        m_GBufferImages.clear();
-        m_GBufferMemories.clear();
 
+        //
+        // 4) Destroy each of the FOUR G-Buffer attachments:
+        //
+        // Albedo
+        for (size_t i = 0; i < m_GBufferAlbedoImageViews.size(); ++i) {
+            vkDestroyImageView(m_Device.logical(), m_GBufferAlbedoImageViews[i], nullptr);
+        }
+        for (size_t i = 0; i < m_GBufferAlbedoImages.size(); ++i) {
+            vkDestroyImage(m_Device.logical(), m_GBufferAlbedoImages[i], nullptr);
+            vkFreeMemory(m_Device.logical(), m_GBufferAlbedoMemories[i], nullptr);
+        }
+        m_GBufferAlbedoImageViews.clear();
+        m_GBufferAlbedoImages.clear();
+        m_GBufferAlbedoMemories.clear();
+
+        // Normal
+        for (size_t i = 0; i < m_GBufferNormalImageViews.size(); ++i) {
+            vkDestroyImageView(m_Device.logical(), m_GBufferNormalImageViews[i], nullptr);
+        }
+        for (size_t i = 0; i < m_GBufferNormalImages.size(); ++i) {
+            vkDestroyImage(m_Device.logical(), m_GBufferNormalImages[i], nullptr);
+            vkFreeMemory(m_Device.logical(), m_GBufferNormalMemories[i], nullptr);
+        }
+        m_GBufferNormalImageViews.clear();
+        m_GBufferNormalImages.clear();
+        m_GBufferNormalMemories.clear();
+
+        for (size_t i = 0; i < m_GBufferMetallicImageViews.size(); ++i) {
+            vkDestroyImageView(m_Device.logical(), m_GBufferMetallicImageViews[i], nullptr);
+        }
+        for (size_t i = 0; i < m_GBufferMetallicImages.size(); ++i) {
+            vkDestroyImage(m_Device.logical(), m_GBufferMetallicImages[i], nullptr);
+            vkFreeMemory(m_Device.logical(), m_GBufferMetallicMemories[i], nullptr);
+        }
+        m_GBufferMetallicImageViews.clear();
+        m_GBufferMetallicImages.clear();
+        m_GBufferMetallicMemories.clear();
+
+        for (size_t i = 0; i < m_GBufferRoughnessImageViews.size(); ++i) {
+            vkDestroyImageView(m_Device.logical(), m_GBufferRoughnessImageViews[i], nullptr);
+        }
+        for (size_t i = 0; i < m_GBufferRoughnessImages.size(); ++i) {
+            vkDestroyImage(m_Device.logical(), m_GBufferRoughnessImages[i], nullptr);
+            vkFreeMemory(m_Device.logical(), m_GBufferRoughnessMemories[i], nullptr);
+        }
+        m_GBufferRoughnessImageViews.clear();
+        m_GBufferRoughnessImages.clear();
+        m_GBufferRoughnessMemories.clear();
+
+        // 5) Finally, destroy the swapchain itself
         if (m_SwapChain != VK_NULL_HANDLE) {
             vkDestroySwapchainKHR(m_Device.logical(), m_SwapChain, nullptr);
             m_SwapChain = VK_NULL_HANDLE;
         }
-
-
     }
+
 
 
     void SwapChain::setDepthResources(VkImage* depthImage,
@@ -178,15 +216,25 @@ namespace QVR {
     }
 
     void SwapChain::createFramebuffers(VkRenderPass renderPass) {
+        // We should have exactly as many framebuffers as there are swapchain?backbuffers:
         m_SwapChainFramebuffers.resize(m_SwapChainImageViews.size());
 
         for (size_t i = 0; i < m_SwapChainImageViews.size(); i++) {
-            assert(i < m_GBufferImages.size());
+            // Sanity?check: make sure we have allocated all four G?Buffer images for this index:
+            assert(i < m_GBufferAlbedoImageViews.size());
+            assert(i < m_GBufferNormalImageViews.size());
+            assert(i < m_GBufferMetallicImageViews.size());
+            assert(i < m_GBufferRoughnessImageViews.size());
 
-            std::array<VkImageView, 3> attachments = {
-                m_SwapChainImageViews[i], // swapchain normal (index 0)
-                m_GBufferImageViews[i],   // G-Buffer (index 1)
-                *m_pDepthImageView          // depth (index 2)
+            //
+            // Build a 6element VkImageView array in the SAME ORDER as our RenderPass attachments
+            std::array<VkImageView, 6> attachments = {
+                m_SwapChainImageViews[i],            // [0] swapchain color
+                m_GBufferAlbedoImageViews[i],        // [1] G?Buffer: Albedo
+                m_GBufferNormalImageViews[i],        // [2] G?Buffer: Normal
+                m_GBufferMetallicImageViews[i],      // [3] G?Buffer: Metallic
+                m_GBufferRoughnessImageViews[i],     // [4] G?Buffer: Roughness
+                *m_pDepthImageView                   // [5] depth?stencil
             };
 
             VkFramebufferCreateInfo fbInfo{};
@@ -208,6 +256,7 @@ namespace QVR {
             }
         }
     }
+
 
 
 
@@ -256,33 +305,129 @@ namespace QVR {
     }
 
 // Allocate one offscreen normal image + view per swapchain image
-    void SwapChain::createGBufferResources() {
-        size_t count = m_SwapChainImages.size();
-        m_GBufferImages.resize(count);
-        m_GBufferMemories.resize(count);
-        m_GBufferImageViews.resize(count);
+    void SwapChain::createGBufferResources()
+    {
+        // How many swapchain-back buffers do we have?
+        const size_t count = m_SwapChainImages.size();
 
-        for (size_t i = 0; i < count; i++) {
-            // NOTE: Added VK_IMAGE_USAGE_SAMPLED_BIT
+        //
+        // Resize each of our four G-Buffer lists so we can fill them per-swap-image:
+        //
+        m_GBufferAlbedoImages.resize(count);
+        m_GBufferAlbedoMemories.resize(count);
+        m_GBufferAlbedoImageViews.resize(count);
+
+        m_GBufferNormalImages.resize(count);
+        m_GBufferNormalMemories.resize(count);
+        m_GBufferNormalImageViews.resize(count);
+
+        m_GBufferMetallicImages.resize(count);
+        m_GBufferMetallicMemories.resize(count);
+        m_GBufferMetallicImageViews.resize(count);
+
+        m_GBufferRoughnessImages.resize(count);
+        m_GBufferRoughnessMemories.resize(count);
+        m_GBufferRoughnessImageViews.resize(count);
+
+
+        VkFormat gbufferFormat = m_SwapChainImageFormat;
+        VkExtent2D extent = m_SwapChainExtent;
+
+        for (size_t i = 0; i < count; i++)
+        {
+            //
+            // ??????????????????????????????????????????????????????????????????????????
+            // 1) CREATE ALBEDO IMAGE
+            // ??????????????????????????????????????????????????????????????????????????
             m_Device.createImage(
-                m_SwapChainExtent.width,
-                m_SwapChainExtent.height,
-                m_SwapChainImageFormat,
+                extent.width,
+                extent.height,
+                gbufferFormat,
                 VK_IMAGE_TILING_OPTIMAL,
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
-                | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT
-                | VK_IMAGE_USAGE_SAMPLED_BIT,   
+                | VK_IMAGE_USAGE_SAMPLED_BIT
+                | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT,
                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                m_GBufferImages[i],
-                m_GBufferMemories[i]
+                m_GBufferAlbedoImages[i],
+                m_GBufferAlbedoMemories[i]
             );
-            m_GBufferImageViews[i] = m_Device.createImageView(
-                m_GBufferImages[i],
-                m_SwapChainImageFormat,
+            m_GBufferAlbedoImageViews[i] = m_Device.createImageView(
+                m_GBufferAlbedoImages[i],
+                gbufferFormat,
+                VK_IMAGE_ASPECT_COLOR_BIT
+            );
+
+            //
+            // ??????????????????????????????????????????????????????????????????????????
+            // 2) CREATE NORMAL IMAGE
+            // ??????????????????????????????????????????????????????????????????????????
+            m_Device.createImage(
+                extent.width,
+                extent.height,
+                VK_FORMAT_R8G8B8A8_UNORM,
+                VK_IMAGE_TILING_OPTIMAL,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+                | VK_IMAGE_USAGE_SAMPLED_BIT
+                | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                m_GBufferNormalImages[i],
+                m_GBufferNormalMemories[i]
+            );
+            m_GBufferNormalImageViews[i] = m_Device.createImageView(
+                m_GBufferNormalImages[i],
+                VK_FORMAT_R8G8B8A8_UNORM,
+                VK_IMAGE_ASPECT_COLOR_BIT
+            );
+
+            //
+            // ??????????????????????????????????????????????????????????????????????????
+            // 3) CREATE METALLIC IMAGE
+            // ??????????????????????????????????????????????????????????????????????????
+            m_Device.createImage(
+                extent.width,
+                extent.height,
+                gbufferFormat,
+                VK_IMAGE_TILING_OPTIMAL,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+                | VK_IMAGE_USAGE_SAMPLED_BIT
+                | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                m_GBufferMetallicImages[i],
+                m_GBufferMetallicMemories[i]
+            );
+            m_GBufferMetallicImageViews[i] = m_Device.createImageView(
+                m_GBufferMetallicImages[i],
+                gbufferFormat,
+                VK_IMAGE_ASPECT_COLOR_BIT
+            );
+
+            //
+            // ??????????????????????????????????????????????????????????????????????????
+            // 4) CREATE ROUGHNESS IMAGE
+            // ??????????????????????????????????????????????????????????????????????????
+            m_Device.createImage(
+                extent.width,
+                extent.height,
+                gbufferFormat,
+                VK_IMAGE_TILING_OPTIMAL,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+                | VK_IMAGE_USAGE_SAMPLED_BIT
+                | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                m_GBufferRoughnessImages[i],
+                m_GBufferRoughnessMemories[i]
+            );
+            m_GBufferRoughnessImageViews[i] = m_Device.createImageView(
+                m_GBufferRoughnessImages[i],
+                gbufferFormat,
                 VK_IMAGE_ASPECT_COLOR_BIT
             );
         }
 
+        //
+        // ?????????????????????????????????????????????????????????????????????????????
+        // 5) CREATE A SINGLE SAMPLER TO BE SHARED BY ALL FOUR ATTACHMENTS
+        // ?????????????????????????????????????????????????????????????????????????????
         VkSamplerCreateInfo samplerInfo{};
         samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
         samplerInfo.magFilter = VK_FILTER_LINEAR;
@@ -304,7 +449,8 @@ namespace QVR {
             m_Device.logical(),
             &samplerInfo,
             nullptr,
-            &m_GBufferSampler) != VK_SUCCESS)
+            &m_GBufferSampler
+        ) != VK_SUCCESS)
         {
             throw std::runtime_error("failed to create G-Buffer sampler!");
         }

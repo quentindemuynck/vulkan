@@ -8,8 +8,8 @@
 
 namespace QVR {
 
-    Texture::Texture(Device& device)
-        : m_Device(device)
+    Texture::Texture(Device& device, VkFormat format)
+        : m_Device(device), m_Format(format)
     {
     }
 
@@ -47,7 +47,7 @@ namespace QVR {
         createImage(
             static_cast<uint32_t>(texWidth),
             static_cast<uint32_t>(texHeight),
-            VK_FORMAT_R8G8B8A8_SRGB,
+            m_Format,
             m_Image,
             m_Memory
         );
@@ -55,7 +55,7 @@ namespace QVR {
         // 3) Transition & copy
         transitionImageLayout(
             m_Image,
-            VK_FORMAT_R8G8B8A8_SRGB,
+            m_Format,
             VK_IMAGE_LAYOUT_UNDEFINED,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
         );
@@ -67,7 +67,7 @@ namespace QVR {
         );
         transitionImageLayout(
             m_Image,
-            VK_FORMAT_R8G8B8A8_SRGB,
+            m_Format,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );
@@ -139,7 +139,7 @@ namespace QVR {
     {
 		outView = m_Device.createImageView(
 			image,
-			VK_FORMAT_R8G8B8A8_SRGB,
+			m_Format,
 			VK_IMAGE_ASPECT_COLOR_BIT
 		);
     }

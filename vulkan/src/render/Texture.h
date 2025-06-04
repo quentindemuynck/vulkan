@@ -7,7 +7,7 @@
 namespace QVR {
     class Texture {
     public:
-        Texture(Device& device);
+        Texture(Device& device, VkFormat format = VK_FORMAT_R8G8B8A8_SRGB);
         ~Texture();
 
         // Load from disk & upload to GPU
@@ -26,6 +26,8 @@ namespace QVR {
         VkImageView           m_View = VK_NULL_HANDLE;
         VkSampler             m_Sampler = VK_NULL_HANDLE;
         VkDescriptorImageInfo m_Descriptor{};
+
+        VkFormat m_Format;
 
         // Helpers for staging, layout transitions
         void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImage& outImage, VkDeviceMemory& outMemory);

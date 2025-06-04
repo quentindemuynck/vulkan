@@ -34,18 +34,16 @@ namespace QVR {
             VkImageView* depthImageView);
 
 
-    	const std::vector<VkImageView>&getGBufferImageViews() const {
-            return m_GBufferImageViews;
-        }
-
         VkSampler getGBufferSampler() const {
             return m_GBufferSampler;
         }
 
-       const  std::vector<VkImage> &getGbufferImagse() const
-    	{
-            return m_GBufferImages;
-    	}
+        // GBuffer
+        const std::vector<VkImageView>& getGBufferAlbedoImageViews()   const { return m_GBufferAlbedoImageViews; }
+        const std::vector<VkImageView>& getGBufferNormalImageViews()   const { return m_GBufferNormalImageViews; }
+        const std::vector<VkImageView>& getGBufferMetallicImageViews() const { return m_GBufferMetallicImageViews; }
+        const std::vector<VkImageView>& getGBufferRoughnessImageViews()const { return m_GBufferRoughnessImageViews; }
+
 
     private:
         void createSwapChain();
@@ -69,11 +67,22 @@ namespace QVR {
         VkDeviceMemory* m_pDepthImageMemory = nullptr;
         VkImageView* m_pDepthImageView = nullptr;
 
-    	// G-Buffer attachments (one per swapchain image)
-    	std::vector<VkImage>        m_GBufferImages;
-        std::vector<VkDeviceMemory>  m_GBufferMemories;
-        std::vector<VkImageView>     m_GBufferImageViews;
+    	// G-Buffer attachments
+        std::vector<VkImage>       m_GBufferAlbedoImages;
+        std::vector<VkDeviceMemory> m_GBufferAlbedoMemories;
+        std::vector<VkImageView>   m_GBufferAlbedoImageViews;
 
+        std::vector<VkImage>       m_GBufferNormalImages;
+        std::vector<VkDeviceMemory> m_GBufferNormalMemories;
+        std::vector<VkImageView>   m_GBufferNormalImageViews;
+
+        std::vector<VkImage>       m_GBufferMetallicImages;
+        std::vector<VkDeviceMemory> m_GBufferMetallicMemories;
+        std::vector<VkImageView>   m_GBufferMetallicImageViews;
+
+        std::vector<VkImage>       m_GBufferRoughnessImages;
+        std::vector<VkDeviceMemory> m_GBufferRoughnessMemories;
+        std::vector<VkImageView>   m_GBufferRoughnessImageViews;
         VkSampler m_GBufferSampler;
         
         void createGBufferResources(); // Helper to create G-Buffer resource
