@@ -81,7 +81,7 @@ void VulkanAppl::loadAssets() {
         return;
     }
     m_Models.push_back(sponzaModel);
-    m_Models.at(0)->scale(glm::vec3{ 0.005,0.005,0.005 });
+    //m_Models.at(0)->scale(glm::vec3{ 0.008,0.008,0.008 });
 }
 
 void VulkanAppl::initVulkan() {

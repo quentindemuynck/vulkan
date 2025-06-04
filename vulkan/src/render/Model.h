@@ -6,6 +6,7 @@
 #include <tiny_obj_loader.h>
 #include "Mesh.h"
 #include "Material.h"
+#include "assimp/matrix4x4.h"
 #include "glm/gtx/string_cast.hpp"
 
 struct aiScene;
@@ -64,7 +65,7 @@ namespace QVR {
             const tinyobj::attrib_t& attrib,
             const std::vector<tinyobj::shape_t>& shapes);
 
-        void processMesh(aiMesh* mesh, const aiScene* scenePtr);
+        void processMesh(aiMesh* mesh, const aiScene* scenePtr, const aiMatrix4x4& parentTransform);
     };
 
 } // namespace QVR

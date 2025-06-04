@@ -77,49 +77,64 @@ namespace QVR {
         m_Meshes.clear();
         m_MeshMaterials.clear();
 
-        // Recursively process the node graph
-        std::function<void(aiNode*, const aiScene*)> processNode;
-        processNode = [&](aiNode* node, const aiScene* scenePtr) {
+        std::function<void(aiNode*, const aiScene*, const aiMatrix4x4&)> processNode;
+        processNode = [&](aiNode* node, const aiScene* scenePtr, const aiMatrix4x4& parentTransform) {
+            // Combine this node's local transform with its parent
+            aiMatrix4x4 globalTransform = parentTransform * node->mTransformation;
+
+            // If this node has meshes, process each one with globalTransform
             for (unsigned int i = 0; i < node->mNumMeshes; ++i) {
                 aiMesh* mesh = scenePtr->mMeshes[node->mMeshes[i]];
-                processMesh(mesh, scenePtr);
+                processMesh(mesh, scenePtr, globalTransform);
             }
+
+            // Recurse for each child, passing down globalTransform as the new “parent”
             for (unsigned int c = 0; c < node->mNumChildren; ++c) {
-                processNode(node->mChildren[c], scenePtr);
+                processNode(node->mChildren[c], scenePtr, globalTransform);
             }
             };
 
-        processNode(scene->mRootNode, scene);
+        // Start recursion with the identity matrix
+        aiMatrix4x4 identity; 
+        processNode(scene->mRootNode, scene, identity);
     }
 
-    void Model::processMesh(aiMesh* mesh, const aiScene* scenePtr) {
-        // Extract all the vertex data exactly as before:
+    void Model::processMesh(aiMesh* mesh,
+        const aiScene* scenePtr,
+        const aiMatrix4x4& accumulatedTransform)
+    {
         std::vector<Vertex>   vertices;
         std::vector<uint32_t> indices;
         vertices.reserve(mesh->mNumVertices);
         indices.reserve(mesh->mNumFaces * 3);
 
+
         for (unsigned int v = 0; v < mesh->mNumVertices; ++v) {
             Vertex vert{};
 
-            // Position
-            aiVector3D aiPos = mesh->mVertices[v];
+            // Apply the full, recursive transform chain:
+            aiVector3D aiPos = accumulatedTransform * mesh->mVertices[v];
             vert.pos = { aiPos.x, aiPos.y, aiPos.z };
 
-            // Normal
+       
             if (mesh->HasNormals()) {
-                aiVector3D aiN = mesh->mNormals[v];
+                aiMatrix3x3 normalMat = aiMatrix3x3(accumulatedTransform);
+                normalMat = normalMat.Inverse().Transpose();
+                aiVector3D aiN = normalMat * mesh->mNormals[v];
+                aiN.Normalize();
                 vert.normal = { aiN.x, aiN.y, aiN.z };
             }
             else {
                 vert.normal = { 0.0f, 0.0f, 0.0f };
             }
 
-            // Tangent / Bitangent
+            // Tangent/bitangent
             if (mesh->HasTangentsAndBitangents()) {
-                aiVector3D aiT = mesh->mTangents[v];
-                aiVector3D aiBT = mesh->mBitangents[v];
-                vert.tangent = { aiT.x,  aiT.y,  aiT.z };
+                aiMatrix3x3 normalMat = aiMatrix3x3(accumulatedTransform);
+                normalMat = normalMat.Inverse().Transpose();
+                aiVector3D aiT = normalMat * mesh->mTangents[v];
+                aiVector3D aiBT = normalMat * mesh->mBitangents[v];
+                vert.tangent = { aiT.x, aiT.y, aiT.z };
                 vert.bitangent = { aiBT.x, aiBT.y, aiBT.z };
             }
             else {
@@ -127,7 +142,7 @@ namespace QVR {
                 vert.bitangent = { 0.0f, 0.0f, 0.0f };
             }
 
-            // UV
+            // UVs are not transformed by the node hierarchy
             if (mesh->mTextureCoords[0]) {
                 aiVector3D aiUV = mesh->mTextureCoords[0][v];
                 vert.texCoord = { aiUV.x, 1.0f - aiUV.y };
