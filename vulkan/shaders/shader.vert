@@ -29,9 +29,10 @@ void main() {
 
     mat3 normalMatrix = transpose(inverse(mat3(pc.model)));
 
-    worldTangent   = normalize(normalMatrix * inTangent);
-    worldBitangent = normalize(normalMatrix * inBitangent);
-    worldNormal    = normalize(normalMatrix * inNormal);
+worldTangent   = normalize(normalMatrix * inTangent);
+worldBitangent = normalize(normalMatrix * inBitangent);
+worldNormal    = normalize(normalMatrix * inNormal);
+
 
     fragUV = inUV;
 

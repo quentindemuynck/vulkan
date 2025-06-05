@@ -85,31 +85,60 @@ void VulkanAppl::loadAssets() {
     m_Models.push_back(sponzaModel);
     //m_Models.at(0)->scale(glm::vec3{ 0.008,0.008,0.008 });
 
-    // 1) Directional light:
-    Light dirLight{};
-    dirLight.type = LightType::Directional;
-    dirLight.color = glm::vec4(1.0f, 1.0f, 1.0f, 0.0);
-    dirLight.direction = glm::normalize(glm::vec4(0.577f, -0.577f, -0.577f, 0.0));
-    dirLight.illuminance = 3.0f;    
+   // Directional Sunlight
+    Light sun{};
+    sun.type = LightType::Directional;
+    sun.color = glm::vec4(1.0f);  // white sunlight
+    sun.direction = glm::normalize(glm::vec4(-0.3f, -1.0f, -0.2f, 0.0f)); // soft diagonal sun
+    sun.illuminance = 0.50f; // stronger for outdoor look
+    sun.position = glm::vec4(0.0f); // unused
+    sun.intensity = 0.0f;
+    sun.range = 0.0f;
+    m_Renderer->addLight(sun);
+    
+    // Ambient fill light (simulated with a very weak directional light)
+    Light ambient{};
+    ambient.type = LightType::Directional;
+    ambient.color = glm::vec4(0.3f, 0.3f, 0.4f, 0.0f); // cool ambient tint
+    ambient.direction = glm::normalize(glm::vec4(0.0f, -1.0f, 0.0f, 0.0f));
+    ambient.illuminance = 1.0f;
+    ambient.position = glm::vec4(0.0f);
+    ambient.intensity = 0.0f;
+    ambient.range = 0.0f;
+    m_Renderer->addLight(ambient);
 
-    dirLight.position = glm::vec4(0.0f);
-    dirLight.intensity = 0.0f;
-    dirLight.range = 0.0f;
+    Light lionLight{};
+    lionLight.type = LightType::Point;
+    lionLight.color = glm::vec4(0.2f, 1.0f, 0.2f, 0.0f); // vivid green
+    lionLight.position = glm::vec4(-9.08653, 2.30978, -0.223263, 0.0f); // approximate lion position — adjust as needed
+    lionLight.intensity = 500.0f; // strong
+    lionLight.range = 5.f; // localized effect
+    lionLight.direction = glm::vec4(0.0f); // not used for point light
+    lionLight.illuminance = 0.0f;
+    m_Renderer->addLight(lionLight);
 
-    m_Renderer->addLight(dirLight);
+    // Point light inside arch
+    Light innerLight{};
+    innerLight.type = LightType::Point;
+    innerLight.color = glm::vec4(1.0f, 0.9f, 0.7f, 0.0f); // warm indoor light
+    innerLight.position = glm::vec4(0.0f, 3.5f, 0.0f, 0.0f); // middle hall area
+    innerLight.intensity = 20.0f;
+    innerLight.range = 4.0f;
+    innerLight.direction = glm::vec4(0.0f); // not used
+    innerLight.illuminance = 0.0f;
+    m_Renderer->addLight(innerLight);
 
-    // 2) Point light:
-    Light pointLight{};
-    pointLight.type = LightType::Point;
-    pointLight.color = glm::vec4(1.0f, 0.8f, 0.6f, 0.0);
-    pointLight.position = glm::vec4(0.0f, 2.0f, 0.0f, 0.0); // world-space
-    pointLight.intensity = 50.0f;   // brightness
-    pointLight.range = 10.0f;   // max distance
+    // Point light near side columns
+    Light columnLight{};
+    columnLight.type = LightType::Point;
+    columnLight.color = glm::vec4(1.0f, 0.6f, 0.4f, 0.0f);
+    columnLight.position = glm::vec4(-5.0f, 2.0f, 3.0f, 0.0f);
+    columnLight.intensity = 20.0f;
+    columnLight.range = 4.0f;
+    columnLight.direction = glm::vec4(0.0f);
+    columnLight.illuminance = 0.0f;
+    m_Renderer->addLight(columnLight);
 
-    pointLight.direction = glm::vec4(0.0f);
-    pointLight.illuminance = 0.0f;
-
-    m_Renderer->addLight(pointLight);
 }
 
 void VulkanAppl::initVulkan() {

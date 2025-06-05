@@ -134,6 +134,9 @@ namespace QVR {
                 normalMat = normalMat.Inverse().Transpose();
                 aiVector3D aiT = normalMat * mesh->mTangents[v];
                 aiVector3D aiBT = normalMat * mesh->mBitangents[v];
+
+                aiT.Normalize();
+                aiBT.Normalize();
                 vert.tangent = { aiT.x, aiT.y, aiT.z };
                 vert.bitangent = { aiBT.x, aiBT.y, aiBT.z };
             }

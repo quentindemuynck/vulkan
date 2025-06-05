@@ -88,10 +88,17 @@ namespace QVR {
             m_DepthPrepassPipeline = VK_NULL_HANDLE;
         }
 
+        if (m_BlittingPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(m_Device.logical(), m_BlittingPipeline, nullptr);
+            m_BlittingPipeline = VK_NULL_HANDLE;
+        }
+
         if (m_PipelineLayout != VK_NULL_HANDLE) {
             vkDestroyPipelineLayout(m_Device.logical(), m_PipelineLayout, nullptr);
             m_PipelineLayout = VK_NULL_HANDLE;
         }
+
+       
 
         // 3) Render pass
         if (m_RenderPass != VK_NULL_HANDLE) {
@@ -477,33 +484,52 @@ namespace QVR {
         
         VkPipelineColorBlendAttachmentState lightBlend{};
         lightBlend.colorWriteMask =
-            VK_COLOR_COMPONENT_R_BIT
-            | VK_COLOR_COMPONENT_G_BIT
-            | VK_COLOR_COMPONENT_B_BIT
-            | VK_COLOR_COMPONENT_A_BIT;
+            VK_COLOR_COMPONENT_R_BIT |
+            VK_COLOR_COMPONENT_G_BIT |
+            VK_COLOR_COMPONENT_B_BIT |
+            VK_COLOR_COMPONENT_A_BIT;
         lightBlend.blendEnable = VK_FALSE;
         std::vector<VkPipelineColorBlendAttachmentState> lightingBlends(1, lightBlend);
 
-        // Since this is a fullscreen‐quad pipeline, pass empty vertex/input lists:
-        std::vector<VkVertexInputBindingDescription>    emptyBindings;
-        std::vector<VkVertexInputAttributeDescription>  emptyAttributes;
+        std::vector<VkVertexInputBindingDescription> emptyBindings;
+        std::vector<VkVertexInputAttributeDescription> emptyAttributes;
 
         std::cout << "About to create Lighting pipeline (index 2)\n";
         m_LightingPipeline = createGeneralPipeline(
-            "shaders/fullscreen.vert.spv", 
-            "shaders/lighting.frag.spv",   
+            "shaders/lighting.vert.spv",     // NEW lighting vertex shader
+            "shaders/lighting.frag.spv",     // existing lighting fragment shader
             m_PipelineLayout,
             m_RenderPass,
-            2,                  
-            false,               
-            /*enableDepthTest=*/  false,
-            /*enableDepthWrite=*/ false,
+            2,
+            false,
+            false,
+            false,
             lightingBlends,
-            emptyBindings,      
+            emptyBindings,
             emptyAttributes,
             false
         );
-        std::cout << " Done Lighting pipeline\n";
+        std::cout << "Done Lighting pipeline\n";
+
+        //
+        // 4) BLITTING PASS (Subpass 3)
+        //
+        std::cout << "About to create Blitting pipeline (index 3)\n";
+        m_BlittingPipeline = createGeneralPipeline(
+            "shaders/fullscreen.vert.spv",   // reuse fullscreen quad shader
+            "shaders/blit.frag.spv",         // NEW fragment shader for post-processing or blit
+            m_PipelineLayout,
+            m_RenderPass,
+            3,
+            false,
+            false,
+            false,
+            lightingBlends,                  // same blend state as lighting
+            emptyBindings,
+            emptyAttributes,
+            false
+        );
+        std::cout << "Done Blitting pipeline\n";
     }
 
 
@@ -715,7 +741,7 @@ namespace QVR {
     void Renderer::createDescriptorPool()
     {
 
-        std::array<VkDescriptorPoolSize, 7> poolSizes{};
+        std::array<VkDescriptorPoolSize, 8> poolSizes{};
 
         // 1) camera UBO (binding 0)
         poolSizes[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -743,6 +769,9 @@ namespace QVR {
 
         poolSizes[6].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         poolSizes[6].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+
+        poolSizes[7].type = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+        poolSizes[7].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 
         VkDescriptorPoolCreateInfo poolInfo{};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -914,7 +943,7 @@ namespace QVR {
             VkDescriptorBufferInfo lightCountInfo{};
             lightCountInfo.buffer = m_LightCountUBOs[i];
             lightCountInfo.offset = 0;
-            lightCountInfo.range = sizeof(int);  // std140 block gets padded to 16 bytes internally
+            lightCountInfo.range = sizeof(int);  
 
             VkWriteDescriptorSet lightCountWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
             lightCountWrite.dstSet = m_DescriptorSets_UBO[i]; // still set 0
@@ -939,6 +968,21 @@ namespace QVR {
             lightSSBOWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             lightSSBOWrite.descriptorCount = 1;
             lightSSBOWrite.pBufferInfo = &lightSSBOInfo;
+
+
+            VkDescriptorImageInfo hdrInfo{};
+            hdrInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            hdrInfo.imageView = m_SwapChain.getHDRImageViews()[i]; // Replace with your actual HDR getter
+            hdrInfo.sampler = VK_NULL_HANDLE;
+
+            VkWriteDescriptorSet hdrWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            hdrWrite.dstSet = m_DescriptorSets_UBO[i];
+            hdrWrite.dstBinding = 9;  // binding 6 for HDR
+            hdrWrite.dstArrayElement = 0;
+            hdrWrite.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;
+            hdrWrite.descriptorCount = 1;
+            hdrWrite.pImageInfo = &hdrInfo;
+
 
             // Now do one more vkUpdateDescriptorSets on these two writes:
             std::array<VkWriteDescriptorSet, 2> lightWrites = {
@@ -978,6 +1022,15 @@ namespace QVR {
                 0,
                 nullptr
             );
+
+            vkUpdateDescriptorSets(
+                m_Device.logical(),
+                1,
+                &hdrWrite,
+                0,
+                nullptr
+            );
+
         }
     }
 
@@ -1131,13 +1184,14 @@ namespace QVR {
 
 
         // We have 3 clear values (swapchain normal, G-buffer normal, depth)
-        std::array<VkClearValue, 6> clearValues{};
+        std::array<VkClearValue, 7> clearValues{};
         clearValues[0].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // swapchain
         clearValues[1].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
         clearValues[2].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
         clearValues[3].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
         clearValues[4].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
-        clearValues[5].depthStencil = { 1.0f, 0 };                    // depth
+        clearValues[5].depthStencil = { 1.0f, 0 };   // depth
+        clearValues[6].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // G-buffer
         renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
         renderPassInfo.pClearValues = clearValues.data();
 
@@ -1207,6 +1261,27 @@ namespace QVR {
             commandBuffer,
             VK_PIPELINE_BIND_POINT_GRAPHICS,
             m_LightingPipeline
+        );
+
+        vkCmdBindDescriptorSets(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_PipelineLayout,
+            /*firstSet=*/ 0,
+            /*descriptorSetCount=*/ 1,
+            &m_DescriptorSets_UBO[imageIndex],
+            /*dynamicOffsetCount=*/ 0,
+            nullptr
+        );
+
+        vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+
+        vkCmdNextSubpass(commandBuffer, VK_SUBPASS_CONTENTS_INLINE);
+
+        vkCmdBindPipeline(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            m_BlittingPipeline
         );
 
         vkCmdBindDescriptorSets(
@@ -1332,17 +1407,25 @@ namespace QVR {
 
         depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 
+        VkAttachmentDescription hdrAttachment{};
+        hdrAttachment.format = VK_FORMAT_R16G16B16A16_SFLOAT;
+        hdrAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+        hdrAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        hdrAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        hdrAttachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
         //
         // 4) Put all three attachments into one array, in this exact order:
         //    [0] = swapchain normal, [1] = G‐Buffer, [2] = depth
         //
-        std::array<VkAttachmentDescription, 6> attachments = {
+        std::array<VkAttachmentDescription, 7> attachments = {
         	swapchainColorAttachment,   // index 0: final output
 			gbufferAttachment,           // index 1: store diffuse (RGBA8)
         	gnormalsAttachment,           // index 2: store normals (RGBA16 or RGBA8)
             gmetalnessAttachment,         // index 3: store metalness (R8)
             grougnessAttachment,        // index 4: store roughness (R8)
-			depthAttachment             // index 5: depth (D32)
+			depthAttachment,             // index 5: depth (D32)
+            hdrAttachment
         };
 
         ////////////////
@@ -1388,13 +1471,20 @@ namespace QVR {
         depthInputRef.attachment = 5;                      // depth is attachment index 2
         depthInputRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 
+        VkAttachmentReference hdrInputRef{};
+        hdrInputRef.attachment = 6;
+        hdrInputRef.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+        VkAttachmentReference hdrColorRef{};
+        hdrColorRef.attachment = 6; // index of swapchainColorAttachment
+        hdrColorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
         ////////////////
         //Subpasses 
         ////////////////
 
         // DESCRIPTIONS
-        std::array<VkSubpassDescription, 3> subpasses{};
+        std::array<VkSubpassDescription, 4> subpasses{};
 
         // Subpass 0: Depth‐only pre-pass
         subpasses[0].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
@@ -1421,13 +1511,22 @@ namespace QVR {
         // Subpass 2: Lighting pass
         subpasses[2].pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 
-        // Bind normal output to swapchain
+        // Bind normal output 
         subpasses[2].colorAttachmentCount = 1;
-        subpasses[2].pColorAttachments = &swapchainColorRef;
+        subpasses[2].pColorAttachments = &hdrColorRef;
 
         // No depth‐write here
         subpasses[2].pDepthStencilAttachment = nullptr;
 
+        //Subpass 3 
+        subpasses[3].colorAttachmentCount = 1;
+        subpasses[3].pColorAttachments = &swapchainColorRef;
+        subpasses[3].pDepthStencilAttachment = nullptr;
+        subpasses[3].inputAttachmentCount = 1;
+        subpasses[3].pInputAttachments = &hdrInputRef;
+
+        // No depth‐write here
+        subpasses[3].pDepthStencilAttachment = nullptr;
 
         std::array<VkAttachmentReference, 5> subpass2Inputs = {
            
@@ -1446,7 +1545,7 @@ namespace QVR {
 
 
         //SUBPASS DEPENDENCIES
-        std::array<VkSubpassDependency, 3> dependencies{};
+        std::array<VkSubpassDependency, 4> dependencies{};
 
         // Subpass 0 to Subpass 1:  
         dependencies[0].srcSubpass = 0;
@@ -1473,6 +1572,15 @@ namespace QVR {
         dependencies[2].srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
         dependencies[2].dstAccessMask = VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
         dependencies[2].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+
+        // Subpass 2 to Subpass 3
+        dependencies[3].srcSubpass = 2;
+        dependencies[3].dstSubpass = 3;
+        dependencies[3].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        dependencies[3].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dependencies[3].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        dependencies[3].dstAccessMask = VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
+        dependencies[3].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
 
 
 
@@ -1579,6 +1687,13 @@ namespace QVR {
         lightSSBOBinding.pImmutableSamplers = nullptr;
         set0Bindings.push_back(lightSSBOBinding);
 
+        VkDescriptorSetLayoutBinding hdr{};
+        hdr.binding = 9;                                // must match GLSL 'binding = 8'
+        hdr.descriptorType = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT; // SSBO
+        hdr.descriptorCount = 1;                                // one array of Light
+        hdr.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;     // only in fragment shader
+        hdr.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(hdr);
 
         // Finally create the VkDescriptorSetLayout using all 7 bindings:
         VkDescriptorSetLayoutCreateInfo set0Info{};

@@ -38,11 +38,18 @@ namespace QVR {
             return m_GBufferSampler;
         }
 
+        VkSampler getHDRSampler()
+        {
+            return m_HDRSampler;
+        }
+
         // GBuffer
         const std::vector<VkImageView>& getGBufferAlbedoImageViews()   const { return m_GBufferAlbedoImageViews; }
         const std::vector<VkImageView>& getGBufferNormalImageViews()   const { return m_GBufferNormalImageViews; }
         const std::vector<VkImageView>& getGBufferMetallicImageViews() const { return m_GBufferMetallicImageViews; }
         const std::vector<VkImageView>& getGBufferRoughnessImageViews()const { return m_GBufferRoughnessImageViews; }
+        const std::vector<VkImageView>& getHDRImageViews()const { return m_HDRImageViews; }
+
 
 
     private:
@@ -84,9 +91,15 @@ namespace QVR {
         std::vector<VkDeviceMemory> m_GBufferRoughnessMemories;
         std::vector<VkImageView>   m_GBufferRoughnessImageViews;
         VkSampler m_GBufferSampler;
+
+        std::vector<VkImage>       m_HDRImages;
+        std::vector<VkDeviceMemory> m_HDRImageMemories;
+        std::vector<VkImageView>    m_HDRImageViews;
+
+        VkSampler m_HDRSampler;
         
         void createGBufferResources(); // Helper to create G-Buffer resource
-
+        void createHDRResources();
         std::function<void()>       m_depthRecreateCallback;
     };
 

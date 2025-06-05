@@ -58,6 +58,8 @@ namespace QVR {
             ProcessKeyboard(Camera_Movement::LEFT, dt);
         if (glfwGetKey(win, GLFW_KEY_RIGHT) == GLFW_PRESS)
             ProcessKeyboard(Camera_Movement::RIGHT, dt);
+        if (glfwGetKey(win, GLFW_KEY_W) == GLFW_PRESS)
+            std::cout << "CameraPos: " << m_Position.x << "," << m_Position.y << "," << m_Position.z << std::endl;
     }
 
     void Camera::MouseCallback(GLFWwindow* window, double xpos, double ypos) {

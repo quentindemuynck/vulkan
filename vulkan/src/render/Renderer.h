@@ -117,6 +117,7 @@ namespace QVR {
         VkPipeline m_LightingPipeline{ VK_NULL_HANDLE };
         VkPipeline m_GbufferPipeline{ VK_NULL_HANDLE };
         VkPipeline m_DepthPrepassPipeline{ VK_NULL_HANDLE };
+        VkPipeline m_BlittingPipeline{ VK_NULL_HANDLE };
 
 
         std::vector<VkBuffer>       m_LightCountUBOs;

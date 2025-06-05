@@ -190,7 +190,7 @@ void main()
             Ldir = normalize(toLight);
 
             // Inverse-square attenuation:
-            float attenuation = 1.0 / (dist * dist);
+            float attenuation = 1.0 / (dist * dist + 1.0); // smoother falloff
             radiance = L.color.xyz * L.intensity * attenuation;
         }
 
@@ -223,11 +223,5 @@ void main()
         Lo += (kD * diffuse + specular) * radiance * NdotL;
     }
 
-    // 20) Tone-map
-
-    vec3 color = Lo;
-    color = color / (color + vec3(1.0));
-    color = pow(color, vec3(1.0 / 2.2));
-
-    outFinalColor = vec4(color, 1.0);
+    outFinalColor = vec4(Lo, 1.0);
 }
