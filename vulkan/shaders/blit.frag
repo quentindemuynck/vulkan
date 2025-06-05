@@ -20,7 +20,7 @@ float CalculateEV100FromAverageLuminance(in float averageLuminance)
     return log2((averageLuminance * 100.0f) / K);
 }
 
-#define INDOOR
+#define SUNNY_16
 #ifdef SUNNY_16
     float aperture = 5.5f;
     float ISO = 100.0f;

@@ -85,34 +85,33 @@ void VulkanAppl::loadAssets() {
     m_Models.push_back(sponzaModel);
     //m_Models.at(0)->scale(glm::vec3{ 0.008,0.008,0.008 });
 
-   // Directional Sunlight
-    Light sun{};
-    sun.type = LightType::Directional;
-    sun.color = glm::vec4(1.0f);  // white sunlight
-    sun.direction = glm::normalize(glm::vec4(-0.3f, -1.0f, -0.2f, 0.0f)); // soft diagonal sun
-    sun.illuminance = 0.50f; // stronger for outdoor look
-    sun.position = glm::vec4(0.0f); // unused
-    sun.intensity = 0.0f;
-    sun.range = 0.0f;
-    m_Renderer->addLight(sun);
-    
-    // Ambient fill light (simulated with a very weak directional light)
-    Light ambient{};
-    ambient.type = LightType::Directional;
-    ambient.color = glm::vec4(0.3f, 0.3f, 0.4f, 0.0f); // cool ambient tint
-    ambient.direction = glm::normalize(glm::vec4(0.0f, -1.0f, 0.0f, 0.0f));
-    ambient.illuminance = 1.0f;
-    ambient.position = glm::vec4(0.0f);
-    ambient.intensity = 0.0f;
-    ambient.range = 0.0f;
-    m_Renderer->addLight(ambient);
+   Light sun{};
+   sun.type = LightType::Directional;
+   sun.color = glm::vec4(1.0f);  // white sunlight
+   sun.direction = glm::normalize(glm::vec4(-0.3f, -1.0f, -0.2f, 0.0f)); // soft diagonal sun
+   sun.illuminance = 0.12f; // stronger for outdoor look
+   sun.position = glm::vec4(0.0f); // unused
+   sun.intensity = 0.0f;
+   sun.range = 0.0f;
+   m_Renderer->addLight(sun);
+   // 
+   // // Ambient fill light (simulated with a very weak directional light)
+   // Light ambient{};
+   // ambient.type = LightType::Directional;
+   // ambient.color = glm::vec4(0.3f, 0.3f, 0.4f, 0.0f); // cool ambient tint
+   // ambient.direction = glm::normalize(glm::vec4(0.0f, -1.0f, 0.0f, 0.0f));
+   // ambient.illuminance = 0.1f;
+   // ambient.position = glm::vec4(0.0f);
+   // ambient.intensity = 0.0f;
+   // ambient.range = 0.0f;
+   // m_Renderer->addLight(ambient);
 
     Light lionLight{};
     lionLight.type = LightType::Point;
     lionLight.color = glm::vec4(0.2f, 1.0f, 0.2f, 0.0f); // vivid green
-    lionLight.position = glm::vec4(-7.19477, 1.68446, -0.622794, 0.0f); 
-    lionLight.intensity = 2000.0f; // strong
-    lionLight.range = 2.f; // localized effect
+    lionLight.position = glm::vec4(-10.1411, 2.40254, -0.712774, 0.0f);
+    lionLight.intensity = 800.0f; // strong
+    lionLight.range = 3.f; // localized effect
     lionLight.direction = glm::vec4(0.0f); // not used for point light
     lionLight.illuminance = 0.0f;
     m_Renderer->addLight(lionLight);
@@ -121,8 +120,8 @@ void VulkanAppl::loadAssets() {
     randomLight.type = LightType::Point;
     randomLight.color = glm::vec4(0.9f, 0.5f, 0.2f, 0.0f); // vivid green
     randomLight.position = glm::vec4(0.450647, 1.52719, -0.132459, 0.0f); 
-    randomLight.intensity = 500.0f; // strong
-    randomLight.range = 4.f; // localized effect
+    randomLight.intensity = 200.0f; // strong
+    randomLight.range = 20.f; // localized effect
     randomLight.direction = glm::vec4(0.0f); // not used for point light
     randomLight.illuminance = 0.0f;
     m_Renderer->addLight(randomLight);

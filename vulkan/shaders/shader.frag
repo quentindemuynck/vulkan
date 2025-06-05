@@ -26,7 +26,7 @@ void main() {
     vec4 R = texture(roughnessTexture,fragUV);
     
     // Reconstruct the world-space normal from the tangent-space normal map:
-    vec3 n_tangent = Nsample.xyz * 2.0 - 1.0;
+    vec3 n_tangent = Nsample.xyz;
     //   
     mat3 TBN = mat3(
         normalize(worldTangent),

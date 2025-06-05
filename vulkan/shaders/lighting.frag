@@ -130,7 +130,7 @@ void main()
     vec3 worldPos = reconstructWorldPos(depthN, ivec2(gl_FragCoord.xy), screenSize, invUbo.invProj, invUbo.invView);
 
 
-    // 10) Sample albedo
+    //Sample albedo
 
     vec3 albedo = subpassLoad(albedoInput).rgb;
 
@@ -140,7 +140,7 @@ void main()
     vec3 N_world  = normalize(mat3(invUbo.invView) * N_eye);
 
 
-    // 12) Sample metallic & roughness
+    // Sample metallic & roughness
 
     float roughness = subpassLoad(gRoughness).g;
     float metallic  = subpassLoad(gMetallic).b;
@@ -153,7 +153,7 @@ void main()
     vec3  F0    = vec3(0.04);           
     F0 = mix(F0, albedo, metallic);    
 
-    // 14) Accumulate lighting here
+    // Accumulate lighting here
     vec3 Lo = vec3(0.0);
 
     for (int i = 0; i < uNumLights; ++i)
@@ -162,7 +162,7 @@ void main()
         vec3  Ldir;         
         vec3  radiance;     
 
-        // 15) Choose between directional vs point
+
         if (L.type == LIGHT_TYPE_DIRECTIONAL)
         {
             Ldir     = normalize(-L.direction.xyz);
@@ -173,6 +173,7 @@ void main()
         vec3 toLight = L.position.xyz - worldPos;
         float dist = length(toLight);
         float attenuation = 1.0 - clamp(dist / L.range, 0.0, 1.0);
+        attenuation *= attenuation;
 
         radiance = L.color.rgb * L.intensity * attenuation;
 
@@ -182,9 +183,6 @@ void main()
         if (NdotL <= 0.0)
             continue;
 
-
-
-        // Compute half-vector, microfacet BRDF terms
 
         vec3 H = normalize(V + Ldir);
         float NDF = DistributionGGX(N_world, H, roughness);

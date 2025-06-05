@@ -839,7 +839,7 @@ namespace QVR {
             );
 
             //
-            // 2b) Inverse UBO → binding 1
+            // 2b) Inverse UBO binding 1
             //
             VkDescriptorBufferInfo invBufInfo{};
             invBufInfo.buffer = m_InverseUniformBuffers[i];
@@ -861,7 +861,7 @@ namespace QVR {
             );
 
             //
-            // 2c) G-buffer albedo → binding 2
+            // 2c) G-buffer albedo binding 2
             //
             VkDescriptorImageInfo albedoInfo{};
             albedoInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -877,7 +877,7 @@ namespace QVR {
             albedoWrite.pImageInfo = &albedoInfo;
 
             //
-            // 2d) G-buffer normal → binding 3
+            // 2d) G-buffer normal binding 3
             //
             VkDescriptorImageInfo normalInfo{};
             normalInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -893,7 +893,7 @@ namespace QVR {
             normalWrite.pImageInfo = &normalInfo;
 
             //
-            // 2e) G-buffer metallic → binding 4
+            // 2e) G-buffer metallic binding 4
             //
             VkDescriptorImageInfo metallicInfo{};
             metallicInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -909,7 +909,7 @@ namespace QVR {
             metallicWrite.pImageInfo = &metallicInfo;
 
             //
-            // 2f) G-buffer roughness → binding 5
+            // 2f) G-buffer roughness binding 5
             //
             VkDescriptorImageInfo roughnessInfo{};
             roughnessInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -925,7 +925,7 @@ namespace QVR {
             roughnessWrite.pImageInfo = &roughnessInfo;
 
             //
-            // 2g) Depth → binding 6
+            // 2g) Depth binding 6
             //
             VkDescriptorImageInfo depthInfo{};
             depthInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
@@ -954,7 +954,7 @@ namespace QVR {
             lightCountWrite.pBufferInfo = &lightCountInfo;
 
             //
-            // 2i) LightBuffer SSBO → binding 8 (set 0)
+            // 2i) LightBuffer SSBO binding 8 (set 0)
             //
             VkDescriptorBufferInfo lightSSBOInfo{};
             lightSSBOInfo.buffer = m_LightSSBO;
