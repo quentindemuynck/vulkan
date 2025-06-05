@@ -66,13 +66,16 @@ layout(location = 0) out vec4 outFinalColor;
 //
 const float PI = 3.14159265359;
 
-// Reconstruct world-space position from screen UV + normalized depth:
-vec3 reconstructWorldPos(vec2 uv, float depthN)
-{
-    vec4 clipPos = vec4(uv * 2.0 - 1.0, depthN * 2.0 - 1.0, 1.0);
-    vec4 viewPos = invUbo.invProj * clipPos;
+vec3 reconstructWorldPos(in float depth, in ivec2 fragcoords, in ivec2 resolution, in mat4 invProj, in mat4 invView) {
+    vec2 ndc = vec2(
+        (float(fragcoords.x) / resolution.x) * 2.0f - 1.0f,
+        (float(fragcoords.y) / resolution.y) * 2.0f - 1.0f);
+    const vec4 clipPos = vec4(ndc, depth, 1.0f);
+
+    vec4 viewPos = invProj * clipPos;
     viewPos /= viewPos.w;
-    vec4 worldPos = invUbo.invView * viewPos;
+
+    vec4 worldPos = invView * viewPos;
     return worldPos.xyz;
 }
 
@@ -125,13 +128,13 @@ void main()
     
     // 8) Compute screen UV (using actual framebuffer size)
 
-    vec2 screenSize = vec2(800.0, 600.0);
+    ivec2 screenSize = ivec2(800.0, 600.0);
     vec2 uv = gl_FragCoord.xy / screenSize;
 
 
     // 9) Load depth 
     float depthN = subpassLoad(depthInput).r;
-    vec3 worldPos = reconstructWorldPos(uv, depthN);
+    vec3 worldPos = reconstructWorldPos(depthN, ivec2(gl_FragCoord.xy), screenSize, invUbo.invProj, invUbo.invView);
 
 
     // 10) Sample albedo
@@ -168,8 +171,8 @@ void main()
     for (int i = 0; i < uNumLights; ++i)
     {
         Light L = lights[i];
-        vec3  Ldir;         // direction toward the light
-        vec3  radiance;     // color × strength × attenuation
+        vec3  Ldir;         
+        vec3  radiance;     
 
         //
         // 15) Choose between directional vs point
@@ -195,14 +198,14 @@ void main()
         }
 
 
-        // 16) Compute N·L and skip if backside
+        // Compute N.L and skip if backside
 
         float NdotL = max(dot(N_world, Ldir), 0.0);
         if (NdotL <= 0.0)
             continue;
 
 
-        // 17) Compute half-vector, microfacet BRDF terms
+        // Compute half-vector, microfacet BRDF terms
 
         vec3 H = normalize(V + Ldir);
         float NDF = DistributionGGX(N_world, H, roughness);
@@ -210,7 +213,7 @@ void main()
         vec3  F    = fresnelSchlick(max(dot(H, V), 0.0), F0);
 
 
-        // 18) Specular & diffuse weights
+        // Specular & diffuse weights
 
         float denom = 4.0 * NdotV * NdotL + 0.0001;
         vec3 specular = (NDF * G * F) / denom;

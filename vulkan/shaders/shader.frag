@@ -38,7 +38,7 @@ void main() {
 
     // Write out each G-Buffer target:
     outColor    = A;
-    outNormals  = vec4(n_world * 0.5 + 0.5, 1.0);
+    outNormals  = vec4(n_world, 1.0);
     outMetallic = M;
     outRoughness= R;
 }
