@@ -12,6 +12,8 @@ namespace QVR {
         Material(Device& device, VkDescriptorSetLayout layout);
         ~Material();
 
+        void setIsMetal(bool metal) { m_IsMetal = metal; }
+        bool isMetal() { return m_IsMetal; }
         // Attach textures in the order your shaders expect
         void setTextures(const std::vector<Texture*>& textures);
         VkDescriptorSet getDescriptorSet() const;
@@ -24,5 +26,7 @@ namespace QVR {
         VkDescriptorPool      m_Pool = VK_NULL_HANDLE;
         VkDescriptorSet       m_Descriptor = VK_NULL_HANDLE;
         std::vector<Texture*> m_Textures;
+
+        bool m_IsMetal = false;
     };
 }

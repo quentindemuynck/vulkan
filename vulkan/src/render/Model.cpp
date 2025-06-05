@@ -168,7 +168,7 @@ namespace QVR {
         
         Material* newMat = nullptr;
         std::string basePath = m_BaseDir;  // Path where textures live on disk
-
+        bool isMetal = false;
        
         newMat = new Material(m_Device, m_Renderer.getTextureLayout());
 
