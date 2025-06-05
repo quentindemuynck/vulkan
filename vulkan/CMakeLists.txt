@@ -12,9 +12,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 
-# ─── Download & extract your textures/models as a ZIP ───────────────────────
-# (this avoids the FetchContent_Populate deprecation and always
-#  gives you a valid directory to copy from)
+# ─── Download & extract textures/models as a ZIP ───────────────────────
+
 set(ASSETS_URL      "https://github.com/QuentinDemuynck-DAE/VulkanProjectFiles/archive/refs/heads/main.zip")
 set(ASSETS_ZIP      "${CMAKE_BINARY_DIR}/VulkanAssets.zip")
 set(ASSETS_DIR      "${CMAKE_BINARY_DIR}/VulkanAssets")

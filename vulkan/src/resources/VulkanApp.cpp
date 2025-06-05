@@ -110,12 +110,22 @@ void VulkanAppl::loadAssets() {
     Light lionLight{};
     lionLight.type = LightType::Point;
     lionLight.color = glm::vec4(0.2f, 1.0f, 0.2f, 0.0f); // vivid green
-    lionLight.position = glm::vec4(-9.08653, 2.30978, -0.223263, 0.0f); // approximate lion position — adjust as needed
-    lionLight.intensity = 500.0f; // strong
-    lionLight.range = 5.f; // localized effect
+    lionLight.position = glm::vec4(-7.19477, 1.68446, -0.622794, 0.0f); 
+    lionLight.intensity = 2000.0f; // strong
+    lionLight.range = 2.f; // localized effect
     lionLight.direction = glm::vec4(0.0f); // not used for point light
     lionLight.illuminance = 0.0f;
     m_Renderer->addLight(lionLight);
+
+    Light randomLight{};
+    randomLight.type = LightType::Point;
+    randomLight.color = glm::vec4(0.9f, 0.5f, 0.2f, 0.0f); // vivid green
+    randomLight.position = glm::vec4(0.450647, 1.52719, -0.132459, 0.0f); 
+    randomLight.intensity = 500.0f; // strong
+    randomLight.range = 4.f; // localized effect
+    randomLight.direction = glm::vec4(0.0f); // not used for point light
+    randomLight.illuminance = 0.0f;
+    m_Renderer->addLight(randomLight);
 
     // Point light inside arch
     Light innerLight{};

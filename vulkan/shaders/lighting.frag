@@ -79,13 +79,11 @@ vec3 reconstructWorldPos(in float depth, in ivec2 fragcoords, in ivec2 resolutio
     return worldPos.xyz;
 }
 
-// Schlick-Fresnel approximation (F returns RGB):
 vec3 fresnelSchlick(float cosTheta, vec3 F0)
 {
     return F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
 }
 
-// GGX / Trowbridge-Reitz normal distribution:
 float DistributionGGX(vec3 N, vec3 H, float roughness)
 {
     float a      = roughness * roughness;
@@ -100,7 +98,6 @@ float DistributionGGX(vec3 N, vec3 H, float roughness)
     return nom / denom;
 }
 
-// Geometry (Schlick-GGX) for one direction:
 float GeometrySchlickGGX(float NdotV, float roughness)
 {
     float r = roughness + 1.0;
@@ -112,7 +109,6 @@ float GeometrySchlickGGX(float NdotV, float roughness)
     return nom / denom;
 }
 
-// Smith’s method combining both view and light directions:
 float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
 {
     float NdotV = max(dot(N, V), 0.0);
@@ -126,13 +122,10 @@ void main()
 {
 
     
-    // 8) Compute screen UV (using actual framebuffer size)
 
     ivec2 screenSize = ivec2(800.0, 600.0);
     vec2 uv = gl_FragCoord.xy / screenSize;
 
-
-    // 9) Load depth 
     float depthN = subpassLoad(depthInput).r;
     vec3 worldPos = reconstructWorldPos(depthN, ivec2(gl_FragCoord.xy), screenSize, invUbo.invProj, invUbo.invView);
 
@@ -142,30 +135,25 @@ void main()
     vec3 albedo = subpassLoad(albedoInput).rgb;
 
 
-    // 11) Decode G-buffer normal (packed as [0..1] in albedoInput)
-
     vec3 N_packed = subpassLoad(gNormal).rgb;
-    vec3 N_eye    = normalize(N_packed * 2.0 - 1.0);
+    vec3 N_eye    = normalize(N_packed);
     vec3 N_world  = normalize(mat3(invUbo.invView) * N_eye);
 
 
     // 12) Sample metallic & roughness
 
-    float roughness = subpassLoad(gRoughness).r;
+    float roughness = subpassLoad(gRoughness).g;
     float metallic  = subpassLoad(gMetallic).b;
 
 
-    // 13) Precompute view direction & F₀ (based on metallic)
 
     vec3 camPos = (invUbo.invView * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     vec3 V      = normalize(camPos - worldPos);
     float NdotV = max(dot(N_world, V), 0.0);
-    vec3  F0    = vec3(0.04);             // non-metal default
-    F0 = mix(F0, albedo, metallic);      // if metallic, F₀ = albedo
+    vec3  F0    = vec3(0.04);           
+    F0 = mix(F0, albedo, metallic);    
 
-    //
     // 14) Accumulate lighting here
-    //
     vec3 Lo = vec3(0.0);
 
     for (int i = 0; i < uNumLights; ++i)
@@ -174,35 +162,26 @@ void main()
         vec3  Ldir;         
         vec3  radiance;     
 
-        //
         // 15) Choose between directional vs point
-        //
         if (L.type == LIGHT_TYPE_DIRECTIONAL)
         {
             Ldir     = normalize(-L.direction.xyz);
             radiance = L.color.xyz * L.illuminance;
         }
-        else // POINT light
+        else 
         {
-            vec3 toLight = L.position.xyz - worldPos;
-            float dist = length(toLight);
+        vec3 toLight = L.position.xyz - worldPos;
+        float dist = length(toLight);
+        float attenuation = 1.0 - clamp(dist / L.range, 0.0, 1.0);
 
-            if (dist > L.range)
-                continue;
+        radiance = L.color.rgb * L.intensity * attenuation;
 
-            Ldir = normalize(toLight);
-
-            // Inverse-square attenuation:
-            float attenuation = 1.0 / (dist * dist + 1.0); // smoother falloff
-            radiance = L.color.xyz * L.intensity * attenuation;
         }
-
-
-        // Compute N.L and skip if backside
 
         float NdotL = max(dot(N_world, Ldir), 0.0);
         if (NdotL <= 0.0)
             continue;
+
 
 
         // Compute half-vector, microfacet BRDF terms
@@ -224,6 +203,8 @@ void main()
 
      
         Lo += (kD * diffuse + specular) * radiance * NdotL;
+        vec3 ambient = 0.03 * albedo;
+        Lo += ambient;
     }
 
     outFinalColor = vec4(Lo, 1.0);
