@@ -1,5 +1,7 @@
 #include "VulkanApp.h"
 
+#include "Light.h"
+
 using namespace QVR;
 
 VulkanAppl::VulkanAppl() {
@@ -82,6 +84,32 @@ void VulkanAppl::loadAssets() {
     }
     m_Models.push_back(sponzaModel);
     //m_Models.at(0)->scale(glm::vec3{ 0.008,0.008,0.008 });
+
+    // 1) Directional light:
+    Light dirLight{};
+    dirLight.type = LightType::Directional;
+    dirLight.color = glm::vec4(1.0f, 1.0f, 1.0f, 0.0);
+    dirLight.direction = glm::normalize(glm::vec4(0.577f, -0.577f, -0.577f, 0.0));
+    dirLight.illuminance = 3.0f;    
+
+    dirLight.position = glm::vec4(0.0f);
+    dirLight.intensity = 0.0f;
+    dirLight.range = 0.0f;
+
+    m_Renderer->addLight(dirLight);
+
+    // 2) Point light:
+    Light pointLight{};
+    pointLight.type = LightType::Point;
+    pointLight.color = glm::vec4(1.0f, 0.8f, 0.6f, 0.0);
+    pointLight.position = glm::vec4(0.0f, 2.0f, 0.0f, 0.0); // world-space
+    pointLight.intensity = 50.0f;   // brightness
+    pointLight.range = 10.0f;   // max distance
+
+    pointLight.direction = glm::vec4(0.0f);
+    pointLight.illuminance = 0.0f;
+
+    m_Renderer->addLight(pointLight);
 }
 
 void VulkanAppl::initVulkan() {

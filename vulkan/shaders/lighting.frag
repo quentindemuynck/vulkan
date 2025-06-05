@@ -1,22 +1,72 @@
-#version 450
+#version 450 core
 
+//
+// 1) Mirror of C++ LightType:
+//
+const int LIGHT_TYPE_DIRECTIONAL = 0;
+const int LIGHT_TYPE_POINT       = 1;
+
+
+
+struct Light {
+    int    type;           
+   
+    float  _pad0[3];       
+
+    vec4   color;          
+    vec4   direction;      
+
+    float  illuminance;    
+    float  _pad1[3];       
+
+    vec4   position;       
+
+    float  intensity;      
+    float  range;          
+    float  _pad2[2];       
+};
+
+//
+// 3) SSBO (readonly) and UBO for light count
+//
+layout(std430, set = 0, binding = 8) readonly buffer LightBuffer {
+    Light lights[];
+};
+
+
+
+layout(std140, set = 0, binding = 7) uniform LightCount {
+    int uNumLights;    
+};
+
+//
+// 4) Inverse-UBO (for reconstructing world position)
+//
 layout(set = 0, binding = 1) uniform InverseUBO {
     mat4 invView;
     mat4 invProj;
 } invUbo;
 
-// Input attachments from the G-buffer
+//
+// 5) G-buffer input attachments (albedo, normals, metallic, roughness, depth):
+//
 layout(input_attachment_index = 0, set = 0, binding = 2) uniform subpassInput albedoInput;
 layout(input_attachment_index = 1, set = 0, binding = 3) uniform subpassInput gNormal;
 layout(input_attachment_index = 2, set = 0, binding = 4) uniform subpassInput gMetallic;
 layout(input_attachment_index = 3, set = 0, binding = 5) uniform subpassInput gRoughness;
 layout(input_attachment_index = 4, set = 0, binding = 6) uniform subpassInput depthInput;
 
+//
+// 6) Output
+//
 layout(location = 0) out vec4 outFinalColor;
 
+//
+// 7) Constants and helper functions:
+//
 const float PI = 3.14159265359;
 
-// Reconstruct world‐space position from depth and UV:
+// Reconstruct world-space position from screen UV + normalized depth:
 vec3 reconstructWorldPos(vec2 uv, float depthN)
 {
     vec4 clipPos = vec4(uv * 2.0 - 1.0, depthN * 2.0 - 1.0, 1.0);
@@ -26,13 +76,13 @@ vec3 reconstructWorldPos(vec2 uv, float depthN)
     return worldPos.xyz;
 }
 
-// Schlick‐Fresnel approximation (returns RGB because F0 may be colored if metal)
+// Schlick-Fresnel approximation (F returns RGB):
 vec3 fresnelSchlick(float cosTheta, vec3 F0)
 {
     return F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
 }
 
-// GGX / Trowbridge‐Reitz normal distribution function
+// GGX / Trowbridge-Reitz normal distribution:
 float DistributionGGX(vec3 N, vec3 H, float roughness)
 {
     float a      = roughness * roughness;
@@ -47,7 +97,7 @@ float DistributionGGX(vec3 N, vec3 H, float roughness)
     return nom / denom;
 }
 
-// Geometry term (Schlick‐GGX) for a single direction
+// Geometry (Schlick-GGX) for one direction:
 float GeometrySchlickGGX(float NdotV, float roughness)
 {
     float r = roughness + 1.0;
@@ -59,7 +109,7 @@ float GeometrySchlickGGX(float NdotV, float roughness)
     return nom / denom;
 }
 
-// Smith’s method: combines geometry shadowing for both view and light directions
+// Smith’s method combining both view and light directions:
 float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
 {
     float NdotV = max(dot(N, V), 0.0);
@@ -71,70 +121,111 @@ float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
 
 void main()
 {
-     ivec2 pixCoord = ivec2(gl_FragCoord.xy);
-     
-    // 1) Use the actual framebuffer size (e.g., 800×600) for UV
+
+    
+    // 8) Compute screen UV (using actual framebuffer size)
+
     vec2 screenSize = vec2(800.0, 600.0);
     vec2 uv = gl_FragCoord.xy / screenSize;
 
-    // 2) Load depth, reconstruct world‐space position
+
+    // 9) Load depth 
     float depthN = subpassLoad(depthInput).r;
     vec3 worldPos = reconstructWorldPos(uv, depthN);
 
-    // 3) Sample albedo
+
+    // 10) Sample albedo
+
     vec3 albedo = subpassLoad(albedoInput).rgb;
 
-    // 4) Decode G‐buffer normal
+
+    // 11) Decode G-buffer normal (packed as [0..1] in albedoInput)
+
     vec3 N_packed = subpassLoad(gNormal).rgb;
     vec3 N_eye    = normalize(N_packed * 2.0 - 1.0);
     vec3 N_world  = normalize(mat3(invUbo.invView) * N_eye);
 
-    // 5) Load metallic & roughness
+
+    // 12) Sample metallic & roughness
+
     float roughness = subpassLoad(gRoughness).r;
     float metallic  = subpassLoad(gMetallic).b;
 
-    // 6) Light setup
-    vec3 lightDir   = normalize(vec3(0.577, -0.577, -0.577));
-    vec3 lightColor = vec3(1.0);
 
-    // 7) Compute N·L
-    float NdotL = max(dot(N_world, lightDir), 0.0);
+    // 13) Precompute view direction & F₀ (based on metallic)
 
-    // 8) Compute view direction in world‐space
     vec3 camPos = (invUbo.invView * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-    vec3 V = normalize(camPos - worldPos);
+    vec3 V      = normalize(camPos - worldPos);
     float NdotV = max(dot(N_world, V), 0.0);
+    vec3  F0    = vec3(0.04);             // non-metal default
+    F0 = mix(F0, albedo, metallic);      // if metallic, F₀ = albedo
 
-    // 9) Compute F₀ based on metalness
-    vec3 F0 = vec3(0.04);
-    F0 = mix(F0, albedo, metallic);
+    //
+    // 14) Accumulate lighting here
+    //
+    vec3 Lo = vec3(0.0);
 
-    // 10) Compute the halfway vector
-    vec3 H = normalize(V + lightDir);
+    for (int i = 0; i < uNumLights; ++i)
+    {
+        Light L = lights[i];
+        vec3  Ldir;         // direction toward the light
+        vec3  radiance;     // color × strength × attenuation
 
-    // 11) Compute the Cook‐Torrance BRDF terms
-    float NDF = DistributionGGX(N_world, H, roughness);
-    float G   = GeometrySmith(N_world, V, lightDir, roughness);
-    vec3 F    = fresnelSchlick(max(dot(H, V), 0.0), F0);
+        //
+        // 15) Choose between directional vs point
+        //
+        if (L.type == LIGHT_TYPE_DIRECTIONAL)
+        {
+            Ldir     = normalize(-L.direction.xyz);
+            radiance = L.color.xyz * L.illuminance;
+        }
+        else // POINT light
+        {
+            vec3 toLight = L.position.xyz - worldPos;
+            float dist = length(toLight);
 
-    // 12) kS (specular) and kD (diffuse) factors
-    vec3 kS = F;
-    vec3 kD = (vec3(1.0) - kS) * (1.0 - metallic);
+            if (dist > L.range)
+                continue;
 
-    // 13) Specular numerator / denominator
-    float denom = 4.0 * NdotV * NdotL + 0.0001;
-    vec3 specular = (NDF * G * F) / denom;
+            Ldir = normalize(toLight);
 
-    // 14) Lambertian diffuse
-    vec3 diffuse = (albedo / PI);
+            // Inverse-square attenuation:
+            float attenuation = 1.0 / (dist * dist);
+            radiance = L.color.xyz * L.intensity * attenuation;
+        }
 
-    // 15) Combine diffuse + specular, multiply by radianc
-    vec3 radiance = lightColor; 
-    vec3 Lo = (kD * diffuse + specular) * radiance * NdotL;
+
+        // 16) Compute N·L and skip if backside
+
+        float NdotL = max(dot(N_world, Ldir), 0.0);
+        if (NdotL <= 0.0)
+            continue;
+
+
+        // 17) Compute half-vector, microfacet BRDF terms
+
+        vec3 H = normalize(V + Ldir);
+        float NDF = DistributionGGX(N_world, H, roughness);
+        float G   = GeometrySmith(N_world, V, Ldir, roughness);
+        vec3  F    = fresnelSchlick(max(dot(H, V), 0.0), F0);
+
+
+        // 18) Specular & diffuse weights
+
+        float denom = 4.0 * NdotV * NdotL + 0.0001;
+        vec3 specular = (NDF * G * F) / denom;
+
+        vec3 kS = F;                              // specular weight
+        vec3 kD = (vec3(1.0) - kS) * (1.0 - metallic);
+        vec3 diffuse = albedo / PI;
+
+     
+        Lo += (kD * diffuse + specular) * radiance * NdotL;
+    }
+
+    // 20) Tone-map
 
     vec3 color = Lo;
-
-    // 17) Apply simple tone mapping
     color = color / (color + vec3(1.0));
     color = pow(color, vec3(1.0 / 2.2));
 

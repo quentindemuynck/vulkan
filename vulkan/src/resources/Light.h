@@ -4,41 +4,27 @@
 #include <glm/glm.hpp>
 
 /// What kind of light this is.
-enum class LightType
+enum class LightType : int
 {
     Directional,
     Point
 };
 
 
-struct Light
+struct alignas(16) Light
 {
     LightType   type;
-    glm::vec3   color;
-    glm::vec3   direction;
+    float _pad0[3];
+
+    glm::vec4   color;
+    glm::vec4   direction;
     float       illuminance;
-  
+    float _pad1[3];
+
     //OMNI
-    glm::vec3   position;
+    glm::vec4   position;
     float       intensity;
     float       range;
+    float    _pad[2];
 
-
-
-    Light();
-
-    static Light CreateDirectional(
-        const glm::vec3& dirWS,
-        const glm::vec3& rgbColor,
-        float            illuminance_lux = 10000.0f);
-
-    static Light CreatePoint(
-        const glm::vec3& posWS,
-        const glm::vec3& rgbColor,
-        float            cdIntensity,
-        float            rangeM);
-
-    float ComputePointAttenuation(float distance) const;
-
-    float ComputeDirectionalIrradiance(const glm::vec3& surfaceNormal_ws) const;
 };

@@ -1,10 +1,13 @@
 ﻿#include "Renderer.h"
 
+#include "Light.h"
+
 namespace QVR {
 
     Renderer::Renderer(Device& device, SwapChain& swapChain, bool& m_FrameBufferResized)
 		: m_Device(device), m_SwapChain(swapChain), m_FramebufferResized(m_FrameBufferResized)
     {
+
         createRenderPass();
         createDescriptorSetLayout();
         createPipelines();
@@ -96,6 +99,44 @@ namespace QVR {
             m_RenderPass = VK_NULL_HANDLE;
         }
 
+        for (size_t i = 0; i < m_LightCountUBOs.size(); i++)
+        {
+            if (m_LightCountUBOMap[i] != nullptr)
+            {
+                vkUnmapMemory(m_Device.logical(), m_LightCountUBOMem[i]);
+                m_LightCountUBOMap[i] = nullptr;
+            }
+
+            if (m_LightCountUBOs[i] != VK_NULL_HANDLE)
+            {
+                vkDestroyBuffer(m_Device.logical(), m_LightCountUBOs[i], nullptr);
+                m_LightCountUBOs[i] = VK_NULL_HANDLE;
+            }
+
+            if (m_LightCountUBOMem[i] != VK_NULL_HANDLE)
+            {
+                vkFreeMemory(m_Device.logical(), m_LightCountUBOMem[i], nullptr);
+                m_LightCountUBOMem[i] = VK_NULL_HANDLE;
+            }
+        }
+
+        m_LightCountUBOs.clear();
+        m_LightCountUBOMem.clear();
+        m_LightCountUBOMap.clear();
+
+
+        if (m_LightSSBO != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(m_Device.logical(), m_LightSSBO, nullptr);
+            m_LightSSBO = VK_NULL_HANDLE;
+        }
+
+        if (m_LightSSBOMemory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(m_Device.logical(), m_LightSSBOMemory, nullptr);
+            m_LightSSBOMemory = VK_NULL_HANDLE;
+        }
+
 
 
         vkDestroyImageView(m_Device.logical(), m_DepthImageView, nullptr);
@@ -124,6 +165,7 @@ namespace QVR {
 
         vkResetCommandBuffer(m_CommandBuffers[m_CurrentFrame], 0);
 
+        updateLights(currentFrame);
         recordCommandBuffer(m_CommandBuffers[m_CurrentFrame], imageIndex, models);
 
         updateUniformBuffer(m_CurrentFrame, camera);
@@ -623,12 +665,57 @@ namespace QVR {
                 &m_InverseUniformBuffersMapped[i]
             );
         }
+
+        VkDeviceSize lightCountSize = sizeof(int);
+        // Under std140 this will be padded to 16 bytes, but we still request sizeof(int).
+        m_LightCountUBOs.resize(MAX_FRAMES_IN_FLIGHT);
+        m_LightCountUBOMem.resize(MAX_FRAMES_IN_FLIGHT);
+        m_LightCountUBOMap.resize(MAX_FRAMES_IN_FLIGHT);
+
+        for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+            // 1) Create a host‐visible uniform buffer of size sizeof(int)
+            createBuffer(
+                lightCountSize,
+                VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                m_LightCountUBOs[i],
+                m_LightCountUBOMem[i]
+            );
+            // 2) Map it so we can write the int (uNumLights) each frame:
+            vkMapMemory(
+                m_Device.logical(),
+                m_LightCountUBOMem[i],
+                0,
+                lightCountSize,
+                0,
+                &m_LightCountUBOMap[i]
+            );
+        }
+
+        const size_t MAX_LIGHTS = 64;
+        VkDeviceSize lightStructSize = sizeof(int)           // type
+            + sizeof(glm::vec3) * 2  // color + direction
+            + sizeof(float)          // illuminance
+            + sizeof(float)          // _pad0
+            + sizeof(glm::vec3)      // position
+            + sizeof(float) * 3      // intensity, range, _pad1
+            ;
+
+        VkDeviceSize ssboSize = MAX_LIGHTS * lightStructSize;
+
+        createBuffer(
+            ssboSize,
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+            m_LightSSBO,
+            m_LightSSBOMemory
+        );
     }
 
     void Renderer::createDescriptorPool()
     {
 
-        std::array<VkDescriptorPoolSize, 5> poolSizes{};
+        std::array<VkDescriptorPoolSize, 7> poolSizes{};
 
         // 1) camera UBO (binding 0)
         poolSizes[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -650,10 +737,19 @@ namespace QVR {
         poolSizes[4].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         poolSizes[4].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 4;
 
+
+        poolSizes[5].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        poolSizes[5].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+
+        poolSizes[6].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        poolSizes[6].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+
         VkDescriptorPoolCreateInfo poolInfo{};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
         poolInfo.pPoolSizes = poolSizes.data();
+
+
 
         poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT) * 2;
 
@@ -815,6 +911,41 @@ namespace QVR {
             depthWrite.descriptorCount = 1;
             depthWrite.pImageInfo = &depthInfo;
 
+            VkDescriptorBufferInfo lightCountInfo{};
+            lightCountInfo.buffer = m_LightCountUBOs[i];
+            lightCountInfo.offset = 0;
+            lightCountInfo.range = sizeof(int);  // std140 block gets padded to 16 bytes internally
+
+            VkWriteDescriptorSet lightCountWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            lightCountWrite.dstSet = m_DescriptorSets_UBO[i]; // still set 0
+            lightCountWrite.dstBinding = 7;
+            lightCountWrite.dstArrayElement = 0;
+            lightCountWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            lightCountWrite.descriptorCount = 1;
+            lightCountWrite.pBufferInfo = &lightCountInfo;
+
+            //
+            // 2i) LightBuffer SSBO → binding 8 (set 0)
+            //
+            VkDescriptorBufferInfo lightSSBOInfo{};
+            lightSSBOInfo.buffer = m_LightSSBO;
+            lightSSBOInfo.offset = 0;
+            lightSSBOInfo.range = VK_WHOLE_SIZE; // entire SSBO
+
+            VkWriteDescriptorSet lightSSBOWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            lightSSBOWrite.dstSet = m_DescriptorSets_UBO[i]; // still set 0
+            lightSSBOWrite.dstBinding = 8;
+            lightSSBOWrite.dstArrayElement = 0;
+            lightSSBOWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            lightSSBOWrite.descriptorCount = 1;
+            lightSSBOWrite.pBufferInfo = &lightSSBOInfo;
+
+            // Now do one more vkUpdateDescriptorSets on these two writes:
+            std::array<VkWriteDescriptorSet, 2> lightWrites = {
+                lightCountWrite,
+                lightSSBOWrite
+            };
+
             // Finally, update all 4 G-buffer input attachments at once:
             std::array<VkWriteDescriptorSet, 4> gbufWrites = {
                 albedoWrite,
@@ -822,6 +953,9 @@ namespace QVR {
                 metallicWrite,
                 roughnessWrite
             };
+
+  
+
             vkUpdateDescriptorSets(
                 m_Device.logical(),
                 static_cast<uint32_t>(gbufWrites.size()),
@@ -835,6 +969,14 @@ namespace QVR {
                 m_Device.logical(),
                 1, &depthWrite,
                 0, nullptr
+            );
+
+            vkUpdateDescriptorSets(
+                m_Device.logical(),
+                static_cast<uint32_t>(lightWrites.size()),
+                lightWrites.data(),
+                0,
+                nullptr
             );
         }
     }
@@ -864,66 +1006,37 @@ namespace QVR {
 
         // One loop per in-flight frame:
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-            // (1) Build four VkDescriptorImageInfo structs—one for each G-buffer channel:
-            VkDescriptorImageInfo albedoInfo{};
-            albedoInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            albedoInfo.imageView = m_SwapChain.getGBufferAlbedoImageViews()[i];
-            albedoInfo.sampler = gbufferSampler;
 
-            VkDescriptorImageInfo normalInfo{};
-            normalInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            normalInfo.imageView = m_SwapChain.getGBufferNormalImageViews()[i];
-            normalInfo.sampler = gbufferSampler;
+            VkDescriptorBufferInfo lightCountInfo{};
+            lightCountInfo.buffer = m_LightCountUBOs[i];      // one per frame
+            lightCountInfo.offset = 0;
+            lightCountInfo.range = sizeof(int);                // std140 will interpret as 16 bytes
 
-            VkDescriptorImageInfo roughnessInfo{};
-            roughnessInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            roughnessInfo.imageView = m_SwapChain.getGBufferRoughnessImageViews()[i];
-            roughnessInfo.sampler = gbufferSampler;
+            VkWriteDescriptorSet lightCountWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            lightCountWrite.dstSet = m_DescriptorSets_UBO[i];
+            lightCountWrite.dstBinding = 7;                    
+            lightCountWrite.dstArrayElement = 0;
+            lightCountWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            lightCountWrite.descriptorCount = 1;
+            lightCountWrite.pBufferInfo = &lightCountInfo;
 
-            VkDescriptorImageInfo metallicInfo{};
-            metallicInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            metallicInfo.imageView = m_SwapChain.getGBufferMetallicImageViews()[i];
-            metallicInfo.sampler = gbufferSampler;
+            VkDescriptorBufferInfo lightSSBOInfo{};
+            lightSSBOInfo.buffer = m_LightSSBO;
+            lightSSBOInfo.offset = 0;
+            lightSSBOInfo.range = VK_WHOLE_SIZE;
 
-            // (2) Create one VkWriteDescriptorSet per binding:
-            VkWriteDescriptorSet writeAlbedo{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-            writeAlbedo.dstSet = m_LightingDescriptorSets[i];
-            writeAlbedo.dstBinding = 0; // binding 0: albedo
-            writeAlbedo.dstArrayElement = 0;
-            writeAlbedo.descriptorCount = 1;
-            writeAlbedo.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            writeAlbedo.pImageInfo = &albedoInfo;
-
-            VkWriteDescriptorSet writeNormal{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-            writeNormal.dstSet = m_LightingDescriptorSets[i];
-            writeNormal.dstBinding = 1; // binding 1: normal
-            writeNormal.dstArrayElement = 0;
-            writeNormal.descriptorCount = 1;
-            writeNormal.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            writeNormal.pImageInfo = &normalInfo;
-
-            VkWriteDescriptorSet writeRoughness{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-            writeRoughness.dstSet = m_LightingDescriptorSets[i];
-            writeRoughness.dstBinding = 2; // binding 2: roughness
-            writeRoughness.dstArrayElement = 0;
-            writeRoughness.descriptorCount = 1;
-            writeRoughness.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            writeRoughness.pImageInfo = &roughnessInfo;
-
-            VkWriteDescriptorSet writeMetallic{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-            writeMetallic.dstSet = m_LightingDescriptorSets[i];
-            writeMetallic.dstBinding = 3; // binding 3: metallic
-            writeMetallic.dstArrayElement = 0;
-            writeMetallic.descriptorCount = 1;
-            writeMetallic.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            writeMetallic.pImageInfo = &metallicInfo;
+            VkWriteDescriptorSet lightSSBOWrite{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+            lightSSBOWrite.dstSet = m_DescriptorSets_UBO[i];
+            lightSSBOWrite.dstBinding = 8;                     
+            lightSSBOWrite.dstArrayElement = 0;
+            lightSSBOWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            lightSSBOWrite.descriptorCount = 1;
+            lightSSBOWrite.pBufferInfo = &lightSSBOInfo;
 
             // (3) Pack them into an array and update in one call:
-            std::array<VkWriteDescriptorSet, 4> descriptorWrites = {
-                writeAlbedo,
-                writeNormal,
-                writeRoughness,
-                writeMetallic
+            std::array<VkWriteDescriptorSet, 2> descriptorWrites = {
+            	lightCountWrite,
+				lightSSBOWrite
             };
 
             vkUpdateDescriptorSets(
@@ -934,6 +1047,24 @@ namespace QVR {
                 nullptr
             );
         }
+    }
+
+    void Renderer::updateLights(uint32_t currentImage) {
+        // 1) Update the UBO “uNumLights”:
+
+        int num = static_cast<int>(m_SceneLights.size());
+        memcpy(m_LightCountUBOMap[currentImage], &num, sizeof(int));
+
+        void* ssboData = nullptr;
+        vkMapMemory(m_Device.logical(), m_LightSSBOMemory, 0, VK_WHOLE_SIZE, 0, &ssboData);
+        // Copy exactly num elements (ensure num ≤ MAX_LIGHTS):
+        memcpy(ssboData, m_SceneLights.data(), sizeof(Light) * num);
+        vkUnmapMemory(m_Device.logical(), m_LightSSBOMemory);
+    }
+
+    void Renderer::addLight(Light light)
+    {
+        m_SceneLights.push_back(light);
     }
 
     uint32_t Renderer::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
@@ -997,6 +1128,8 @@ namespace QVR {
         renderPassInfo.renderArea.offset = { 0, 0 };
         renderPassInfo.renderArea.extent = m_SwapChain.getSwapChainExtent();
 
+
+
         // We have 3 clear values (swapchain normal, G-buffer normal, depth)
         std::array<VkClearValue, 6> clearValues{};
         clearValues[0].color = { { 0.0f, 0.0f, 0.0f, 1.0f } }; // swapchain
@@ -1013,6 +1146,7 @@ namespace QVR {
             &renderPassInfo,
             VK_SUBPASS_CONTENTS_INLINE
         );
+
 
         //
         // SUBPASS 0: DEPTH‐ONLY PREPASS
@@ -1085,6 +1219,7 @@ namespace QVR {
             /*dynamicOffsetCount=*/ 0,
             nullptr
         );
+
 
         vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 
@@ -1427,6 +1562,23 @@ namespace QVR {
         depthInputBinding.pImmutableSamplers = nullptr;
         set0Bindings.push_back(depthInputBinding);
 
+        VkDescriptorSetLayoutBinding lightCountBinding{};
+        lightCountBinding.binding = 7;                                // must match GLSL 'binding = 7'
+        lightCountBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER; // it's a UBO
+        lightCountBinding.descriptorCount = 1;                                // one int (std140 will pad it)
+        lightCountBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;     // only in fragment shader
+        lightCountBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(lightCountBinding);
+
+        // LightBuffer SSBO at binding 8
+        VkDescriptorSetLayoutBinding lightSSBOBinding{};
+        lightSSBOBinding.binding = 8;                                // must match GLSL 'binding = 8'
+        lightSSBOBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; // SSBO
+        lightSSBOBinding.descriptorCount = 1;                                // one array of Light
+        lightSSBOBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;     // only in fragment shader
+        lightSSBOBinding.pImmutableSamplers = nullptr;
+        set0Bindings.push_back(lightSSBOBinding);
+
 
         // Finally create the VkDescriptorSetLayout using all 7 bindings:
         VkDescriptorSetLayoutCreateInfo set0Info{};
@@ -1492,17 +1644,20 @@ namespace QVR {
 
         //Set 2: Lighting sampler
 
-        VkDescriptorSetLayoutBinding lightingBinding{};
-        lightingBinding.binding = 0;
-        lightingBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        lightingBinding.descriptorCount = 1;
-        lightingBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        lightingBinding.pImmutableSamplers = nullptr;
+        std::array<VkDescriptorSetLayoutBinding, 3> lightingBindings = {};
+        lightingBindings[0].binding = 0;
+        lightingBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        lightingBindings[0].descriptorCount = 1;
+        lightingBindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        lightingBindings[0].pImmutableSamplers = nullptr;
+
+        lightingBindings[1] = lightCountBinding;
+        lightingBindings[2] = lightSSBOBinding;
 
         VkDescriptorSetLayoutCreateInfo set2Info{};
         set2Info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        set2Info.bindingCount = 1;
-        set2Info.pBindings = &lightingBinding;
+        set2Info.bindingCount = static_cast<uint32_t>(lightingBindings.size());
+        set2Info.pBindings = lightingBindings.data();
 
         if (vkCreateDescriptorSetLayout(
             m_Device.logical(),

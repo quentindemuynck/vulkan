@@ -26,6 +26,8 @@
 #include "SwapChain.h"
 #include "Model.h"
 
+struct Light;
+
 namespace QVR {
 
     class Renderer {
@@ -37,6 +39,7 @@ namespace QVR {
         VkDescriptorSetLayout getTextureLayout() const {
             return m_DescriptorSetLayout_Textures;
         }
+        void addLight(Light light);
 
     private:
         VkShaderModule createShaderModule(const std::vector<char>& code);
@@ -76,6 +79,9 @@ namespace QVR {
         void createDescriptorSets();
         void createLightingDescriptors();
 
+        void updateLights(uint32_t currentImage);
+
+
         Device& m_Device;
         SwapChain& m_SwapChain;
 
@@ -113,6 +119,14 @@ namespace QVR {
         VkPipeline m_DepthPrepassPipeline{ VK_NULL_HANDLE };
 
 
+        std::vector<VkBuffer>       m_LightCountUBOs;
+        std::vector<VkDeviceMemory> m_LightCountUBOMem;
+        std::vector<void*>          m_LightCountUBOMap;
+
+        // One SSBO for storing all lights
+        VkBuffer       m_LightSSBO = VK_NULL_HANDLE;
+        VkDeviceMemory m_LightSSBOMemory = VK_NULL_HANDLE;
+
 
         VkImage m_DepthImage;
         VkDeviceMemory m_DepthImageMemory;
@@ -121,6 +135,8 @@ namespace QVR {
         uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
         VkFormat findDepthFormat();
         VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features);
+
+        std::vector<Light> m_SceneLights;
 
         uint32_t m_CurrentFrame{ 0 };
 
