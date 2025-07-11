@@ -69,7 +69,9 @@ FetchContent_MakeAvailable(assimp)
 # ─── executable & sources ──────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
-    src/application.cpp)
+    src/core/application.cpp 
+    src/core/window.cpp 
+    src/util/deletionQueue.cpp src/vulkan/vulkanContext.cpp)
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 # includes for your code + third-party libs
@@ -77,9 +79,13 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     headers
     3rdParty/stb-master
     3rdParty/tinyobjloader
+    src/core
+    src
+    src/util
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )
+
 
 # link GLFW so its include dirs (GLFW/glfw3.h) are added
 target_link_libraries(${PROJECT_NAME} PRIVATE glfw)
@@ -104,7 +110,7 @@ if (NOT EXISTS ${GLSLC})
 endif()
 
 # ─── Shader directories ─────────────────────────────────────────────────────
-set(SHADER_DIR        "${CMAKE_SOURCE_DIR}/vulkan/shaders")
+set(SHADER_DIR        "${CMAKE_SOURCE_DIR}/project/shaders")
 set(SPIRV_OUTPUT_DIR  "${CMAKE_BINARY_DIR}/shaders")
 file(MAKE_DIRECTORY "${SPIRV_OUTPUT_DIR}")
 
