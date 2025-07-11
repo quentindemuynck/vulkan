@@ -69,7 +69,7 @@ FetchContent_MakeAvailable(assimp)
 # ─── executable & sources ──────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
- "src/core/Instance.cpp" "src/window/Window.cpp" "src/core/Device.cpp"  "src/core/SwapChain.cpp" "src/render/TextureArrayManager.cpp" "src/render/Texture.cpp" "src/render/Model.cpp" "src/render/Material.cpp" "src/render/Mesh.cpp" "src/render/Renderer.cpp" "src/resources/VulkanApp.cpp" "src/resources/Camera.cpp" "src/resources/Light.cpp")
+    src/application.cpp)
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 # includes for your code + third-party libs
@@ -77,10 +77,6 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     headers
     3rdParty/stb-master
     3rdParty/tinyobjloader
-    src/core
-    src/window
-    src/render
-    src/resources
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )
