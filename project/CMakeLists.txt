@@ -71,7 +71,10 @@ set(SOURCES
     src/main.cpp
     src/core/application.cpp 
     src/core/window.cpp 
-    src/util/deletionQueue.cpp src/vulkan/vulkanContext.cpp)
+    src/vulkan/vulkanContext.cpp
+    src/vulkan/debugMessenger.cpp
+    src/vulkan/instanceManager.cpp)
+
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 # includes for your code + third-party libs
@@ -82,6 +85,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/core
     src
     src/util
+    src/vulkan
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )

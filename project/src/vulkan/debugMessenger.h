@@ -1,0 +1,30 @@
+#pragma once
+#include <vulkan/vulkan_core.h>
+#include "structs.h"
+
+namespace QVR
+{
+	class DebugMessenger final
+	{
+	public:
+		DebugMessenger(util::DeletionQueue& queue, bool enableValidationLayers, VkInstance instance);
+		~DebugMessenger();
+		DebugMessenger(const DebugMessenger&) = delete;
+		DebugMessenger& operator=(const DebugMessenger&) = delete;
+		DebugMessenger(DebugMessenger&&) = delete;
+		DebugMessenger& operator=(DebugMessenger&&) = delete;
+
+		static void populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo);
+
+	private:
+
+		VkDebugUtilsMessengerEXT m_debugMessenger { VK_NULL_HANDLE };
+		util::DeletionQueue&  m_deletionQueue;
+
+		bool m_enableValidationLayers;
+
+		//Helpers
+		void init(VkInstance instance);
+		VkResult CreateDebugUtilsMessengerEXT(VkInstance instance, const VkDebugUtilsMessengerCreateInfoEXT* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkDebugUtilsMessengerEXT* pDebugMessenger);
+	};
+}

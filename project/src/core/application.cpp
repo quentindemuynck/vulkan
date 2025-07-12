@@ -2,25 +2,23 @@
 
 namespace QVR
 {
-	Application::Application()
+	void Application::init()
 	{
 		const util::vector2i windowSize = { 800, 600 };
 		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize, false);
-	}
 
-	Application::~Application()
-	{
-		delete m_window;
-		m_window = nullptr;
-	}
-
-	void Application::init()
-	{
+		m_vulkanContext = new VulkanContext();
 	}
 
 	void Application::cleanup()
 	{
+		delete m_vulkanContext;
+		m_vulkanContext = nullptr;
+
 		glfwTerminate();
+
+		delete m_window;
+		m_window = nullptr;
 	}
 
 	void Application::mainLoop()
