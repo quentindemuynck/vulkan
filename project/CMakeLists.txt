@@ -72,8 +72,10 @@ set(SOURCES
     src/core/application.cpp 
     src/core/window.cpp 
     src/vulkan/vulkanContext.cpp
-    src/vulkan/debugMessenger.cpp
-    src/vulkan/instanceManager.cpp)
+    src/vulkan/setup/debugMessenger.cpp
+    src/vulkan/setup/instanceManager.cpp 
+    src/vulkan/setup/physicalDeviceManager.cpp 
+    src/vulkan/setup/logicalDeviceManager.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -86,6 +88,9 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src
     src/util
     src/vulkan
+    src/vulkan/setup
+    src/vulkan/presentation
+
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )

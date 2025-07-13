@@ -4,7 +4,7 @@
 #include "structs.h"
 #include <GLFW/glfw3.h>
 
-namespace QVR // Also controls the validation layers
+namespace QVR 
 {
 	class InstanceManager final
 	{
@@ -19,6 +19,7 @@ namespace QVR // Also controls the validation layers
 
 		// Getters
 		VkInstance getInstance() const { return m_instance; }
+		const std::vector<const char*>& getValidationLayers() const { return m_validationLayers; }
 
 		static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
 			VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,

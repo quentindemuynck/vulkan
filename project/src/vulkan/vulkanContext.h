@@ -2,6 +2,8 @@
 #include "structs.h"
 #include "instanceManager.h"
 #include "debugMessenger.h"
+#include "logicalDeviceManager.h"
+#include "physicalDeviceManager.h"
 
 namespace QVR
 {
@@ -22,5 +24,7 @@ namespace QVR
 		util::DeletionQueue  m_deletionQueue;
 		InstanceManager* m_instanceManager = nullptr;
 		DebugMessenger* m_debugMessenger = nullptr;
+		PhysicalDeviceManager* m_physicalDeviceManager = nullptr;
+		LogicalDeviceManager* m_logicalDeviceManager = nullptr;
 	};
 }
