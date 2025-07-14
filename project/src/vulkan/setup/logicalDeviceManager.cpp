@@ -1,5 +1,7 @@
 #include "logicalDeviceManager.h"
 
+#include <set>
+
 namespace QVR
 {
 	LogicalDeviceManager::LogicalDeviceManager(util::DeletionQueue& queue, PhysicalDeviceManager* physicalDeviceManager, InstanceManager* instanceManager,  bool validation)
@@ -11,6 +13,7 @@ namespace QVR
 			if (m_logicalDevice != VK_NULL_HANDLE) 
 			{
 				vkDestroyDevice(m_logicalDevice, nullptr);
+				std::cout << "Logical device destroyed!" << std::endl;
 			}
 			});
 	}
@@ -21,16 +24,22 @@ namespace QVR
 
 	void LogicalDeviceManager::createLogicalDevice(bool validation)
 	{
-		PhysicalDeviceManager::QueueFamilyIndices indices = PhysicalDeviceManager::findQueueFamilies(m_physicalDeviceManager->getPhysicalDevice());
+		PhysicalDeviceManager::QueueFamilyIndices indices = m_physicalDeviceManager->findQueueFamilies(m_physicalDeviceManager->getPhysicalDevice());
 
 		// Creating the queues
-		VkDeviceQueueCreateInfo queueCreateInfo{};
-		queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-		queueCreateInfo.queueFamilyIndex = indices.graphicsFamily.value();
-		queueCreateInfo.queueCount = 1;
+		std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
+		std::set<uint32_t> uniqueQueueFamilies = { indices.graphicsFamily.value(), indices.presentFamily.value() };
 
 		float queuePriority = 1.0f;
-		queueCreateInfo.pQueuePriorities = &queuePriority;
+		for (uint32_t queueFamily : uniqueQueueFamilies) 
+		{
+			VkDeviceQueueCreateInfo queueCreateInfo{};
+			queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+			queueCreateInfo.queueFamilyIndex = queueFamily;
+			queueCreateInfo.queueCount = 1;
+			queueCreateInfo.pQueuePriorities = &queuePriority;
+			queueCreateInfos.push_back(queueCreateInfo);
+		}
 
 		// Creating the logical device
 		const auto& requiredFeatures = m_physicalDeviceManager->getRequiredFeatures();
@@ -38,8 +47,8 @@ namespace QVR
 		VkDeviceCreateInfo createInfo{};
 		createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 
-		createInfo.pQueueCreateInfos = &queueCreateInfo;
-		createInfo.queueCreateInfoCount = 1;
+		createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
+		createInfo.pQueueCreateInfos = queueCreateInfos.data();
 
 		createInfo.enabledExtensionCount = 0;
 
@@ -56,8 +65,9 @@ namespace QVR
 			throw std::runtime_error("failed to create logical device!");
 		}
 
-		// Queue handle
+		// Queue handles
 		vkGetDeviceQueue(m_logicalDevice, indices.graphicsFamily.value(), 0, &m_graphicsQueue);
+		vkGetDeviceQueue(m_logicalDevice, indices.presentFamily.value(), 0, &m_presentQueue);
 
 	}
 }

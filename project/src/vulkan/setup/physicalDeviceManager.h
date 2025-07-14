@@ -19,14 +19,16 @@ namespace QVR
 		struct QueueFamilyIndices
 		{
 			std::optional<uint32_t> graphicsFamily;
+			std::optional<uint32_t> presentFamily;
+
 
 			bool isComplete() const
 			{
-				return graphicsFamily.has_value();
+				return graphicsFamily.has_value() && presentFamily.has_value();
 			}
 		};
 
-		PhysicalDeviceManager(util::DeletionQueue& queue, VkInstance instance);
+		PhysicalDeviceManager(util::DeletionQueue& queue, VkInstance instance, VkSurfaceKHR surface);
 		~PhysicalDeviceManager() = default;
 		PhysicalDeviceManager(const PhysicalDeviceManager&) = delete;
 		PhysicalDeviceManager& operator=(const PhysicalDeviceManager&) = delete;
@@ -35,12 +37,12 @@ namespace QVR
 
 		// Getters
 		VkPhysicalDevice getPhysicalDevice() const { return m_physicalDevice; }
-		static QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
+		QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
 		const std::array<RequiredFeature, 1> getRequiredFeatures() const { return m_requiredFeatures; }
 
 
 	private:
-		void pickPhysicalDevice(VkInstance instance);
+		void pickPhysicalDevice(VkInstance instance , VkSurfaceKHR surface);
 		int getDeviceRating(VkPhysicalDevice device);
 
 		util::DeletionQueue& m_deletionQueue;

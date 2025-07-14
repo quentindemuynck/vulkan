@@ -7,7 +7,7 @@
 
 namespace QVR
 {
-	class LogicalDeviceManager final
+	class LogicalDeviceManager final // + queue creation
 	{
 	public:
 		LogicalDeviceManager(util::DeletionQueue& queue, PhysicalDeviceManager* physicalDeviceManager,InstanceManager* instanceManager , bool validation);
@@ -26,6 +26,7 @@ namespace QVR
 		util::DeletionQueue& m_deletionQueue;
 		VkDevice m_logicalDevice{ VK_NULL_HANDLE };
 		VkQueue m_graphicsQueue{ VK_NULL_HANDLE };
+		VkQueue m_presentQueue{ VK_NULL_HANDLE };
 		PhysicalDeviceManager* m_physicalDeviceManager;
 		InstanceManager* m_instanceManager;
 	};

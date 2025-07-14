@@ -2,7 +2,6 @@
 #include <iostream>
 #include <vulkan/vulkan.h>
 #include "structs.h"
-#include <GLFW/glfw3.h>
 
 namespace QVR 
 {

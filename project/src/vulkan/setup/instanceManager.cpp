@@ -12,6 +12,15 @@ namespace QVR
 		: m_deletionQueue(queue)
 	{
 		init();
+		//Deletion queue
+		m_deletionQueue.push([=]()
+			{
+				if (m_instance == VK_NULL_HANDLE) return;
+
+				vkDestroyInstance(m_instance, nullptr);
+				m_instance = VK_NULL_HANDLE;
+				std::cout << "Vulkan instance destroyed!" << std::endl;
+			});
 	}
 
 	InstanceManager::InstanceManager(util::DeletionQueue& queue, bool enableValidation)
@@ -19,6 +28,15 @@ namespace QVR
 
 	{
 		init();
+		//Deletion queue
+		m_deletionQueue.push([=]()
+			{
+				if (m_instance == VK_NULL_HANDLE) return;
+
+				vkDestroyInstance(m_instance, nullptr);
+				m_instance = VK_NULL_HANDLE;
+				std::cout << "Vulkan instance destroyed!" << std::endl;
+			});
 	}
 
 	InstanceManager::~InstanceManager()
@@ -81,15 +99,7 @@ namespace QVR
 			std::cout << "Vulkan instance created successfully!" << std::endl;
 		}
 
-		//Deletion queue
-		m_deletionQueue.push([=]() 
-			{
-			if (m_instance == VK_NULL_HANDLE) return;
 
-			vkDestroyInstance(m_instance, nullptr);
-			m_instance = VK_NULL_HANDLE;
-			std::cout << "Vulkan instance destroyed!" << std::endl;
-			});
 
 
 	}

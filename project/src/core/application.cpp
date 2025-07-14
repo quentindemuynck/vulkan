@@ -7,7 +7,7 @@ namespace QVR
 		const util::vector2i windowSize = { 800, 600 };
 		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize, false);
 
-		m_vulkanContext = new VulkanContext();
+		m_vulkanContext = new VulkanContext(m_window->getWindow());
 	}
 
 	void Application::cleanup()
