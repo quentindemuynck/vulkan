@@ -76,7 +76,8 @@ set(SOURCES
     src/vulkan/setup/instanceManager.cpp 
     src/vulkan/setup/physicalDeviceManager.cpp 
     src/vulkan/setup/logicalDeviceManager.cpp 
-    src/vulkan/presentation/windowSurface.cpp)
+    src/vulkan/presentation/windowSurface.cpp
+    src/vulkan/presentation/swapChain.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 

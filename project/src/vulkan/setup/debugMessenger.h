@@ -1,4 +1,6 @@
 #pragma once
+#include <iostream>
+#include <ostream>
 #include <vulkan/vulkan_core.h>
 #include "structs.h"
 
@@ -15,6 +17,18 @@ namespace QVR
 		DebugMessenger& operator=(DebugMessenger&&) = delete;
 
 		static void populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo);
+
+		static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
+			VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
+			VkDebugUtilsMessageTypeFlagsEXT messageType,
+			const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
+			void* pUserData)
+		{
+
+			std::cerr << "validation layer: " << pCallbackData->pMessage << std::endl << std::endl;
+
+			return VK_FALSE;
+		}
 
 	private:
 

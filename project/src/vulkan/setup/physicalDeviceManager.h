@@ -28,6 +28,13 @@ namespace QVR
 			}
 		};
 
+		struct SwapChainSupportDetails
+		{
+			VkSurfaceCapabilitiesKHR capabilities;
+			std::vector<VkSurfaceFormatKHR> formats;
+			std::vector<VkPresentModeKHR> presentModes;
+		};
+
 		PhysicalDeviceManager(util::DeletionQueue& queue, VkInstance instance, VkSurfaceKHR surface);
 		~PhysicalDeviceManager() = default;
 		PhysicalDeviceManager(const PhysicalDeviceManager&) = delete;
@@ -39,11 +46,15 @@ namespace QVR
 		VkPhysicalDevice getPhysicalDevice() const { return m_physicalDevice; }
 		QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
 		const std::array<RequiredFeature, 1> getRequiredFeatures() const { return m_requiredFeatures; }
+		const std::vector<const char*>& getRequiredExtensions() const { return m_requiredExtensions; }
+		SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device, VkSurfaceKHR surface);
 
 
 	private:
-		void pickPhysicalDevice(VkInstance instance , VkSurfaceKHR surface);
+		void pickPhysicalDevice(VkInstance instance);
 		int getDeviceRating(VkPhysicalDevice device);
+		bool checkDeviceExtensionSupport(VkPhysicalDevice device);
+
 
 		util::DeletionQueue& m_deletionQueue;
 
@@ -51,6 +62,12 @@ namespace QVR
 		const std::array<RequiredFeature, 1> m_requiredFeatures{ {
 	{ &VkPhysicalDeviceFeatures::geometryShader, "geometryShader" }
 		} };
+
+		const std::vector<const char*> m_requiredExtensions = {
+			VK_KHR_SWAPCHAIN_EXTENSION_NAME
+		};
+
+		VkSurfaceKHR m_surface{ VK_NULL_HANDLE };
 
 	};
 }

@@ -42,7 +42,11 @@ namespace QVR
 		}
 
 		// Creating the logical device
-		const auto& requiredFeatures = m_physicalDeviceManager->getRequiredFeatures();
+		VkPhysicalDeviceFeatures enabledFeatures{};
+		for (auto const& feature : m_physicalDeviceManager->getRequiredFeatures()) 
+		{
+			enabledFeatures.*(feature.member) = VK_TRUE;
+		}
 
 		VkDeviceCreateInfo createInfo{};
 		createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -50,7 +54,10 @@ namespace QVR
 		createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
 		createInfo.pQueueCreateInfos = queueCreateInfos.data();
 
-		createInfo.enabledExtensionCount = 0;
+		createInfo.enabledExtensionCount = static_cast<uint32_t>(m_physicalDeviceManager->getRequiredExtensions().size());
+		createInfo.ppEnabledExtensionNames = m_physicalDeviceManager->getRequiredExtensions().data();
+
+		createInfo.pEnabledFeatures = &enabledFeatures;
 
 		// Compatibility reasons
 		if (validation) {
@@ -69,5 +76,6 @@ namespace QVR
 		vkGetDeviceQueue(m_logicalDevice, indices.graphicsFamily.value(), 0, &m_graphicsQueue);
 		vkGetDeviceQueue(m_logicalDevice, indices.presentFamily.value(), 0, &m_presentQueue);
 
+		std::cout << "Logical device created successfully!" << std::endl;
 	}
 }

@@ -98,10 +98,6 @@ namespace QVR
 		{
 			std::cout << "Vulkan instance created successfully!" << std::endl;
 		}
-
-
-
-
 	}
 
 	bool InstanceManager::checkValidationLayerSupport()

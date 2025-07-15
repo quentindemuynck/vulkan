@@ -4,11 +4,14 @@
 #include <iostream>
 #include <map>
 #include <stdexcept>
+#include <set>
+
+#include "swapChain.h"
 
 namespace QVR
 {
-	PhysicalDeviceManager::PhysicalDeviceManager(util::DeletionQueue& queue, VkInstance instance)
-		: m_deletionQueue(queue)
+	PhysicalDeviceManager::PhysicalDeviceManager(util::DeletionQueue& queue, VkInstance instance, VkSurfaceKHR surface)
+		: m_deletionQueue(queue), m_surface(surface)
 	{
 		pickPhysicalDevice(instance);
 	}
@@ -51,6 +54,10 @@ namespace QVR
 		{
 			throw std::runtime_error("failed to find a suitable GPU!");
 		}
+
+		VkPhysicalDeviceProperties deviceProperties;
+		vkGetPhysicalDeviceProperties(m_physicalDevice, &deviceProperties);
+		std::cout << "Selected physical device: " <<  deviceProperties.deviceName << "\n";
 	}
 
 	int PhysicalDeviceManager::getDeviceRating(VkPhysicalDevice device)
@@ -63,12 +70,14 @@ namespace QVR
 
 		int score = 0;
 
+		//Queue families
 		if (!findQueueFamilies(device).isComplete())
 		{
 			std::cerr << "No suitable queue family found for device: " << deviceProperties.deviceName << "\n";
 			return 0;
 		}
 
+		// features
 		for (auto& req : m_requiredFeatures) 
 		{
 			if (!(deviceFeatures.*(req.member))) 
@@ -78,8 +87,26 @@ namespace QVR
 			}
 		}
 
+		// Extensions
+		if (!checkDeviceExtensionSupport(device))
+		{
+			std::cerr << "Required device extension not supported for device: " << deviceProperties.deviceName << "\n";
+			return 0;
+		}
+
+		// Swap chain support
+		auto swapChainSupport = querySwapChainSupport(device, m_surface);
+		if (swapChainSupport.formats.empty() || swapChainSupport.presentModes.empty())
+		{
+			std::cerr << "Swap chain not supported for device: " << deviceProperties.deviceName << "\n";
+			return 0;
+		}
+
+
+
 		// Discrete GPUs have a significant performance advantage
-		if (deviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+		if (deviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) 
+		{
 			score += 10000;
 		}
 
@@ -96,11 +123,30 @@ namespace QVR
 		return score;
 	}
 
+	bool PhysicalDeviceManager::checkDeviceExtensionSupport(VkPhysicalDevice device)
+	{
+		// Enumerate extensions
+		uint32_t extensionCount;
+		vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, nullptr);
+
+		std::vector<VkExtensionProperties> availableExtensions(extensionCount);
+		vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, availableExtensions.data());
+
+		// erasing all required extensions if all are gone means they are available
+		std::set<std::string> requiredExtensions(m_requiredExtensions.begin(), m_requiredExtensions.end());
+
+		for (const auto& extension : availableExtensions) 
+		{
+			requiredExtensions.erase(extension.extensionName);
+		}
+
+		return requiredExtensions.empty();
+
+	}
+
 	PhysicalDeviceManager::QueueFamilyIndices PhysicalDeviceManager::findQueueFamilies(VkPhysicalDevice device)
 	{
 		QueueFamilyIndices indices{};
-
-		std::optional<uint32_t> graphicsFamily; // Any value could be a queue family so we use optional to check if we found one
 
 		uint32_t queueFamilyCount = 0;
 		vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, nullptr);
@@ -117,6 +163,14 @@ namespace QVR
 				indices.graphicsFamily = i;
 			}
 
+			VkBool32 presentSupport = false;
+			vkGetPhysicalDeviceSurfaceSupportKHR(device, i, m_surface, &presentSupport);
+
+			if (presentSupport)
+			{
+				indices.presentFamily = i;
+			}
+
 			if (indices.isComplete())
 			{
 				break;
@@ -126,6 +180,35 @@ namespace QVR
 		}
 
 		return indices;
+	}
+
+	PhysicalDeviceManager::SwapChainSupportDetails PhysicalDeviceManager::querySwapChainSupport(VkPhysicalDevice device, VkSurfaceKHR surface)
+	{
+		SwapChainSupportDetails details;
+
+		// Get surface capabilities
+		vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device, surface, &details.capabilities);
+
+		// Get formats
+		uint32_t formatCount;
+		vkGetPhysicalDeviceSurfaceFormatsKHR(device, surface, &formatCount, nullptr);
+
+		if (formatCount != 0)
+		{
+			details.formats.resize(formatCount);
+			vkGetPhysicalDeviceSurfaceFormatsKHR(device, surface, &formatCount, details.formats.data());
+		}
+
+		// Get present modes
+		uint32_t presentModeCount;
+		vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &presentModeCount, nullptr);
+
+		if (presentModeCount != 0) {
+			details.presentModes.resize(presentModeCount);
+			vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &presentModeCount, details.presentModes.data());
+		}
+
+		return details;
 	}
 }
 

@@ -20,18 +20,6 @@ namespace QVR
 		VkInstance getInstance() const { return m_instance; }
 		const std::vector<const char*>& getValidationLayers() const { return m_validationLayers; }
 
-		static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
-			VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
-			VkDebugUtilsMessageTypeFlagsEXT messageType,
-			const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
-			void* pUserData)
-		{
-
-			std::cerr << "validation layer: " << pCallbackData->pMessage << std::endl <<std::endl;
-
-			return VK_FALSE;
-		}
-
 	private:
 		//consts
 		const std::vector<const char*> m_validationLayers =

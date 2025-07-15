@@ -4,6 +4,7 @@
 #include "debugMessenger.h"
 #include "logicalDeviceManager.h"
 #include "physicalDeviceManager.h"
+#include "swapChain.h"
 #include "windowSurface.h"
 
 namespace QVR
@@ -28,5 +29,6 @@ namespace QVR
 		WindowSurface* m_windowSurface = nullptr;
 		PhysicalDeviceManager* m_physicalDeviceManager = nullptr;
 		LogicalDeviceManager* m_logicalDeviceManager = nullptr;
+		SwapChain* m_swapChain = nullptr;
 	};
 }
