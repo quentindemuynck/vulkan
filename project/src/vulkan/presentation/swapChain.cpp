@@ -17,7 +17,7 @@ namespace QVR
 		m_deletionQueue.push([this]()
 			{
 				destroySwapChain();
-				std::cout << "Swap chain destroyed!" << std::endl;
+				
 			});
 	}
 
@@ -76,15 +76,33 @@ namespace QVR
 	   {
 		   throw std::runtime_error("failed to create swap chain!");
 	   }
+	   // Get the images from the swap chain
+	   uint32_t swapChainImageCount;
+	   vkGetSwapchainImagesKHR(m_logicalDeviceManager->getLogicalDevice(), m_swapChain, &swapChainImageCount, nullptr);
+	   m_swapChainImages.resize(swapChainImageCount);
+	   vkGetSwapchainImagesKHR(m_logicalDeviceManager->getLogicalDevice(), m_swapChain, &swapChainImageCount, m_swapChainImages.data());
+
+		// Stroing the variables
+	   m_swapChainImageFormat = surfaceFormat.format;
+	   m_swapChainExtent = extent;
 
 	   std::cout << "Swap chain created successfully!" << std::endl;
     }
 
     void SwapChain::destroySwapChain()
     {
+		for (auto imageView : m_swapChainImageViews) 
+		{
+			vkDestroyImageView(m_logicalDeviceManager->getLogicalDevice(), imageView, nullptr);
+			std::cout << "Swap chain image view destroyed!" << std::endl;
+			imageView = VK_NULL_HANDLE; 
+		}
+
 		if (m_swapChain != VK_NULL_HANDLE)
 		{
 			vkDestroySwapchainKHR(m_logicalDeviceManager->getLogicalDevice(), m_swapChain, nullptr);
+			m_swapChain = VK_NULL_HANDLE;
+			std::cout << "Swap chain destroyed!" << std::endl;
 		}
     }
 
@@ -137,5 +155,32 @@ namespace QVR
 
 			return actualExtent;
 		}
+	}
+
+	void SwapChain::createSwapChainImageViews()
+	{
+		m_swapChainImageViews.resize(m_swapChainImages.size());
+		for (size_t i = 0; i < m_swapChainImages.size(); i++)
+		{
+			VkImageViewCreateInfo createInfo{};
+			createInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+			createInfo.image = m_swapChainImages[i];
+			createInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+			createInfo.format = m_swapChainImageFormat;
+			createInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY; //  default mapping
+			createInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY; //  default mapping
+			createInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY; //  default mapping
+			createInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY; //  default mapping
+			createInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+			createInfo.subresourceRange.baseMipLevel = 0;
+			createInfo.subresourceRange.levelCount = 1;
+			createInfo.subresourceRange.baseArrayLayer = 0;
+			createInfo.subresourceRange.layerCount = 1;
+			if (vkCreateImageView(m_logicalDeviceManager->getLogicalDevice(), &createInfo, nullptr, &m_swapChainImageViews[i]) != VK_SUCCESS)
+			{
+				throw std::runtime_error("failed to create image views!");
+			}
+		}
+		std::cout << "Swap chain image views created successfully!" << std::endl;
 	}
 }

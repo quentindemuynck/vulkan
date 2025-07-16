@@ -77,7 +77,9 @@ set(SOURCES
     src/vulkan/setup/physicalDeviceManager.cpp 
     src/vulkan/setup/logicalDeviceManager.cpp 
     src/vulkan/presentation/windowSurface.cpp
-    src/vulkan/presentation/swapChain.cpp)
+    src/vulkan/presentation/swapChain.cpp
+    src/vulkan/presentation/pipeline/pipeline.cpp
+    src/vulkan/presentation/pipeline/shader.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -92,6 +94,8 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/vulkan
     src/vulkan/setup
     src/vulkan/presentation
+    src/vulkan/helper
+
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )
