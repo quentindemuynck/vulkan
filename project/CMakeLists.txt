@@ -69,7 +69,18 @@ FetchContent_MakeAvailable(assimp)
 # ─── executable & sources ──────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
- "src/core/Instance.cpp" "src/window/Window.cpp" "src/core/Device.cpp"  "src/core/SwapChain.cpp" "src/render/TextureArrayManager.cpp" "src/render/Texture.cpp" "src/render/Model.cpp" "src/render/Material.cpp" "src/render/Mesh.cpp" "src/render/Renderer.cpp" "src/resources/VulkanApp.cpp" "src/resources/Camera.cpp" "src/resources/Light.cpp")
+    src/core/application.cpp 
+    src/core/window.cpp 
+    src/vulkan/vulkanContext.cpp
+    src/vulkan/setup/debugMessenger.cpp
+    src/vulkan/setup/instanceManager.cpp 
+    src/vulkan/setup/physicalDeviceManager.cpp 
+    src/vulkan/setup/logicalDeviceManager.cpp 
+    src/vulkan/presentation/windowSurface.cpp
+    src/vulkan/presentation/swapChain.cpp
+    src/vulkan/presentation/pipeline/pipeline.cpp
+    src/vulkan/presentation/pipeline/shader.cpp)
+
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 # includes for your code + third-party libs
@@ -78,12 +89,17 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     3rdParty/stb-master
     3rdParty/tinyobjloader
     src/core
-    src/window
-    src/render
-    src/resources
+    src
+    src/util
+    src/vulkan
+    src/vulkan/setup
+    src/vulkan/presentation
+    src/vulkan/helper
+
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )
+
 
 # link GLFW so its include dirs (GLFW/glfw3.h) are added
 target_link_libraries(${PROJECT_NAME} PRIVATE glfw)
@@ -108,7 +124,7 @@ if (NOT EXISTS ${GLSLC})
 endif()
 
 # ─── Shader directories ─────────────────────────────────────────────────────
-set(SHADER_DIR        "${CMAKE_SOURCE_DIR}/vulkan/shaders")
+set(SHADER_DIR        "${CMAKE_SOURCE_DIR}/project/shaders")
 set(SPIRV_OUTPUT_DIR  "${CMAKE_BINARY_DIR}/shaders")
 file(MAKE_DIRECTORY "${SPIRV_OUTPUT_DIR}")
 

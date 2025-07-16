@@ -1,0 +1,28 @@
+#pragma once
+#include <string>
+#include <vulkan/vulkan_core.h>
+#include "vulkan/presentation/swapChain.h"
+
+#include "structs.h"
+
+namespace QVR
+{
+	class Pipeline final
+	{
+	public:
+		Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain , VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile);
+		Pipeline(const Pipeline&) = delete;
+		Pipeline(Pipeline&&) = delete;
+		Pipeline& operator=(const Pipeline&) = delete;
+		Pipeline& operator=(Pipeline&&) = delete;
+		virtual ~Pipeline() = default;
+		VkPipeline getPipeline() const { return m_pipeline; }
+		VkPipelineLayout getPipelineLayout() const { return m_pipelineLayout; }
+	private:
+		void createGraphicsPipeline(VkDevice device, VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile);
+		util::DeletionQueue& m_deletionQueue; // Deletion queue for cleanup
+		VkPipeline m_pipeline{ VK_NULL_HANDLE };
+		VkPipelineLayout m_pipelineLayout{ VK_NULL_HANDLE };
+		SwapChain& m_swapchain; // Reference to the swapchain
+	};
+}
