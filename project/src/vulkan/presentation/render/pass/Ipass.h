@@ -15,7 +15,7 @@ namespace QVR
 		IPass& operator=(IPass&&) = delete;
 		virtual ~IPass() = default;
 
-		virtual void draw() = 0;
+		virtual void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) = 0;
 
 		RenderPass* getRenderPass() const { return m_renderPass; }
 

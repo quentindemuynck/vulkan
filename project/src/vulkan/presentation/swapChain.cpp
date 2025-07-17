@@ -15,6 +15,7 @@ namespace QVR
 		m_windowSurface(windowSurface), m_logicalDeviceManager(logicalDevice)
 	{
 		createSwapChain();
+		createSwapChainImageViews();
 		m_deletionQueue.push([this]()
 			{
 				destroySwapChain();

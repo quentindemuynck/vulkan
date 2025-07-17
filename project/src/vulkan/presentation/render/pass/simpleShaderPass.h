@@ -17,7 +17,7 @@ namespace QVR
 		SimpleShaderPass& operator=(const SimpleShaderPass&) = delete;
 		SimpleShaderPass& operator=(SimpleShaderPass&&) = delete;
 		virtual ~SimpleShaderPass();
-		void draw() override;
+		void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
 
 	private:
 		void createPass() override;

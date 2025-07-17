@@ -83,7 +83,8 @@ set(SOURCES
     src/vulkan/presentation/pipeline/renderPass.cpp 
     src/vulkan/presentation/render/pass/Ipass.h 
     src/vulkan/presentation/render/pass/simpleShaderPass.cpp
-    src/vulkan/presentation/render/renderer.cpp)
+    src/vulkan/presentation/render/renderer.cpp
+    src/vulkan/commands/commandPool.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -102,6 +103,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/vulkan/presentation/render
     src/vulkan/presentation/render/pass
     src/vulkan/helper
+    src/vulkan/commands
 
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include

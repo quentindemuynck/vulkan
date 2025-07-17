@@ -30,6 +30,8 @@ namespace QVR
 		VkFormat getSwapChainImageFormat() const { return m_swapChainImageFormat; }
 		VkExtent2D getSwapChainExtent() const { return m_swapChainExtent; }
 
+		const std::vector<VkFramebuffer>& getFrameBuffers() const { return m_frameBuffers; }
+
 		void createFrameBuffers(IPass& pass); // MUST CALL THIS TO CREATE FRAME BUFFERS
 
 	private:
