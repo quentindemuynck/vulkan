@@ -1,0 +1,28 @@
+#pragma once
+// Didn't know a proper name for this pass, so I just called it simpleShaderPass
+// It is the pass used in the triangle example
+#include "Ipass.h"
+#include "pipeline.h"
+#include "vulkanContext.h"
+#include "renderPass.h"
+
+namespace QVR
+{
+	class SimpleShaderPass : public IPass
+	{
+	public:
+		SimpleShaderPass(VulkanContext& context);
+		SimpleShaderPass(const SimpleShaderPass&) = delete;
+		SimpleShaderPass(SimpleShaderPass&&) = delete;
+		SimpleShaderPass& operator=(const SimpleShaderPass&) = delete;
+		SimpleShaderPass& operator=(SimpleShaderPass&&) = delete;
+		virtual ~SimpleShaderPass();
+		void draw() override;
+
+	private:
+		void createPass() override;
+		void createPipeline();
+
+		VulkanContext& m_vulkanContext;
+	};
+}

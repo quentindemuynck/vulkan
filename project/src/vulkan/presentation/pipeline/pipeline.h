@@ -10,7 +10,7 @@ namespace QVR
 	class Pipeline final
 	{
 	public:
-		Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain , VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile);
+		Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain , VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, std::string pipeLineName = "Default");
 		Pipeline(const Pipeline&) = delete;
 		Pipeline(Pipeline&&) = delete;
 		Pipeline& operator=(const Pipeline&) = delete;
@@ -20,9 +20,14 @@ namespace QVR
 		VkPipelineLayout getPipelineLayout() const { return m_pipelineLayout; }
 	private:
 		void createGraphicsPipeline(VkDevice device, VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile);
+		void destroyPipeline();
 		util::DeletionQueue& m_deletionQueue; // Deletion queue for cleanup
 		VkPipeline m_pipeline{ VK_NULL_HANDLE };
 		VkPipelineLayout m_pipelineLayout{ VK_NULL_HANDLE };
 		SwapChain& m_swapchain; // Reference to the swapchain
+		VkDevice m_device{ VK_NULL_HANDLE }; // Vulkan device handle
+
+		// Debug
+		std::string m_pipeLineName;
 	};
 }

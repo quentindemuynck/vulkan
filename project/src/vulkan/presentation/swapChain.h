@@ -9,6 +9,8 @@
 
 namespace QVR
 {
+	class IPass;
+
 	class SwapChain final
 	{
 	public:
@@ -28,6 +30,8 @@ namespace QVR
 		VkFormat getSwapChainImageFormat() const { return m_swapChainImageFormat; }
 		VkExtent2D getSwapChainExtent() const { return m_swapChainExtent; }
 
+		void createFrameBuffers(IPass& pass); // MUST CALL THIS TO CREATE FRAME BUFFERS
+
 	private:
 		VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
 		VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
@@ -46,5 +50,7 @@ namespace QVR
 		std::vector<VkImageView> m_swapChainImageViews;
 		VkFormat m_swapChainImageFormat;
 		VkExtent2D m_swapChainExtent;
+
+		std::vector<VkFramebuffer> m_frameBuffers;
 	};
 }

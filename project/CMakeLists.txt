@@ -79,7 +79,11 @@ set(SOURCES
     src/vulkan/presentation/windowSurface.cpp
     src/vulkan/presentation/swapChain.cpp
     src/vulkan/presentation/pipeline/pipeline.cpp
-    src/vulkan/presentation/pipeline/shader.cpp)
+    src/vulkan/presentation/pipeline/shader.cpp 
+    src/vulkan/presentation/pipeline/renderPass.cpp 
+    src/vulkan/presentation/render/pass/Ipass.h 
+    src/vulkan/presentation/render/pass/simpleShaderPass.cpp
+    src/vulkan/presentation/render/renderer.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -94,6 +98,9 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/vulkan
     src/vulkan/setup
     src/vulkan/presentation
+    src/vulkan/presentation/pipeline
+    src/vulkan/presentation/render
+    src/vulkan/presentation/render/pass
     src/vulkan/helper
 
     ${glm_SOURCE_DIR}

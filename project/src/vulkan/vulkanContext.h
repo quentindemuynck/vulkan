@@ -19,9 +19,18 @@ namespace QVR
 		VulkanContext(VulkanContext&&) = delete;
 		VulkanContext& operator=(VulkanContext&&) = delete;
 
-		void init(GLFWwindow* window);
 		void shutdown();
+
+		InstanceManager* getInstanceManager() const { return m_instanceManager; }
+		DebugMessenger* getDebugMessenger() const { return m_debugMessenger; }
+		WindowSurface* getWindowSurface() const { return m_windowSurface; }
+		PhysicalDeviceManager* getPhysicalDeviceManager() const { return m_physicalDeviceManager; }
+		LogicalDeviceManager* getLogicalDeviceManager() const { return m_logicalDeviceManager; }
+		SwapChain* getSwapChain() const { return m_swapChain; }
+
+		util::DeletionQueue& getDeletionQueue() { return m_deletionQueue; }
 	private:
+		void init(GLFWwindow* window);
 
 		util::DeletionQueue  m_deletionQueue;
 		InstanceManager* m_instanceManager = nullptr;

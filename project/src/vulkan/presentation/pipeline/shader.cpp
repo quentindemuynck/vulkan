@@ -1,8 +1,10 @@
 #include "shader.h"
 
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+namespace fs = std::filesystem;
 
 namespace QVR
 {
@@ -19,11 +21,12 @@ namespace QVR
 
 	std::vector<char> Shader::readFile(const std::string& filename) // returns byte array from the shader
 	{
+
 		std::ifstream file(filename, std::ios::ate | std::ios::binary);
 
 		if (!file.is_open()) 
 		{
-			throw std::runtime_error("failed to open file!");
+			throw std::runtime_error("failed to open shader file!");
 		}
 
 		size_t fileSize = (size_t)file.tellg(); // get the size of the file (ate starts at the end)

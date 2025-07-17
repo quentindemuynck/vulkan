@@ -1,5 +1,8 @@
 #include "application.h"
 
+#include "simpleShaderPass.h"
+
+
 namespace QVR
 {
 	void Application::init()
@@ -8,6 +11,12 @@ namespace QVR
 		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize, false);
 
 		m_vulkanContext = new VulkanContext(m_window->getWindow());
+		m_renderer = new Renderer(*m_vulkanContext);
+
+		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext);
+		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
+
+		m_vulkanContext->getSwapChain()->createFrameBuffers(*m_simpleShaderPass);
 	}
 
 	void Application::cleanup()
@@ -19,6 +28,14 @@ namespace QVR
 
 		delete m_window;
 		m_window = nullptr;
+
+		delete m_renderer;
+		m_renderer = nullptr;
+
+		delete m_simpleShaderPass;
+		m_simpleShaderPass = nullptr;
+
+
 	}
 
 	void Application::mainLoop()
@@ -26,6 +43,7 @@ namespace QVR
 		while (!glfwWindowShouldClose(m_window->getWindow())) 
 		{
 			glfwPollEvents();
+			m_renderer->drawFrame();
 		}
 	}
 

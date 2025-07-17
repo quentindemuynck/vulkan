@@ -1,6 +1,8 @@
 #pragma once
 #include "window.h"
 #include "vulkanContext.h"
+#include "renderer.h"
+#include "simpleShaderPass.h"
 
 namespace QVR
 {
@@ -17,6 +19,9 @@ namespace QVR
 
 		Window* m_window;
 		VulkanContext* m_vulkanContext;
+		Renderer* m_renderer;
+
+		SimpleShaderPass* m_simpleShaderPass{ nullptr };
 	};
 }
 

@@ -4,6 +4,7 @@
 #include <iostream>
 #include <ostream>
 
+#include "Ipass.h"
 #include "window.h"
 
 namespace QVR
@@ -104,6 +105,46 @@ namespace QVR
 			m_swapChain = VK_NULL_HANDLE;
 			std::cout << "Swap chain destroyed!" << std::endl;
 		}
+
+		bool printed = false;
+		for (auto framebuffer : m_frameBuffers)
+		{
+			if (framebuffer != VK_NULL_HANDLE)
+			{
+				vkDestroyFramebuffer(m_logicalDeviceManager->getLogicalDevice(), framebuffer, nullptr);
+				if (!printed) // Only print once)
+					std::cout << "Swap chain framebuffers destroyed!" << std::endl;
+				framebuffer = VK_NULL_HANDLE; // Set to null after destruction
+				printed = true;
+			}
+		}
+    }
+
+    void SwapChain::createFrameBuffers(IPass& pass)
+    {
+		m_frameBuffers.resize(m_swapChainImageViews.size());
+
+		for (size_t i = 0; i < m_swapChainImageViews.size(); i++)
+		{
+			VkImageView attachments[] = {
+				m_swapChainImageViews[i] // The image view of the swap chain image
+			};
+
+			VkFramebufferCreateInfo framebufferInfo{};
+			framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+			framebufferInfo.renderPass = pass.getRenderPass()->get(); 
+			framebufferInfo.attachmentCount = 1; 
+			framebufferInfo.pAttachments = attachments; 
+			framebufferInfo.width = m_swapChainExtent.width; 
+			framebufferInfo.height = m_swapChainExtent.height; 
+			framebufferInfo.layers = 1; 
+			if (vkCreateFramebuffer(m_logicalDeviceManager->getLogicalDevice(), &framebufferInfo, nullptr, &m_frameBuffers[i]) != VK_SUCCESS)
+			{
+				throw std::runtime_error("failed to create framebuffer!");
+			}
+		}
+
+		std::cout << "Swap chain framebuffers created successfully!" << std::endl;
     }
 
     VkSurfaceFormatKHR SwapChain::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
