@@ -45,6 +45,8 @@ namespace QVR
 			glfwPollEvents();
 			m_renderer->drawFrame();
 		}
+
+		vkDeviceWaitIdle(m_vulkanContext->getLogicalDeviceManager()->getLogicalDevice());
 	}
 
 	void Application::run()

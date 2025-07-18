@@ -91,6 +91,8 @@ namespace QVR
 			throw std::runtime_error("failed to record command buffer!");
 		}
 
+		m_syncObjects->getInFlightFence()->reset();
+
 
 		VkSubmitInfo submitInfo{};
 		submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -126,12 +128,12 @@ namespace QVR
 
 		presentInfo.pResults = nullptr; // Optional
 
+
 		if (vkQueuePresentKHR(m_vulkanContext.getLogicalDeviceManager()->getPresentQueue(), &presentInfo) != VK_SUCCESS)
 		{
 			throw std::runtime_error("failed to present swap chain image!");
 		}
 
-		m_syncObjects->getInFlightFence()->reset();
 	}
 
 	void Renderer::beginPass(IPass* pass)

@@ -46,7 +46,6 @@ namespace QVR
 			{
 				throw std::runtime_error("Failed to reset fence!");
 			}
-			std::cout << "Fence reset!" << std::endl;
 		}
 
 		void Fence::wait(uint64_t timeout)
