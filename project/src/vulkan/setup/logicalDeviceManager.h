@@ -19,6 +19,7 @@ namespace QVR
 
 		VkDevice getLogicalDevice() const { return m_logicalDevice; }
 		VkQueue getGraphicsQueue() const { return m_graphicsQueue; }
+		VkQueue getPresentQueue() const { return m_presentQueue; }
 
 	private:
 		void createLogicalDevice(bool validation);

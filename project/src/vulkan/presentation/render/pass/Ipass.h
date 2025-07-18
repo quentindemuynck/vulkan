@@ -18,6 +18,7 @@ namespace QVR
 		virtual void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) = 0;
 
 		RenderPass* getRenderPass() const { return m_renderPass; }
+		Pipeline* getPipeline() const { return m_pipeline; }
 
 	protected:
 		RenderPass* m_renderPass{ nullptr };

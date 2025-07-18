@@ -2,6 +2,7 @@
 #include "vulkanContext.h"  
 #include "Ipass.h"  
 #include "commandPool.h"  
+#include "syncObjects.h"
 
 namespace QVR  
 {  
@@ -19,11 +20,17 @@ public:
 	void drawFrame();  
 private:  
 
-	void beginDrawing(VkCommandBuffer commandBuffer, uint32_t imageIndex);  
+	void beginDrawing(VkCommandBuffer commandBuffer);  
 	void endDrawing(VkCommandBuffer commandBuffer);
+
+	void beginPass(IPass* pass);
+	void endPass();
 
 	VulkanContext& m_vulkanContext;  
 	CommandPool* m_commandPool; // Command pool for command buffers  
-	std::vector<IPass*> m_passes; // List of passes to render  
+	std::vector<IPass*> m_passes; // List of passes to render
+	sync::syncObjects* m_syncObjects; // Synchronization objects for rendering
+	uint32_t m_imageIndex;
+
 };  
 }
