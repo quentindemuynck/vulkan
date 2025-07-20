@@ -9,7 +9,7 @@ namespace QVR
 	class CommandPool final
 	{
 	public:
-		CommandPool(PhysicalDeviceManager& physicalDeviceManager, LogicalDeviceManager& logicalDeviceManager, util::DeletionQueue& deletionQueue);
+		CommandPool(PhysicalDeviceManager& physicalDeviceManager, LogicalDeviceManager& logicalDeviceManager, util::DeletionQueue& deletionQueue, const int maxFramesInFlight);
 		CommandPool(const CommandPool&) = delete;
 		CommandPool(CommandPool&&) = delete;
 		CommandPool& operator=(const CommandPool&) = delete;
@@ -17,16 +17,16 @@ namespace QVR
 		virtual ~CommandPool() = default;
 
 		VkCommandPool getCommandPool() const { return m_commandPool; }
-		VkCommandBuffer getCommandBuffer() const { return m_commandBuffer; }
+		std::vector<VkCommandBuffer> getCommandBuffers() const { return m_commandBuffers; }
 
 	private:
 		void createCommandPool();
-		void createCommandBuffer();
+		void createCommandBuffers(int amount);
 
 		void destroyCommandPool();
 
 		VkCommandPool m_commandPool{ VK_NULL_HANDLE };
-		VkCommandBuffer m_commandBuffer{ VK_NULL_HANDLE };
+		std::vector<VkCommandBuffer> m_commandBuffers{ VK_NULL_HANDLE };
 
 		PhysicalDeviceManager& m_physicalDeviceManager;
 		LogicalDeviceManager& m_logicalDeviceManager;

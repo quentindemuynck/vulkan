@@ -9,20 +9,24 @@ namespace QVR
 		class syncObjects final
 		{
 		public:
-			syncObjects(VkDevice device, util::DeletionQueue& deletionQueue);
+			syncObjects(VkDevice device, util::DeletionQueue& deletionQueue,const int maxFramesInFlight);
 			~syncObjects();
 			syncObjects(const syncObjects&) = delete;
 			syncObjects(syncObjects&&) = delete;
 			syncObjects& operator=(const syncObjects&) = delete;
 			syncObjects& operator=(syncObjects&&) = delete;
+			const std::vector<Fence*>&
+				getInFlightFences() const { return m_inFlightFences; }
 
-			Fence* getInFlightFence() const { return m_inFlightFence; }
-			Semaphore* getImageAvailableSemaphore() const { return m_imageAvailableSemaphore; }
-			Semaphore* getRenderFinishedSemaphore() const { return m_renderFinishedSemaphore; }
+			const std::vector<Semaphore*>&
+				getImageAvailableSemaphores() const { return m_imageAvailableSemaphores; }
+
+			const std::vector<Semaphore*>&
+				getRenderFinishedSemaphores() const { return m_renderFinishedSemaphores; }
 		private:
-			Fence* m_inFlightFence{ nullptr };
-			Semaphore* m_imageAvailableSemaphore{ nullptr };
-			Semaphore* m_renderFinishedSemaphore{ nullptr };
+			std::vector<Fence*>     m_inFlightFences{};
+			std::vector<Semaphore*> m_imageAvailableSemaphores{};
+			std::vector<Semaphore*> m_renderFinishedSemaphores{};
 		};
 	}
 }

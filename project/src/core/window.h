@@ -6,6 +6,11 @@
 
 namespace QVR
 {
+	class SwapChain;
+}
+
+namespace QVR
+{
 	class Window final
 	{
 	public:
@@ -18,10 +23,17 @@ namespace QVR
 		Window& operator=(Window&&) = delete;
 
 		GLFWwindow* getWindow() const { return m_window; }
+		const util::vector2i& getWindowSize() const { return WINDOW_SIZE; }
+		const std::string& getTitle() const { return m_title; }
+
+		void setSwapChain(SwapChain* swapChain) { m_swapChain = swapChain; }
 
 	private:
+		static void framebufferResizeCallback(GLFWwindow* window, int width, int height);
+
 		const util::vector2i WINDOW_SIZE;
 		std::string m_title;
 		GLFWwindow* m_window = nullptr;
+		SwapChain* m_swapChain = nullptr;
 	};
 }

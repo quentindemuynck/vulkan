@@ -2,7 +2,7 @@
 
 namespace QVR
 {
-	VulkanContext::VulkanContext(GLFWwindow* window)
+	VulkanContext::VulkanContext(Window* window)
 	{
 		init(window);
 	}
@@ -32,7 +32,7 @@ namespace QVR
 
 	}
 
-	void VulkanContext::init(GLFWwindow* window)
+	void VulkanContext::init(Window* window)
 	{
 
 #ifdef NDEBUG
@@ -43,10 +43,10 @@ namespace QVR
 
 		m_instanceManager = new InstanceManager(m_deletionQueue, enableValidationLayers);
 		m_debugMessenger = new DebugMessenger(m_deletionQueue, enableValidationLayers, m_instanceManager->getInstance());
-		m_windowSurface = new WindowSurface(m_deletionQueue, m_instanceManager->getInstance(), window);
+		m_windowSurface = new WindowSurface(m_deletionQueue, m_instanceManager->getInstance(), window->getWindow());
 		m_physicalDeviceManager = new PhysicalDeviceManager(m_deletionQueue, m_instanceManager->getInstance(), m_windowSurface->getSurface());
 		m_logicalDeviceManager = new LogicalDeviceManager(m_deletionQueue, m_physicalDeviceManager, m_instanceManager, enableValidationLayers);
-		m_swapChain = new SwapChain(m_deletionQueue, m_physicalDeviceManager, m_windowSurface, m_logicalDeviceManager);
+		m_swapChain = new SwapChain(m_deletionQueue, m_physicalDeviceManager, m_windowSurface, m_logicalDeviceManager, window);
 	}
 
 	void VulkanContext::shutdown()

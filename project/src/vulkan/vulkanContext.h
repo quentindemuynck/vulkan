@@ -12,7 +12,7 @@ namespace QVR
 	class VulkanContext final
 	{
 	public:
-		VulkanContext(GLFWwindow* window);
+		VulkanContext(Window* window);
 		~VulkanContext();
 		VulkanContext(const VulkanContext&) = delete;
 		VulkanContext& operator=(const VulkanContext&) = delete;
@@ -30,7 +30,7 @@ namespace QVR
 
 		util::DeletionQueue& getDeletionQueue() { return m_deletionQueue; }
 	private:
-		void init(GLFWwindow* window);
+		void init(Window* window);
 
 		util::DeletionQueue  m_deletionQueue;
 		InstanceManager* m_instanceManager = nullptr;

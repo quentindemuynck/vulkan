@@ -8,15 +8,16 @@ namespace QVR
 	void Application::init()
 	{
 		const util::vector2i windowSize = { 800, 600 };
-		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize, false);
+		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize, true);
 
-		m_vulkanContext = new VulkanContext(m_window->getWindow());
+		m_vulkanContext = new VulkanContext(m_window);
 		m_renderer = new Renderer(*m_vulkanContext);
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext);
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
 
 		m_vulkanContext->getSwapChain()->createFrameBuffers(*m_simpleShaderPass);
+		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
 	}
 
 	void Application::cleanup()

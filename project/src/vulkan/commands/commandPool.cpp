@@ -2,13 +2,13 @@
 
 namespace QVR
 {
-	CommandPool::CommandPool(PhysicalDeviceManager& physicalDeviceManager, LogicalDeviceManager& logicalDeviceManager, util::DeletionQueue& deletionQueue)
+	CommandPool::CommandPool(PhysicalDeviceManager& physicalDeviceManager, LogicalDeviceManager& logicalDeviceManager, util::DeletionQueue& deletionQueue,const int maxFramesInFlight)
 		: m_physicalDeviceManager(physicalDeviceManager),
 		m_logicalDeviceManager(logicalDeviceManager),
 		m_deletionQueue(deletionQueue)
 	{
 		createCommandPool();
-		createCommandBuffer();
+		createCommandBuffers(maxFramesInFlight);
 
 		m_deletionQueue.push([this]() { destroyCommandPool(); });
 	}
@@ -29,14 +29,16 @@ namespace QVR
 		std::cout << "Command pool created successfully!" << std::endl;
 	}
 
-	void CommandPool::createCommandBuffer()
+	void CommandPool::createCommandBuffers(int amount)
 	{
+		m_commandBuffers.resize(amount);
+
 		VkCommandBufferAllocateInfo allocInfo{};
 		allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
 		allocInfo.commandPool = m_commandPool;
 		allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; 
-		allocInfo.commandBufferCount = 1; 
-		if (vkAllocateCommandBuffers(m_logicalDeviceManager.getLogicalDevice(), &allocInfo, &m_commandBuffer) != VK_SUCCESS)
+		allocInfo.commandBufferCount = (uint32_t) m_commandBuffers.size();
+		if (vkAllocateCommandBuffers(m_logicalDeviceManager.getLogicalDevice(), &allocInfo, m_commandBuffers.data()) != VK_SUCCESS)
 		{
 			throw std::runtime_error("failed to allocate command buffer!");
 		}

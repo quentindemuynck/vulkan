@@ -15,7 +15,7 @@ namespace QVR
 	{
 	public:
 
-		SwapChain(util::DeletionQueue& deletionQueue ,PhysicalDeviceManager* physicalDeviceManager, WindowSurface* windowSurface, LogicalDeviceManager* logicalDevice);
+		SwapChain(util::DeletionQueue& deletionQueue ,PhysicalDeviceManager* physicalDeviceManager, WindowSurface* windowSurface, LogicalDeviceManager* logicalDevice, Window* window);
 		~SwapChain() = default;
 		SwapChain(const SwapChain&) = delete;
 		SwapChain& operator=(const SwapChain&) = delete;
@@ -29,10 +29,13 @@ namespace QVR
 		const std::vector<VkImageView>& getSwapChainImageViews() const { return m_swapChainImageViews; }
 		VkFormat getSwapChainImageFormat() const { return m_swapChainImageFormat; }
 		VkExtent2D getSwapChainExtent() const { return m_swapChainExtent; }
+		bool isFrameBuffersResized() const { return m_frameBuffersResized; }
 
 		const std::vector<VkFramebuffer>& getFrameBuffers() const { return m_frameBuffers; }
 
 		void createFrameBuffers(IPass& pass); // MUST CALL THIS TO CREATE FRAME BUFFERS
+		void recreateSwapChain();
+		void setFrameBuffersResized(bool resized) { m_frameBuffersResized = resized; }
 
 	private:
 		VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
@@ -54,5 +57,8 @@ namespace QVR
 		VkExtent2D m_swapChainExtent;
 
 		std::vector<VkFramebuffer> m_frameBuffers;
+		IPass* m_pass{ nullptr }; // Pas usedf for creating frame buffers
+
+		bool m_frameBuffersResized{ false };
 	};
 }

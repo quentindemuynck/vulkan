@@ -10,9 +10,9 @@
 namespace QVR
 {
 	SwapChain::SwapChain(util::DeletionQueue& deletionQueue, PhysicalDeviceManager* physicalDeviceManager,
-		WindowSurface* windowSurface, LogicalDeviceManager* logicalDevice)
+		WindowSurface* windowSurface, LogicalDeviceManager* logicalDevice, Window* window)
 		: m_deletionQueue(deletionQueue), m_physicalDeviceManager(physicalDeviceManager),
-		m_windowSurface(windowSurface), m_logicalDeviceManager(logicalDevice)
+		m_windowSurface(windowSurface), m_logicalDeviceManager(logicalDevice), m_window(window)
 	{
 		createSwapChain();
 		createSwapChainImageViews();
@@ -146,6 +146,31 @@ namespace QVR
 		}
 
 		std::cout << "Swap chain framebuffers created successfully!" << std::endl;
+		m_pass = &pass; // Store the pass used for creating frame buffers
+    }
+
+    void SwapChain::recreateSwapChain()
+    {
+
+		int width = 0, height = 0;
+		glfwGetFramebufferSize(m_window->getWindow(), &width, &height);
+		while (width == 0 || height == 0) {
+			glfwGetFramebufferSize(m_window->getWindow(), &width, &height);
+			glfwWaitEvents();
+		}
+
+		if (!m_pass)
+		{
+			return;
+		}
+
+		vkDeviceWaitIdle(m_logicalDeviceManager->getLogicalDevice());
+
+		destroySwapChain();
+		createSwapChain();
+		createSwapChainImageViews(); 
+		createFrameBuffers(*m_pass); 
+		std::cout << "Swap chain recreated successfully!" << std::endl;
     }
 
     VkSurfaceFormatKHR SwapChain::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
