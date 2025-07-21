@@ -5,7 +5,7 @@
 
 namespace QVR
 {
-	 Window::Window(std::string title, const util::vector2i windowSize, bool resizable):
+	 Window::Window(std::string title, const glm::ivec2 windowSize, bool resizable):
 		 m_title(title), WINDOW_SIZE(windowSize)
 	{
 		 glfwInit();

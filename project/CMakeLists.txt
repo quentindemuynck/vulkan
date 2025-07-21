@@ -108,6 +108,8 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/vulkan/helper
     src/vulkan/commands
     src/vulkan/syncObjects
+    src/vulkan/scene
+
 
 
     ${glm_SOURCE_DIR}
