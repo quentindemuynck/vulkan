@@ -2,6 +2,7 @@
 #include "structs.h"
 #include "instanceManager.h"
 #include "debugMessenger.h"
+#include "deviceAllocator.h"
 #include "logicalDeviceManager.h"
 #include "physicalDeviceManager.h"
 #include "swapChain.h"
@@ -38,6 +39,7 @@ namespace QVR
 		WindowSurface* m_windowSurface = nullptr;
 		PhysicalDeviceManager* m_physicalDeviceManager = nullptr;
 		LogicalDeviceManager* m_logicalDeviceManager = nullptr;
+		helper::DeviceAllocator* m_deviceAllocator = nullptr;
 		SwapChain* m_swapChain = nullptr;
 	};
 }

@@ -1,7 +1,7 @@
 #include "application.h"
 
 #include "simpleShaderPass.h"
-
+#include "buffer.h"
 
 namespace QVR
 {

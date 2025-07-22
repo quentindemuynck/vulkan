@@ -27,6 +27,9 @@ namespace QVR
 		delete m_logicalDeviceManager;
 		m_logicalDeviceManager = nullptr;
 
+		delete m_deviceAllocator;
+		m_deviceAllocator = nullptr;
+
 		delete m_swapChain;
 		m_swapChain = nullptr;
 
@@ -46,6 +49,7 @@ namespace QVR
 		m_windowSurface = new WindowSurface(m_deletionQueue, m_instanceManager->getInstance(), window->getWindow());
 		m_physicalDeviceManager = new PhysicalDeviceManager(m_deletionQueue, m_instanceManager->getInstance(), m_windowSurface->getSurface());
 		m_logicalDeviceManager = new LogicalDeviceManager(m_deletionQueue, m_physicalDeviceManager, m_instanceManager, enableValidationLayers);
+		m_deviceAllocator = new helper::DeviceAllocator(m_logicalDeviceManager, m_physicalDeviceManager, m_instanceManager, m_deletionQueue);
 		m_swapChain = new SwapChain(m_deletionQueue, m_physicalDeviceManager, m_windowSurface, m_logicalDeviceManager, window);
 	}
 

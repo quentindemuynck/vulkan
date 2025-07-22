@@ -92,7 +92,9 @@ set(SOURCES
     src/scene/scene.cpp
     src/scene/material.cpp
     src/scene/texture.cpp
-    src/vulkan/helper/buffer.cpp)
+    src/vulkan/helper/buffer.cpp 
+    src/vulkan/helper/image.cpp
+    src/vulkan/helper/deviceAllocator.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 

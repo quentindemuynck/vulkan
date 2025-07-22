@@ -2,6 +2,7 @@
 #include "pipeline.h"
 #include "renderPass.h"
 
+
 namespace QVR
 {
 	class IPass
