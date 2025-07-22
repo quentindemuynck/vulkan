@@ -87,7 +87,12 @@ set(SOURCES
     src/vulkan/commands/commandPool.cpp 
     src/vulkan/syncObjects/fence.cpp 
     src/vulkan/syncObjects/semaphore.cpp 
-    src/vulkan/syncObjects/syncObjects.cpp)
+    src/vulkan/syncObjects/syncObjects.cpp 
+    src/scene/model.cpp
+    src/scene/scene.cpp
+    src/scene/material.cpp
+    src/scene/texture.cpp
+    src/vulkan/helper/buffer.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
