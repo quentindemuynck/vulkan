@@ -14,8 +14,8 @@ namespace QVR
 		m_renderer = new Renderer(*m_vulkanContext);
 
 		// Initialize the scene and models
-		m_scene = new scene::Scene(); // Create a new scene
 		m_models.push_back(new scene::Model(m_vulkanContext));
+		m_scene = new scene::Scene(m_models); 
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene);
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer

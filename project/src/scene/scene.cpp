@@ -5,7 +5,12 @@ namespace QVR
 	namespace scene
 	{
 		Scene::Scene(std::vector<scene::Model*> models)
+			: m_models(models)
 		{
+			if (m_models.empty())
+			{
+				throw std::runtime_error("Scene initialized with an empty model list.");
+			}
 		}
 
 		void Scene::addModel(scene::Model* model)
