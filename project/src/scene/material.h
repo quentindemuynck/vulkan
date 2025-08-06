@@ -1,9 +1,11 @@
 #pragma once
+#include "texture.h"
 
 namespace QVR
 {
 	namespace scene
 	{
+
 		class Material
 		{
 		public:
@@ -14,7 +16,8 @@ namespace QVR
 			Material& operator=(const Material&) = delete;
 			Material(Material&&) = delete;
 			Material& operator=(Material&&) = delete;
-			// Add material properties and methods here
+		private:
+			Texture* m_diffuseTexture{ nullptr };
 		};
 
 	}

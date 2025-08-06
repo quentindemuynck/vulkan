@@ -2,8 +2,8 @@
 
 namespace QVR
 {
-	SimpleShaderPass::SimpleShaderPass(VulkanContext& context):
-		m_vulkanContext(context)
+	SimpleShaderPass::SimpleShaderPass(VulkanContext& context, scene::Scene* scene):
+		m_vulkanContext(context), m_scene(scene)
 	{
 		createPass();
 		m_renderPass = new RenderPass(m_vulkanContext.getDeletionQueue(), m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
@@ -28,7 +28,17 @@ namespace QVR
 
 	void SimpleShaderPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 	{
-		vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+		for (auto& model : m_scene->getModels())
+		{
+			if (model)
+			{
+				model->draw(commandBuffer, m_pipeline);
+			}
+			else
+			{
+				std::cerr << "Warning: Encountered a null model in the scene." << std::endl;
+			}
+		}
 	}
 
 	void SimpleShaderPass::createPass()

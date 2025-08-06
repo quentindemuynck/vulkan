@@ -6,7 +6,7 @@ namespace QVR
 		: m_vulkanContext(context)
 	{
 		m_commandPool = new CommandPool(*m_vulkanContext.getPhysicalDeviceManager(),* m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getDeletionQueue(), MAX_FRAMES_IN_FLIGHT);
-		m_syncObjects = new sync::syncObjects(m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(), m_vulkanContext.getDeletionQueue(), MAX_FRAMES_IN_FLIGHT);	
+		m_syncObjects = new sync::syncObjects(m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(), m_vulkanContext.getDeletionQueue(), MAX_FRAMES_IN_FLIGHT);
 	}
 
 

@@ -2,9 +2,6 @@
 #include <vma/vk_mem_alloc.h>
 #include "structs.h"
 
-namespace QVR
-{
-}
 
 namespace QVR
 {
@@ -18,7 +15,7 @@ namespace QVR
 		{
 		public:
 			DeviceAllocator(LogicalDeviceManager* device, PhysicalDeviceManager* physicalDevice, InstanceManager* instance, util::DeletionQueue& m_deletionQueue);
-			~DeviceAllocator();
+			~DeviceAllocator() = default;
 			VkResult allocateMemory(VkMemoryRequirements memoryRequirements, VkMemoryPropertyFlags properties, VmaAllocation* memory);
 			void freeMemory(VmaAllocation memory);
 			VmaAllocator getAllocator() const;

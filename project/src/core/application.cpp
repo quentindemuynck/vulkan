@@ -13,11 +13,19 @@ namespace QVR
 		m_vulkanContext = new VulkanContext(m_window);
 		m_renderer = new Renderer(*m_vulkanContext);
 
-		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext);
+		// Initialize the scene and models
+		m_scene = new scene::Scene(); // Create a new scene
+		m_models.push_back(new scene::Model(m_vulkanContext));
+
+		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene);
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
 
 		m_vulkanContext->getSwapChain()->createFrameBuffers(*m_simpleShaderPass);
 		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
+
+
+
+
 	}
 
 	void Application::cleanup()
@@ -36,6 +44,17 @@ namespace QVR
 		delete m_simpleShaderPass;
 		m_simpleShaderPass = nullptr;
 
+		if (m_scene)
+		{
+			delete m_scene; 
+			m_scene = nullptr;
+		}
+
+		for (auto model : m_models)
+		{
+			delete model; 
+			model = nullptr;
+		}
 
 	}
 

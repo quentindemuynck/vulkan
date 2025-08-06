@@ -94,7 +94,8 @@ set(SOURCES
     src/scene/texture.cpp
     src/vulkan/helper/buffer.cpp 
     src/vulkan/helper/image.cpp
-    src/vulkan/helper/deviceAllocator.cpp)
+    src/vulkan/helper/deviceAllocator.cpp 
+    src/vulkan/helper/vmaImpl.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -115,7 +116,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/vulkan/helper
     src/vulkan/commands
     src/vulkan/syncObjects
-    src/vulkan/scene
+    src/scene
 
 
 

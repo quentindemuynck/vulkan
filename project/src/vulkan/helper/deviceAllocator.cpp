@@ -3,6 +3,8 @@
 #include "physicalDeviceManager.h"
 #include <stdexcept>
 
+#include "debugMessenger.h"
+
 
 namespace QVR
 {

@@ -1,12 +1,15 @@
 #pragma once
+#include <vma/vk_mem_alloc.h>
 #include <vulkan/vulkan.h>
-#include "deviceAllocator.h"
+#include "structs.h"
 
 
 namespace QVR
 {
 	namespace helper
 	{
+		class DeviceAllocator;
+
 		class Buffer final
 		{
 		public:
@@ -21,6 +24,8 @@ namespace QVR
 			VmaAllocation getAllocation() const { return m_allocation; }
 			VmaAllocationInfo getAllocationInfo() const { return m_allocationInfo; }
 			VkDeviceSize getSize() const { return m_size; }
+
+			void upload(const void* src, VkDeviceSize size);
 
 		protected:
 

@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <stdexcept>
+#include "deviceAllocator.h"
 
 namespace QVR
 {
@@ -42,6 +43,22 @@ namespace QVR
 				m_size = 0;
 				std::cout << "Buffer destroyed." << std::endl;
 			}
+		}
+
+		void Buffer::upload(const void* src, VkDeviceSize size)
+		{
+			if (size > m_size)
+			{
+				throw std::runtime_error("Upload size exceeds buffer size");
+			}
+			void* data;
+			VkResult result = vmaMapMemory(m_deviceAllocator->getAllocator(), m_allocation, &data); // Map the memory of the buffer
+			if (result != VK_SUCCESS)
+			{
+				throw std::runtime_error("Failed to map memory for buffer upload");
+			}
+			std::memcpy(data, src, static_cast<size_t>(size)); // Copy the data to the mapped memory
+			vmaUnmapMemory(m_deviceAllocator->getAllocator(), m_allocation); // Unmap the memory after copying
 		}
 	}
 }

@@ -28,6 +28,7 @@ namespace QVR
 		PhysicalDeviceManager* getPhysicalDeviceManager() const { return m_physicalDeviceManager; }
 		LogicalDeviceManager* getLogicalDeviceManager() const { return m_logicalDeviceManager; }
 		SwapChain* getSwapChain() const { return m_swapChain; }
+		helper::DeviceAllocator* getDeviceAllocator() const { return m_deviceAllocator; }
 
 		util::DeletionQueue& getDeletionQueue() { return m_deletionQueue; }
 	private:
