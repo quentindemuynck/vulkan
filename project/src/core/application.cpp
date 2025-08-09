@@ -14,6 +14,7 @@ namespace QVR
 		m_renderer = new Renderer(*m_vulkanContext);
 
 		// Initialize the scene and models
+		m_models.clear(); // Clear any existing models
 		m_models.push_back(new scene::Model(m_vulkanContext));
 		m_scene = new scene::Scene(m_models); 
 
@@ -22,9 +23,6 @@ namespace QVR
 
 		m_vulkanContext->getSwapChain()->createFrameBuffers(*m_simpleShaderPass);
 		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
-
-
-
 
 	}
 

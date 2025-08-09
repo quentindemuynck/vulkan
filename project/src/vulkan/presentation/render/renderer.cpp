@@ -5,15 +5,12 @@ namespace QVR
 	Renderer::Renderer(VulkanContext& context)
 		: m_vulkanContext(context)
 	{
-		m_commandPool = new CommandPool(*m_vulkanContext.getPhysicalDeviceManager(),* m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getDeletionQueue(), MAX_FRAMES_IN_FLIGHT);
-		m_syncObjects = new sync::syncObjects(m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(), m_vulkanContext.getDeletionQueue(), MAX_FRAMES_IN_FLIGHT);
+		m_syncObjects = new sync::syncObjects(m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(), m_vulkanContext.getDeletionQueue(), m_vulkanContext.MAX_FRAMES_IN_FLIGHT);
 	}
 
 
 	Renderer::~Renderer()
 	{
-		delete m_commandPool; // Clean up the command pool
-		m_commandPool = nullptr;
 
 		delete m_syncObjects; // Clean up synchronization objects
 		m_syncObjects = nullptr;
@@ -34,7 +31,7 @@ namespace QVR
 
 	void Renderer::drawFrame()
 	{
-		if (!beginDrawing(m_commandPool->getCommandBuffers().at(m_currentFrame)))
+		if (!beginDrawing(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame)))
 		{
 			return;
 		}
@@ -46,7 +43,7 @@ namespace QVR
 			{
 				beginPass(pass);
 
-				pass->draw(m_commandPool->getCommandBuffers().at(m_currentFrame), m_imageIndex);
+				pass->draw(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), m_imageIndex);
 
 				endPass();
 			}
@@ -56,7 +53,7 @@ namespace QVR
 			}
 		}
 
-		endDrawing(m_commandPool->getCommandBuffers().at(m_currentFrame));
+		endDrawing(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame));
 
 	}
 
@@ -85,7 +82,7 @@ namespace QVR
 		m_syncObjects->getInFlightFences().at(m_currentFrame)->reset();
 
 
-		vkResetCommandBuffer(m_commandPool->getCommandBuffers().at(m_currentFrame), 0);
+		vkResetCommandBuffer(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), 0);
 
 
 		VkCommandBufferBeginInfo beginInfo{};
@@ -156,7 +153,7 @@ namespace QVR
 			throw std::runtime_error("failed to present swap chain image!");
 		}
 
-		m_currentFrame = (m_currentFrame + 1) % MAX_FRAMES_IN_FLIGHT; // Cycle through frames
+		m_currentFrame = (m_currentFrame + 1) % m_vulkanContext.MAX_FRAMES_IN_FLIGHT; // Cycle through frames
 
 	}
 
@@ -176,8 +173,8 @@ namespace QVR
 		renderPassInfo.pClearValues = &clearColor;
 
 
-		vkCmdBeginRenderPass(m_commandPool->getCommandBuffers().at(m_currentFrame), &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-		vkCmdBindPipeline(m_commandPool->getCommandBuffers().at(m_currentFrame), VK_PIPELINE_BIND_POINT_GRAPHICS, pass->getPipeline()->getPipeline());
+		vkCmdBeginRenderPass(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+		vkCmdBindPipeline(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), VK_PIPELINE_BIND_POINT_GRAPHICS, pass->getPipeline()->getPipeline());
 
 		VkViewport viewport{};
 		viewport.x = 0.0f;
@@ -186,16 +183,16 @@ namespace QVR
 		viewport.height = static_cast<float>(m_vulkanContext.getSwapChain()->getSwapChainExtent().height);
 		viewport.minDepth = 0.0f;
 		viewport.maxDepth = 1.0f;
-		vkCmdSetViewport(m_commandPool->getCommandBuffers().at(m_currentFrame), 0, 1, &viewport);
+		vkCmdSetViewport(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), 0, 1, &viewport);
 
 		VkRect2D scissor{};
 		scissor.offset = { 0, 0 };
 		scissor.extent = m_vulkanContext.getSwapChain()->getSwapChainExtent();
-		vkCmdSetScissor(m_commandPool->getCommandBuffers().at(m_currentFrame), 0, 1, &scissor);
+		vkCmdSetScissor(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), 0, 1, &scissor);
 	}
 
 	void Renderer::endPass()
 	{
-		vkCmdEndRenderPass(m_commandPool->getCommandBuffers().at(m_currentFrame));
+		vkCmdEndRenderPass(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame));
 	}
 }

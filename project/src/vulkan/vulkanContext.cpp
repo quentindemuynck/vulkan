@@ -33,6 +33,9 @@ namespace QVR
 		delete m_swapChain;
 		m_swapChain = nullptr;
 
+		delete m_commandPool;
+		m_commandPool = nullptr;
+
 	}
 
 	void VulkanContext::init(Window* window)
@@ -51,6 +54,8 @@ namespace QVR
 		m_logicalDeviceManager = new LogicalDeviceManager(m_deletionQueue, m_physicalDeviceManager, m_instanceManager, enableValidationLayers);
 		m_deviceAllocator = new helper::DeviceAllocator(m_logicalDeviceManager, m_physicalDeviceManager, m_instanceManager, m_deletionQueue);
 		m_swapChain = new SwapChain(m_deletionQueue, m_physicalDeviceManager, m_windowSurface, m_logicalDeviceManager, window);
+		m_commandPool = new CommandPool(*m_physicalDeviceManager, *m_logicalDeviceManager, m_deletionQueue, MAX_FRAMES_IN_FLIGHT);
+
 	}
 
 	void VulkanContext::shutdown()

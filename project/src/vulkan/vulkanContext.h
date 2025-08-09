@@ -1,4 +1,5 @@
 #pragma once
+#include "commandPool.h"
 #include "structs.h"
 #include "instanceManager.h"
 #include "debugMessenger.h"
@@ -31,6 +32,10 @@ namespace QVR
 		helper::DeviceAllocator* getDeviceAllocator() const { return m_deviceAllocator; }
 
 		util::DeletionQueue& getDeletionQueue() { return m_deletionQueue; }
+		CommandPool* getCommandPool() const { return m_commandPool; }
+
+		const int MAX_FRAMES_IN_FLIGHT = 2; // Maximum number of frames in flight
+
 	private:
 		void init(Window* window);
 
@@ -42,5 +47,7 @@ namespace QVR
 		LogicalDeviceManager* m_logicalDeviceManager = nullptr;
 		helper::DeviceAllocator* m_deviceAllocator = nullptr;
 		SwapChain* m_swapChain = nullptr;
+		CommandPool* m_commandPool; // Command pool for command buffers  
+
 	};
 }

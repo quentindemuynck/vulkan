@@ -20,10 +20,8 @@ namespace QVR
 	
 		void addPass(IPass* pass); // Add a pass to the renderer  
 		void drawFrame();
-	private:  
-	
-		const int MAX_FRAMES_IN_FLIGHT = 2; // Maximum number of frames in flight
-	
+	private:
+
 		bool beginDrawing(VkCommandBuffer commandBuffer);  
 		void endDrawing(VkCommandBuffer commandBuffer);
 	
@@ -31,7 +29,6 @@ namespace QVR
 		void endPass();
 
 		VulkanContext& m_vulkanContext;  
-		CommandPool* m_commandPool; // Command pool for command buffers  
 		std::vector<IPass*> m_passes; // List of passes to render
 		sync::syncObjects* m_syncObjects; // Synchronization objects for rendering
 	
