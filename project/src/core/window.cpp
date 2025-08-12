@@ -5,8 +5,8 @@
 
 namespace QVR
 {
-	 Window::Window(std::string title, const glm::ivec2 windowSize, bool resizable):
-		 m_title(title), WINDOW_SIZE(windowSize)
+	 Window::Window(std::string title, const glm::ivec2 windowSize, Camera* cam, bool resizable):
+		 m_title(title), WINDOW_SIZE(windowSize), m_camera(cam)
 	{
 		 glfwInit();
 
@@ -34,6 +34,7 @@ namespace QVR
 		 if (appWindow)
 		 {
 			 appWindow->m_swapChain->setFrameBuffersResized(true);
+			 appWindow->m_camera->setAspectRatio(static_cast<float>(width) / static_cast<float>(height));
 		 }
 		 else
 		 {

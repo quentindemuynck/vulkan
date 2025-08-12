@@ -3,8 +3,10 @@
 #include <functional>
 #include <vulkan/vulkan_core.h>
 
+#include "glm/fwd.hpp"
 #include "glm/vec2.hpp"
 #include "glm/vec3.hpp"
+#include "glm/mat4x4.hpp"
 
 namespace QVR
 {
@@ -42,6 +44,20 @@ namespace QVR
 
                 return attributeDescriptions;
             }
+        };
+
+
+        struct MVP
+        {
+            glm::mat4 model{ 1.0f };
+            glm::mat4 view{ 1.0f };
+            glm::mat4 projection{ 1.0f };
+        };
+
+        struct VulkanLimits
+		{
+            VkDeviceSize minUBOOffsetAlign = 1;
+            VkDeviceSize minSSBOOffsetAlign = 1;
         };
 
         struct DeletionQueue

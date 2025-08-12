@@ -10,7 +10,9 @@ namespace QVR
 	VulkanContext::~VulkanContext()
 	{
 		shutdown();
-		
+
+		delete m_descriptorAllocator;
+		m_descriptorAllocator = nullptr;
 
 		delete m_debugMessenger;
 		m_debugMessenger = nullptr;
@@ -55,7 +57,7 @@ namespace QVR
 		m_deviceAllocator = new helper::DeviceAllocator(m_logicalDeviceManager, m_physicalDeviceManager, m_instanceManager, m_deletionQueue);
 		m_swapChain = new SwapChain(m_deletionQueue, m_physicalDeviceManager, m_windowSurface, m_logicalDeviceManager, window);
 		m_commandPool = new CommandPool(*m_physicalDeviceManager, *m_logicalDeviceManager, m_deletionQueue, MAX_FRAMES_IN_FLIGHT);
-
+		m_descriptorAllocator = new descriptors::DescriptorAllocator(m_logicalDeviceManager, m_deletionQueue, 0, 512);
 	}
 
 	void VulkanContext::shutdown()

@@ -1,16 +1,24 @@
 #pragma once
 #include <string>
 #include <vulkan/vulkan_core.h>
-#include "vulkan/presentation/swapChain.h"
+
+#include "descriptorSetLayout.h"
+#include "swapChain.h"
 
 #include "structs.h"
 
 namespace QVR
 {
+	struct PipelineSpecifications
+	{
+		std::vector<descriptors::DescriptorSetLayout*> descriptorSetLayouts = {};
+	};
+
+
 	class Pipeline final
 	{
 	public:
-		Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain , VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, std::string pipeLineName = "Default");
+		Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain, VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs = {}, std::string pipeLineName = "Default");
 		Pipeline(const Pipeline&) = delete;
 		Pipeline(Pipeline&&) = delete;
 		Pipeline& operator=(const Pipeline&) = delete;
@@ -19,7 +27,7 @@ namespace QVR
 		VkPipeline getPipeline() const { return m_pipeline; }
 		VkPipelineLayout getPipelineLayout() const { return m_pipelineLayout; }
 	private:
-		void createGraphicsPipeline(VkDevice device, VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile);
+		void createGraphicsPipeline(VkDevice device, VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs);
 		void destroyPipeline();
 		util::DeletionQueue& m_deletionQueue; // Deletion queue for cleanup
 		VkPipeline m_pipeline{ VK_NULL_HANDLE };

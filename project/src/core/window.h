@@ -6,6 +6,8 @@
 
 #include <glm/glm.hpp>
 
+#include "camera.h"
+
 namespace QVR
 {
 	class SwapChain;
@@ -16,7 +18,7 @@ namespace QVR
 	class Window final
 	{
 	public:
-		Window(std::string title, const glm::ivec2 windowSize, bool resizable = true);
+		Window(std::string title, const glm::ivec2 windowSize,Camera* cam,bool resizable = true);
 		~Window();
 
 		Window(const Window&) = delete;
@@ -37,5 +39,6 @@ namespace QVR
 		std::string m_title;
 		GLFWwindow* m_window = nullptr;
 		SwapChain* m_swapChain = nullptr;
+		Camera* m_camera{ nullptr };
 	};
 }

@@ -71,6 +71,7 @@ set(SOURCES
     src/main.cpp
     src/core/application.cpp 
     src/core/window.cpp 
+    src/core/camera.cpp 
     src/vulkan/vulkanContext.cpp
     src/vulkan/setup/debugMessenger.cpp
     src/vulkan/setup/instanceManager.cpp 
@@ -95,7 +96,12 @@ set(SOURCES
     src/vulkan/helper/buffer.cpp 
     src/vulkan/helper/image.cpp
     src/vulkan/helper/deviceAllocator.cpp 
-    src/vulkan/helper/vmaImpl.cpp)
+    src/vulkan/helper/vmaImpl.cpp 
+    src/vulkan/descriptor/descriptorAllocator.cpp 
+    src/vulkan/descriptor/descriptorSetLayout.cpp 
+    src/vulkan/descriptor/descriptorStructs.h
+    src/vulkan/descriptor/descriptorSets.h
+ "src/vulkan/descriptor/descriptorWriter.cpp" "src/vulkan/descriptor/descriptorWriter.h")
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -116,6 +122,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/vulkan/helper
     src/vulkan/commands
     src/vulkan/syncObjects
+    src/vulkan/descriptor
     src/scene
 
 

@@ -5,16 +5,16 @@
 namespace QVR
 {
 	Pipeline::Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain,
-		VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile,
+		VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs,
 		std::string pipeLineName) : m_deletionQueue(deletionQueue), m_device(device), m_swapchain(swapchain), m_pipeLineName(pipeLineName)
 	{
-		createGraphicsPipeline(device, renderPass, vertexShaderFile, fragmentShaderFile);
+		createGraphicsPipeline(device, renderPass, vertexShaderFile, fragmentShaderFile, specs);
 		m_deletionQueue.push([this]() { destroyPipeline(); });
 		std::cout << "Pipeline created!" << " Name: " << m_pipeLineName << std::endl;
 	}
 
 	void Pipeline::createGraphicsPipeline(VkDevice device, VkRenderPass renderPass, const std::string& vertexShaderFile,
-	                                      const std::string& fragmentShaderFile)
+	                                      const std::string& fragmentShaderFile, PipelineSpecifications specs)
 	{
 		Shader vertexShader(device, vertexShaderFile);
 		Shader fragmentShader(device, fragmentShaderFile);
@@ -97,7 +97,7 @@ namespace QVR
 		rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
 		rasterizer.lineWidth = 1.0f;
 		rasterizer.cullMode = VK_CULL_MODE_BACK_BIT; // Cull back faces
-		rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
+		rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
 
 		rasterizer.depthBiasEnable = VK_FALSE;
 		rasterizer.depthBiasConstantFactor = 0.0f; // Optional
@@ -139,11 +139,20 @@ namespace QVR
 		colorBlending.blendConstants[2] = 0.0f; // Optional
 		colorBlending.blendConstants[3] = 0.0f; // Optional
 
+		std::vector<VkDescriptorSetLayout> descriptorSetLayouts;
+		descriptorSetLayouts.reserve(specs.descriptorSetLayouts.size());
+
+		for (const auto* layout: specs.descriptorSetLayouts)
+		{
+			
+			descriptorSetLayouts.push_back(layout->getLayout());
+		}
+
 		// pipeline layout
 		VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
 		pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-		pipelineLayoutInfo.setLayoutCount = 0; // Optional
-		pipelineLayoutInfo.pSetLayouts = nullptr; // Optional
+		pipelineLayoutInfo.setLayoutCount = static_cast<uint32_t>(descriptorSetLayouts.size());
+		pipelineLayoutInfo.pSetLayouts = descriptorSetLayouts.data();
 		pipelineLayoutInfo.pushConstantRangeCount = 0; // Optional
 		pipelineLayoutInfo.pPushConstantRanges = nullptr; // Optional
 

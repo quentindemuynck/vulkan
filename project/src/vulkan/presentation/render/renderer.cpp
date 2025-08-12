@@ -43,7 +43,7 @@ namespace QVR
 			{
 				beginPass(pass);
 
-				pass->draw(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), m_imageIndex);
+				pass->draw(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), m_currentFrame);
 
 				endPass();
 			}

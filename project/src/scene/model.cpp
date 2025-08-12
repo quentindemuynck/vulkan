@@ -1,4 +1,6 @@
 #include "model.h"
+#include <glm/gtc/matrix_transform.hpp> // Add this include to resolve glm::rotate
+
 
 namespace QVR
 {
@@ -63,6 +65,25 @@ namespace QVR
 
 			vkCmdBindIndexBuffer(cmd, m_indexBuffer->getBuffer(), 0, VK_INDEX_TYPE_UINT32);
             vkCmdDrawIndexed(cmd, static_cast<uint32_t>(m_indices.size()), 1, 0, 0, 0);
+        }
+
+        void Model::rotate(const glm::vec3 rotation)
+        {
+			m_rotation += rotation;
+			m_rotation.x = fmod(m_rotation.x, 360.0f);
+			m_rotation.y = fmod(m_rotation.y, 360.0f);
+			m_rotation.z = fmod(m_rotation.z, 360.0f);
+        }
+
+        const glm::mat4x4 Model::getModelMatrix() const
+        {
+			glm::mat4x4 modelMatrix = glm::mat4(1.0f);
+			modelMatrix = glm::translate(modelMatrix, m_position);
+			modelMatrix = glm::rotate(modelMatrix, glm::radians(m_rotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
+			modelMatrix = glm::rotate(modelMatrix, glm::radians(m_rotation.y), glm::vec3(0.0f, 1.0f, 0.0f));
+			modelMatrix = glm::rotate(modelMatrix, glm::radians(m_rotation.z), glm::vec3(0.0f, 0.0f, 1.0f));
+			modelMatrix = glm::scale(modelMatrix, m_scale);
+			return modelMatrix;
         }
 
         void Model::createBuffers()

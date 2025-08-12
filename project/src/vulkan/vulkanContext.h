@@ -3,6 +3,7 @@
 #include "structs.h"
 #include "instanceManager.h"
 #include "debugMessenger.h"
+#include "descriptorAllocator.h"
 #include "deviceAllocator.h"
 #include "logicalDeviceManager.h"
 #include "physicalDeviceManager.h"
@@ -30,6 +31,7 @@ namespace QVR
 		LogicalDeviceManager* getLogicalDeviceManager() const { return m_logicalDeviceManager; }
 		SwapChain* getSwapChain() const { return m_swapChain; }
 		helper::DeviceAllocator* getDeviceAllocator() const { return m_deviceAllocator; }
+		descriptors::DescriptorAllocator* getDescriptorAllocator() const { return m_descriptorAllocator; }
 
 		util::DeletionQueue& getDeletionQueue() { return m_deletionQueue; }
 		CommandPool* getCommandPool() const { return m_commandPool; }
@@ -47,7 +49,8 @@ namespace QVR
 		LogicalDeviceManager* m_logicalDeviceManager = nullptr;
 		helper::DeviceAllocator* m_deviceAllocator = nullptr;
 		SwapChain* m_swapChain = nullptr;
-		CommandPool* m_commandPool; // Command pool for command buffers  
+		CommandPool* m_commandPool; // Command pool for command buffers
+		descriptors::DescriptorAllocator* m_descriptorAllocator{ nullptr }; // Descriptor allocator for managing descriptor sets
 
 	};
 }

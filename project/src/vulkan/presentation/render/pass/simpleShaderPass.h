@@ -6,13 +6,14 @@
 #include "vulkanContext.h"
 #include "renderPass.h"
 #include "scene.h"
+#include "camera.h"
 
 namespace QVR
 {
 	class SimpleShaderPass : public IPass
 	{
 	public:
-		SimpleShaderPass(VulkanContext& context, scene::Scene* scene);
+		SimpleShaderPass(VulkanContext& context, scene::Scene* scene, Camera* camera);
 		SimpleShaderPass(const SimpleShaderPass&) = delete;
 		SimpleShaderPass(SimpleShaderPass&&) = delete;
 		SimpleShaderPass& operator=(const SimpleShaderPass&) = delete;
@@ -23,8 +24,17 @@ namespace QVR
 	private:
 		void createPass() override;
 		void createPipeline();
+		void createDescriptors();
+		void createUniformBuffers();
+		void updateUnirformBuffers(uint32_t currentImage);
+		void writeDescriptors(uint32_t currentImage, int currentModel);
 
 		VulkanContext& m_vulkanContext;
 		scene::Scene* m_scene{ nullptr }; // Scene to render
+		Camera* m_camera{ nullptr }; // Camera to use for rendering
+
+		std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts;
+		std::vector<std::vector<helper::Buffer*>> m_MvpBuffers; // Descriptor sets for the pass
+		std::vector<VkDescriptorSet> m_MVPDescriptors;
 	};
 }

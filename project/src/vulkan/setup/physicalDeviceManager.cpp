@@ -57,6 +57,10 @@ namespace QVR
 
 		VkPhysicalDeviceProperties deviceProperties;
 		vkGetPhysicalDeviceProperties(m_physicalDevice, &deviceProperties);
+
+		m_vulkanLimits.minSSBOOffsetAlign = deviceProperties.limits.minStorageBufferOffsetAlignment;
+		m_vulkanLimits.minUBOOffsetAlign = deviceProperties.limits.minUniformBufferOffsetAlignment;
+
 		std::cout << "Selected physical device: " <<  deviceProperties.deviceName << "\n";
 	}
 

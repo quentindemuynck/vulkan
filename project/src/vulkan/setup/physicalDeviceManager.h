@@ -48,6 +48,7 @@ namespace QVR
 		const std::array<RequiredFeature, 1> getRequiredFeatures() const { return m_requiredFeatures; }
 		const std::vector<const char*>& getRequiredExtensions() const { return m_requiredExtensions; }
 		SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device, VkSurfaceKHR surface);
+		util::VulkanLimits& getVulkanLimits() { return m_vulkanLimits; }
 
 
 	private:
@@ -68,6 +69,8 @@ namespace QVR
 		};
 
 		VkSurfaceKHR m_surface{ VK_NULL_HANDLE };
+
+		util::VulkanLimits m_vulkanLimits{};
 
 	};
 }

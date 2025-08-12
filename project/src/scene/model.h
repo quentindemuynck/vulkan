@@ -26,7 +26,26 @@ namespace QVR
 			void draw(VkCommandBuffer cmd,
 				Pipeline* pipeline) const;
 
+			void setPosition(const glm::vec3& position) { m_position = position; }
+			void setRotation(const glm::vec3& rotation) { m_rotation = rotation; }
+			void setScale(const glm::vec3& scale) { m_scale = scale; }
+
+			void rotate(const glm::vec3 rotation);
+			void move(const glm::vec3& offset) { m_position += offset; }
+			void scale(const glm::vec3& scale) { m_scale += scale; }
+
+			const glm::vec3& getPosition() const { return m_position; }
+			const glm::vec3& getRotation() const { return m_rotation; }
+			const glm::vec3& getScale() const { return m_scale; }
+
+			const glm::mat4x4 getModelMatrix() const;
+
 		private:
+
+			glm::vec3 m_position{ 0.0f, 0.0f, 0.0f };
+			glm::vec3 m_rotation{ 0.0f, 0.0f, 0.0f };
+			glm::vec3 m_scale{ 1.0f, 1.0f, 1.0f };
+
 			void createBuffers();
 			VulkanContext* m_context{ nullptr };
 
