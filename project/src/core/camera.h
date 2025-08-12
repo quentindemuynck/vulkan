@@ -20,12 +20,27 @@ namespace QVR
 
 		glm::mat4 getViewMatrix() const
 		{
-			glm::mat4 view = glm::mat4(1.0f);
-			view = glm::translate(view, -m_position);
-			view = glm::rotate(view, glm::radians(m_rotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
-			view = glm::rotate(view, glm::radians(m_rotation.z), glm::vec3(0.0f, 1.0f, 0.0f));
-			view = glm::rotate(view, glm::radians(m_rotation.y), glm::vec3(0.0f, 0.0f, 1.0f));
-			return view;
+			const float pitch = glm::radians(m_rotation.x);
+			const float yaw = glm::radians(m_rotation.y);
+			const float roll = glm::radians(m_rotation.z);
+
+			glm::vec3 forward = glm::normalize(glm::vec3(
+				std::cos(pitch) * std::cos(yaw),
+				std::cos(pitch) * std::sin(yaw),
+				std::sin(pitch)
+			));
+
+			glm::vec3 worldUp = glm::vec3(0, 0, 1);
+			glm::vec3 right = glm::normalize(glm::cross(worldUp, forward));
+			glm::vec3 up = glm::normalize(glm::cross(forward, right));
+
+			if (m_rotation.z != 0.0f) {
+				glm::mat4 R = glm::rotate(glm::mat4(1.0f), roll, forward);
+				right = glm::mat3(R) * right;
+				up = glm::normalize(glm::cross(forward, right));
+			}
+
+			return glm::lookAt(m_position, m_position + forward, up);
 		}
 
 		glm::mat4 getProjectionMatrix() const
@@ -34,6 +49,13 @@ namespace QVR
 			proj[1][1] *= -1;
 			return proj;
 		}
+
+		glm::mat4 getTestView() const
+		{
+			return glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+		}
+
+		
 
 		void setFov(float fov) { m_fov = fov; }
 		float getFov() const { return m_fov; }
@@ -47,10 +69,10 @@ namespace QVR
 	private:
 		glm::vec3 m_position{ 2.0f, 2.0f, 2.0f };
 		glm::vec3 m_rotation{ 0.0f, 0.0f, 0.0f };
-		glm::vec3 m_up{ 0.0f, 0.0f, 1.0f };
+		glm::vec3 m_up{ 0.0f, 1.0f, 0.0f };
 
-		float m_near{ 1 };
-		float m_far{ 1000 };
+		float m_near{ 0.01 };
+		float m_far{ 10 };
 
 		float m_fov{ 45.0f };
 		float m_aspectRatio{ 16.0f / 9.0f };

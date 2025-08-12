@@ -6,17 +6,14 @@ namespace QVR
 {
 	void Camera::lookAt(glm::vec3 target)
 	{
-            glm::vec3 dir = target - m_position;
-            if (glm::length2(dir) < 1e-10f) return;
+        glm::vec3 dir = target - m_position;
+        if (glm::length2(dir) < 1e-10f) return;
 
-            glm::vec3 up = m_up;
-            if (glm::abs(glm::dot(glm::normalize(dir), glm::normalize(up))) > 0.999f)
-                up = glm::vec3(0.0f, 1.0f, 0.0f);
+        dir = glm::normalize(dir);
+        float pitch = std::asin(glm::clamp(dir.z, -1.0f, 1.0f));            
+        float yaw = std::atan2(dir.y, dir.x);                              
 
-            glm::mat4 view = glm::lookAt(m_position, target, up);
-
-            float rx, ry, rz;          
-            glm::extractEulerAngleXYZ(view, rx, ry, rz); 
-            m_rotation = glm::degrees(glm::vec3(rx, ry, rz));
+        m_rotation.x = glm::degrees(pitch); 
+        m_rotation.y = glm::mod(glm::degrees(yaw) + 180.0f, 360.0f);
 	}
 }

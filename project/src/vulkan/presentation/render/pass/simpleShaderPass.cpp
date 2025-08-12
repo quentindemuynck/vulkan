@@ -55,6 +55,8 @@ namespace QVR
 
 	void SimpleShaderPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 	{
+		updateUnirformBuffers(imageIndex);
+
 		int count{};
 		for (auto& model : m_scene->getModels())
 		{
@@ -74,7 +76,6 @@ namespace QVR
 			count++;
 		}
 
-		updateUnirformBuffers(imageIndex);
 
 	}
 
@@ -170,7 +171,7 @@ namespace QVR
 			{
 				util::MVP mvp{};
 				mvp.model = models[i]->getModelMatrix();
-				mvp.view = m_camera->getViewMatrix();
+				mvp.view = m_camera->getTestView();
 				mvp.projection =m_camera->getProjectionMatrix();
 				auto& buffer = m_MvpBuffers[i][currentImage];
 				buffer->upload(&mvp, sizeof(util::MVP));

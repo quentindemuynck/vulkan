@@ -77,13 +77,17 @@ namespace QVR
 
         const glm::mat4x4 Model::getModelMatrix() const
         {
-			glm::mat4x4 modelMatrix = glm::mat4(1.0f);
-			modelMatrix = glm::translate(modelMatrix, m_position);
-			modelMatrix = glm::rotate(modelMatrix, glm::radians(m_rotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
-			modelMatrix = glm::rotate(modelMatrix, glm::radians(m_rotation.y), glm::vec3(0.0f, 1.0f, 0.0f));
-			modelMatrix = glm::rotate(modelMatrix, glm::radians(m_rotation.z), glm::vec3(0.0f, 0.0f, 1.0f));
-			modelMatrix = glm::scale(modelMatrix, m_scale);
-			return modelMatrix;
+			glm::mat4 model(1.0f);
+
+			model = glm::translate(model, m_position);
+
+			model = glm::rotate(model, glm::radians(m_rotation.x), glm::vec3(1, 0, 0)); // pitch
+			model = glm::rotate(model, glm::radians(m_rotation.y), glm::vec3(0, 1, 0)); // yaw
+			model = glm::rotate(model, glm::radians(m_rotation.z), glm::vec3(0, 0, 1)); // roll
+
+			model = glm::scale(model, m_scale);
+
+			return model;
         }
 
         void Model::createBuffers()
