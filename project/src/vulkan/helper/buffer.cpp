@@ -76,24 +76,7 @@ namespace QVR
 				throw std::runtime_error("Copy size exceeds buffer size.");
 			}
 
-			VkCommandBufferAllocateInfo allocInfo{};
-			allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-			allocInfo.commandPool = cmd.getCommandPool();
-			allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-			allocInfo.commandBufferCount = 1;
-
-			VkCommandBuffer commandBuffer;
-			VkResult result = vkAllocateCommandBuffers(logicalDevice.getLogicalDevice(), &allocInfo, &commandBuffer);
-
-			VkCommandBufferBeginInfo beginInfo{};
-			beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-			beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-
-			result = vkBeginCommandBuffer(commandBuffer, &beginInfo);
-			if (result != VK_SUCCESS)
-			{
-				throw std::runtime_error("Failed to begin command buffer for buffer copy");
-			}
+			VkCommandBuffer commandBuffer = cmd.beginSingleUse();
 
 			VkBufferCopy copyRegion{};
 			copyRegion.srcOffset = srcOffset; // Optional
@@ -102,27 +85,8 @@ namespace QVR
 			copyRegion.size = size;
 
 			vkCmdCopyBuffer(commandBuffer, srcBuffer->getBuffer(), m_buffer, 1, &copyRegion);
-			vkEndCommandBuffer(commandBuffer);
 
-			VkSubmitInfo submitInfo{};
-			submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-			submitInfo.commandBufferCount = 1;
-			submitInfo.pCommandBuffers = &commandBuffer;
-			result = vkQueueSubmit(logicalDevice.getGraphicsQueue(), 1, &submitInfo, VK_NULL_HANDLE);
-			if(result != VK_SUCCESS)
-			{
-				throw std::runtime_error("Failed to submit command buffer for buffer copy");
-			}
-			result = vkQueueWaitIdle(logicalDevice.getGraphicsQueue());
-			if (result != VK_SUCCESS)
-			{
-				throw std::runtime_error("Failed to wait for queue idle after buffer copy");
-			}
-
-			vkFreeCommandBuffers(logicalDevice.getLogicalDevice(), cmd.getCommandPool(), 1, &commandBuffer); // Free the command buffer after use
-
-
+			cmd.endSingleUse(commandBuffer, logicalDevice.getGraphicsQueue());
 		}
-
 	}
 }

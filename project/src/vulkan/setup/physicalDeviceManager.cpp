@@ -60,6 +60,7 @@ namespace QVR
 
 		m_vulkanLimits.minSSBOOffsetAlign = deviceProperties.limits.minStorageBufferOffsetAlignment;
 		m_vulkanLimits.minUBOOffsetAlign = deviceProperties.limits.minUniformBufferOffsetAlignment;
+		m_vulkanLimits.maxAnisotropy = deviceProperties.limits.maxSamplerAnisotropy;
 
 		std::cout << "Selected physical device: " <<  deviceProperties.deviceName << "\n";
 	}
@@ -71,6 +72,7 @@ namespace QVR
 		VkPhysicalDeviceFeatures deviceFeatures;
 		vkGetPhysicalDeviceProperties(device, &deviceProperties);
 		vkGetPhysicalDeviceFeatures(device, &deviceFeatures);
+		deviceFeatures.samplerAnisotropy = VK_TRUE;
 
 		int score = 0;
 

@@ -3,6 +3,7 @@
 #include "vulkanContext.h"
 #include "renderer.h"
 #include "simpleShaderPass.h"
+#include "texture.h"
 
 namespace QVR
 {
@@ -26,6 +27,10 @@ namespace QVR
 		scene::Scene* m_scene{ nullptr };
 		std::vector<scene::Model*> m_models{ nullptr };
 		Camera* m_camera{ nullptr };
+
+		// just to test
+		scene::Texture* m_texture{ nullptr };
+		scene::Material* m_material{ nullptr };
 
 		SimpleShaderPass* m_simpleShaderPass{ nullptr };
 	};

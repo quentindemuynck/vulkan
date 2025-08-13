@@ -36,5 +36,7 @@ namespace QVR
 		std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts;
 		std::vector<std::vector<helper::Buffer*>> m_MvpBuffers; // Descriptor sets for the pass
 		std::vector<VkDescriptorSet> m_MVPDescriptors;
+		std::vector<VkDescriptorSet> m_materialDescriptors;
+
 	};
 }

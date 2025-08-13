@@ -9,15 +9,21 @@ namespace QVR
 		class Material
 		{
 		public:
-			Material() = default;
+			Material(VulkanContext* context);
 			~Material() = default;
 			// Disable copy and move semantics
 			Material(const Material&) = delete;
 			Material& operator=(const Material&) = delete;
 			Material(Material&&) = delete;
 			Material& operator=(Material&&) = delete;
+
+			// Setters
+			void setDiffuseTexture(Texture* texture) { m_diffuseTexture = texture; }
+			Texture* getDiffuseTexture() const { return m_diffuseTexture; }
+
 		private:
 			Texture* m_diffuseTexture{ nullptr };
+			VulkanContext* m_context{ nullptr };
 		};
 
 	}

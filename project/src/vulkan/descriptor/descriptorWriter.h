@@ -22,7 +22,7 @@ namespace QVR
 			void update(VkDescriptorSet descriptorSet, const SetlayoutDescription& layoutDesc);
 
 			void writeBuffer(uint32_t binding, helper::Buffer& buffer, VkDeviceSize offset, VkDeviceSize range);
-			void writeImage(uint32_t binding, helper::Image& imageView, VkSampler sampler);
+			auto writeImage(uint32_t binding, helper::Image& image, VkSampler sampler) -> void;
 
 		private:
 

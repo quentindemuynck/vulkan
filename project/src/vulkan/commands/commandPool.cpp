@@ -13,6 +13,48 @@ namespace QVR
 		m_deletionQueue.push([this]() { destroyCommandPool(); });
 	}
 
+	VkCommandBuffer CommandPool::beginSingleUse() const
+	{
+		VkCommandBufferAllocateInfo allocInfo{};
+		allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		allocInfo.commandPool = m_commandPool;
+		allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		allocInfo.commandBufferCount = 1;
+		VkCommandBuffer commandBuffer;
+		if (vkAllocateCommandBuffers(m_logicalDeviceManager.getLogicalDevice(), &allocInfo, &commandBuffer) != VK_SUCCESS)
+		{
+			throw std::runtime_error("failed to allocate command buffer!");
+		}
+		VkCommandBufferBeginInfo beginInfo{};
+		beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+		beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; // One time submit
+		if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS)
+		{
+			throw std::runtime_error("failed to begin command buffer!");
+		}
+		return commandBuffer;
+	}
+
+	void CommandPool::endSingleUse(VkCommandBuffer cmd, VkQueue queue) const
+	{
+		if (vkEndCommandBuffer(cmd) != VK_SUCCESS)
+		{
+			throw std::runtime_error("failed to end command buffer!");
+		}
+		VkSubmitInfo submitInfo{};
+		submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+		submitInfo.commandBufferCount = 1;
+		submitInfo.pCommandBuffers = &cmd;
+		if (vkQueueSubmit(queue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS)
+		{
+			throw std::runtime_error("failed to submit command buffer!");
+		}
+
+		vkQueueWaitIdle(queue);
+		vkFreeCommandBuffers(m_logicalDeviceManager.getLogicalDevice(), m_commandPool, 1, &cmd);
+		std::cout << "Single use command buffer executed successfully!" << std::endl;
+	}
+
 	void CommandPool::createCommandPool()
 	{
 		PhysicalDeviceManager::QueueFamilyIndices queueFamilyIndices =  m_physicalDeviceManager.findQueueFamilies(m_physicalDeviceManager.getPhysicalDevice());

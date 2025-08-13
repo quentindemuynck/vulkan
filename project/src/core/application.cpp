@@ -14,16 +14,26 @@ namespace QVR
 
 		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize,m_camera ,true);
 
-
 		m_vulkanContext = new VulkanContext(m_window);
+
+
+
 
 		m_camera->setAspectRatio(static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().width) / static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().height));
 		//m_camera->lookAt(glm::vec3(0.0f, 0.0f, 0.0f));
 		m_renderer = new Renderer(*m_vulkanContext);
 
 		// Initialize the scene and models
+
+		m_texture = new scene::Texture(m_vulkanContext, "textures/texture.jpg"
+		);
+		m_material = new scene::Material(m_vulkanContext);
+		m_material->setDiffuseTexture(m_texture);
+
 		m_models.clear(); // Clear any existing models
-		m_models.push_back(new scene::Model(m_vulkanContext));
+		auto* model = new scene::Model(m_vulkanContext);
+		model->setMaterial(m_material); // Set the material for the model
+		m_models.push_back(std::move(model));
 		m_scene = new scene::Scene(m_models); 
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);

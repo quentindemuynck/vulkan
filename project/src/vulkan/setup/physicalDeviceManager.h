@@ -45,7 +45,7 @@ namespace QVR
 		// Getters
 		VkPhysicalDevice getPhysicalDevice() const { return m_physicalDevice; }
 		QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
-		const std::array<RequiredFeature, 1> getRequiredFeatures() const { return m_requiredFeatures; }
+		const std::array<RequiredFeature, 2> getRequiredFeatures() const { return m_requiredFeatures; }
 		const std::vector<const char*>& getRequiredExtensions() const { return m_requiredExtensions; }
 		SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device, VkSurfaceKHR surface);
 		util::VulkanLimits& getVulkanLimits() { return m_vulkanLimits; }
@@ -60,9 +60,11 @@ namespace QVR
 		util::DeletionQueue& m_deletionQueue;
 
 		VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
-		const std::array<RequiredFeature, 1> m_requiredFeatures{ {
-	{ &VkPhysicalDeviceFeatures::geometryShader, "geometryShader" }
-		} };
+		const std::array<RequiredFeature, 2> m_requiredFeatures{ {
+	{ &VkPhysicalDeviceFeatures::geometryShader,    "geometryShader" },
+	{ &VkPhysicalDeviceFeatures::samplerAnisotropy, "anisotropy"     }
+} };
+
 
 		const std::vector<const char*> m_requiredExtensions = {
 			VK_KHR_SWAPCHAIN_EXTENSION_NAME

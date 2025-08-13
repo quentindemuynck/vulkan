@@ -19,6 +19,9 @@ namespace QVR
 		VkCommandPool getCommandPool() const { return m_commandPool; }
 		std::vector<VkCommandBuffer> getCommandBuffers() const { return m_commandBuffers; }
 
+		VkCommandBuffer beginSingleUse() const;
+		void endSingleUse(VkCommandBuffer cmd, VkQueue queue) const;
+
 	private:
 		void createCommandPool();
 		void createCommandBuffers(int amount);

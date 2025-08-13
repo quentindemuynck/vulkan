@@ -1,0 +1,28 @@
+#pragma once
+#include <vulkan/vulkan_core.h>
+
+#include "logicalDeviceManager.h"
+#include "vulkanContext.h"
+
+namespace QVR
+{
+	namespace helper
+	{
+		class Sampler final
+		{
+		public:
+			Sampler(VulkanContext* context);
+			~Sampler() = default;
+			Sampler(const Sampler&) = delete;
+			Sampler(Sampler&&) = delete;
+			Sampler& operator=(const Sampler&) = delete;
+			Sampler& operator=(Sampler&&) = delete;
+			VkSampler getSampler() const { return m_sampler; }
+		private:
+			void destroySampler();
+
+			VulkanContext* m_context{ nullptr };
+			VkSampler m_sampler{ VK_NULL_HANDLE };
+		};
+	}
+}

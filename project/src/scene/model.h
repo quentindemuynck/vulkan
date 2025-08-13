@@ -30,6 +30,8 @@ namespace QVR
 			void setRotation(const glm::vec3& rotation) { m_rotation = rotation; }
 			void setScale(const glm::vec3& scale) { m_scale = scale; }
 
+			void setMaterial(Material* material) { m_material = material; }
+
 			void rotate(const glm::vec3 rotation);
 			void move(const glm::vec3& offset) { m_position += offset; }
 			void scale(const glm::vec3& scale) { m_scale += scale; }
@@ -39,6 +41,7 @@ namespace QVR
 			const glm::vec3& getScale() const { return m_scale; }
 
 			const glm::mat4x4 getModelMatrix() const;
+			Material* getMaterial() const { return m_material; }
 
 		private:
 
@@ -49,12 +52,11 @@ namespace QVR
 			void createBuffers();
 			VulkanContext* m_context{ nullptr };
 
-			const std::vector<util::Vertex> m_vertices = 
-			{
-				{{-0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}},
-				{{0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
-				{{0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
-				{{-0.5f, 0.5f}, {1.0f, 1.0f, 1.0f}}
+			const std::vector<util::Vertex> m_vertices = {
+				{{-0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f}},
+				{{0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}},
+				{{0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}},
+				{{-0.5f, 0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}}
 			};
 
 			const std::vector<uint32_t> m_indices = { 0, 1, 2, 2, 3, 0 };
@@ -62,7 +64,7 @@ namespace QVR
 			helper::Buffer* m_vertexBuffer{ nullptr };
 			helper::Buffer* m_indexBuffer{ nullptr };
 
-			std::vector<Material*> m_materials;
+			Material* m_material;
 		};
 	}
 }
