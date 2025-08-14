@@ -44,6 +44,11 @@ namespace QVR
 			const glm::mat4x4 getModelMatrix() const;
 			Material* getMaterial() const { return m_material; }
 
+			void buildMvpDescriptorSets(const descriptors::DescriptorSetLayout & layout,
+				const std::vector<helper::Buffer*>&perFrameMvpBuffers);
+
+			VkDescriptorSet getMvpSet(uint32_t frame) const { return m_mvpSets[frame]; }
+
 		private:
 
 			void loadModelFromFile(const std::string& filePath);
@@ -76,6 +81,8 @@ namespace QVR
 			helper::Buffer* m_indexBuffer{ nullptr };
 
 			Material* m_material;
+
+			std::vector<VkDescriptorSet> m_mvpSets;
 		};
 	}
 }

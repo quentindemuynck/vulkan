@@ -1,4 +1,9 @@
 #pragma once
+#include <cstdint>
+#include <mutex>
+
+#include "descriptorSetLayout.h"
+#include "vulkanContext.h"
 
 namespace QVR
 {
@@ -6,7 +11,8 @@ namespace QVR
 	{
 		namespace MVPSet
 		{
-			constexpr uint32_t mvp = 0;
+			constexpr std::uint32_t mvp = 0;
+			DescriptorSetLayout& MVP(VulkanContext& context);
 		}
 
 		namespace materialSet
@@ -16,6 +22,7 @@ namespace QVR
 			constexpr uint32_t normalTexture = 2;
 			constexpr uint32_t roughnessTexture = 3;
 			constexpr uint32_t metallicTexture = 4;
+			DescriptorSetLayout& Material(VulkanContext& context);
 		}
 	}
 }

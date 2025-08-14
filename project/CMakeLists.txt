@@ -100,10 +100,10 @@ set(SOURCES
     src/vulkan/descriptor/descriptorAllocator.cpp 
     src/vulkan/descriptor/descriptorSetLayout.cpp 
     src/vulkan/descriptor/descriptorStructs.h
-    src/vulkan/descriptor/descriptorSets.h
     src/vulkan/descriptor/descriptorWriter.cpp 
     src/vulkan/descriptor/descriptorWriter.h 
-    src/vulkan/helper/sampler.cpp)
+    src/vulkan/helper/sampler.cpp 
+    src/vulkan/descriptor/descriptorSets.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 

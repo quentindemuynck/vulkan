@@ -30,7 +30,6 @@ namespace QVR
 		void createUniformBuffers();
 		void createImages();
 		void updateUnirformBuffers(uint32_t currentImage);
-		void writeDescriptors(uint32_t currentImage, int currentModel);
 
 		VulkanContext& m_vulkanContext;
 		scene::Scene* m_scene{ nullptr }; // Scene to render
@@ -38,9 +37,6 @@ namespace QVR
 		
 
 		std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts;
-		std::vector<std::vector<helper::Buffer*>> m_MvpBuffers; // Descriptor sets for the pass
-		std::vector<VkDescriptorSet> m_MVPDescriptors;
-		std::vector<VkDescriptorSet> m_materialDescriptors;
-
+		std::vector<std::vector<helper::Buffer*>> m_MvpBuffers;
 	};
 }

@@ -16,9 +16,6 @@ namespace QVR
 
 		m_vulkanContext = new VulkanContext(m_window);
 
-
-
-
 		m_camera->setAspectRatio(static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().width) / static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().height));
 		//m_camera->lookAt(glm::vec3(0.0f, 0.0f, 0.0f));
 		m_renderer = new Renderer(*m_vulkanContext);
@@ -36,6 +33,8 @@ namespace QVR
 
 		model->setMaterial(m_material); // Set the material for the model
 		model2->setMaterial(m_material); // Set the material for the second model
+
+		model2->scale(glm::vec3{ 0.5, 0.5 ,0.5 });
 
 		m_models.push_back(std::move(model));
 		m_models.push_back(std::move(model2));

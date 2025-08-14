@@ -111,6 +111,21 @@ namespace QVR
 			return model;
         }
 
+        void Model::buildMvpDescriptorSets(const descriptors::DescriptorSetLayout& layout,
+	        const std::vector<helper::Buffer*>& perFrameMvpBuffers)
+        {
+			m_mvpSets.resize(m_context->MAX_FRAMES_IN_FLIGHT);
+
+			for (uint32_t i = 0; i < m_context->MAX_FRAMES_IN_FLIGHT; ++i)
+			{
+				m_mvpSets[i] = m_context->getDescriptorAllocator()->allocateDescriptorSet(layout);
+				
+					descriptors::DescriptorWriter writer(layout, m_context->getLogicalDeviceManager());
+				writer.writeBuffer(descriptors::MVPSet::mvp, *perFrameMvpBuffers[i], 0, sizeof(util::MVP));
+				writer.update(m_mvpSets[i], layout.getDescription());
+			}
+        }
+
         void Model::loadModelFromFile(const std::string& filePath)
         {
 			tinyobj::attrib_t attrib;

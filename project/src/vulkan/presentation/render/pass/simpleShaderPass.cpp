@@ -1,6 +1,7 @@
 #include "simpleShaderPass.h"
 
 #include <chrono>
+#include <unordered_set>
 
 #include "descriptorSetLayout.h"
 #include "descriptorSets.h"
@@ -29,15 +30,6 @@ namespace QVR
 			}
 		}
 
-		for (auto& layout : m_descriptorSetLayouts)
-		{
-			if (layout != nullptr)
-			{
-				delete layout;
-				layout = nullptr;
-			}
-		}
-
 		if (m_renderPass != nullptr)
 		{
 			delete m_renderPass;
@@ -55,18 +47,18 @@ namespace QVR
 	{
 		updateUnirformBuffers(imageIndex);
 
-		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline->getPipelineLayout(), 0, 1,
-			&m_MVPDescriptors[imageIndex], 0, nullptr);
-
-		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline->getPipelineLayout(), 1, 1,
-			&m_materialDescriptors[imageIndex], 0, nullptr);
-
 		int count{};
 		for (auto& model : m_scene->getModels())
 		{
 			if (model)
 			{
-				writeDescriptors(imageIndex, count);
+				VkDescriptorSet mvpSet = model->getMvpSet(imageIndex);
+				vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+					m_pipeline->getPipelineLayout(), 0, 1, &mvpSet, 0, nullptr);
+
+				VkDescriptorSet materialSet = model->getMaterial()->getDescriptorSet();
+				vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+					m_pipeline->getPipelineLayout(), 1, 1, &materialSet, 0, nullptr);
 
 				model->draw(commandBuffer, m_pipeline);
 			}
@@ -76,8 +68,6 @@ namespace QVR
 			}
 			count++;
 		}
-
-
 	}
 
 	void SimpleShaderPass::swapChainRecreation()
@@ -116,38 +106,33 @@ namespace QVR
 	void SimpleShaderPass::createDescriptors()
 	{
 		//MVP
-		descriptors::SetlayoutDescription mvpLayoutDesc;
+		auto& mvpLayout = descriptors::MVPSet::MVP(m_vulkanContext);
 
-		mvpLayoutDesc.setIndex = 0;
+		m_descriptorSetLayouts.push_back(&mvpLayout);
 
-		mvpLayoutDesc.bindings.push_back({descriptors::MVPSet::mvp, descriptors::BindingType::UniformBuffer, 1, VK_SHADER_STAGE_VERTEX_BIT });
-
-		auto* mvpDescriptorSetLayout = new descriptors::DescriptorSetLayout(
-			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(), mvpLayoutDesc, m_vulkanContext.getDeletionQueue());
-
-		m_descriptorSetLayouts.push_back(std::move(mvpDescriptorSetLayout));
-
-		m_MVPDescriptors.clear();
-		for (int i = 0; i < m_vulkanContext.MAX_FRAMES_IN_FLIGHT; ++i)
+		const auto& models = m_scene->getModels();
+		for (size_t i = 0; i < models.size(); ++i)
 		{
-			m_MVPDescriptors.push_back(m_vulkanContext.getDescriptorAllocator()->allocateDescriptorSet(*mvpDescriptorSetLayout));
+			if (!models[i]) continue;
+			models[i]->buildMvpDescriptorSets(*m_descriptorSetLayouts[0], m_MvpBuffers[i]);
 		}
 
 		// Material
-		descriptors::SetlayoutDescription materialLayoutDesc;
 
-		materialLayoutDesc.setIndex = 1;
-		materialLayoutDesc.bindings.push_back({ descriptors::materialSet::diffuseTexture, descriptors::BindingType::CombinedImageSampler, 1, VK_SHADER_STAGE_FRAGMENT_BIT });
+		auto& materialLayout = descriptors::materialSet::Material(m_vulkanContext);
 
-		auto* materialDescriptorSetLayout = new descriptors::DescriptorSetLayout(
-			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(), materialLayoutDesc, m_vulkanContext.getDeletionQueue());
+		m_descriptorSetLayouts.push_back(&materialLayout);
 
-		m_descriptorSetLayouts.push_back(std::move(materialDescriptorSetLayout));
-
-		m_materialDescriptors.clear();
-		for (int i = 0; i < m_vulkanContext.MAX_FRAMES_IN_FLIGHT; ++i)
+		std::unordered_set<scene::Material*> uniqueMaterials;
+		for (auto* mdl : models)
 		{
-			m_materialDescriptors.push_back(m_vulkanContext.getDescriptorAllocator()->allocateDescriptorSet(*materialDescriptorSetLayout));
+			if (!mdl) continue;
+			auto * mat = mdl->getMaterial();
+
+			if (mat && uniqueMaterials.insert(mat).second)
+			{
+				mat->buildDescriptorSet(*m_descriptorSetLayouts[1]);
+			}
 		}
 
 	}
@@ -216,34 +201,5 @@ namespace QVR
 					<< std::endl;
 			}
 		}
-	}
-
-	void SimpleShaderPass::writeDescriptors(uint32_t currentImage, int currentModel)
-	{
-		if (currentModel < 0 || currentModel >= static_cast<int>(m_MvpBuffers.size()))
-		{
-			std::cerr << "Error: Invalid model index for writing descriptors." << std::endl;
-			return;
-		}
-		auto& buffer = m_MvpBuffers[currentModel][currentImage];
-		if (!buffer)
-		{
-			std::cerr << "Error: Buffer is null for model index " << currentModel << " and image index " << currentImage << "." << std::endl;
-			return;
-		}
-		auto& descriptorSet = m_MVPDescriptors[currentImage];
-		if (descriptorSet == VK_NULL_HANDLE)
-		{
-			std::cerr << "Error: Descriptor set is null for image index " << currentImage << "." << std::endl;
-			return;
-		}
-
-		descriptors::DescriptorWriter writer(*m_descriptorSetLayouts[0], m_vulkanContext.getLogicalDeviceManager());
-		writer.writeBuffer(descriptors::MVPSet::mvp, *buffer, 0, sizeof(util::MVP));
-		writer.update(descriptorSet, m_descriptorSetLayouts[0]->getDescription());
-
-		descriptors::DescriptorWriter materialWriter(*m_descriptorSetLayouts[1], m_vulkanContext.getLogicalDeviceManager());
-		materialWriter.writeImage(descriptors::materialSet::diffuseTexture, *m_scene->getModels()[currentModel]->getMaterial()->getDiffuseTexture()->getImage(), m_scene->getModels()[currentModel]->getMaterial()->getDiffuseTexture()->getSampler()->getSampler());
-		materialWriter.update(m_materialDescriptors[currentImage], m_descriptorSetLayouts[1]->getDescription());
 	}
 }
