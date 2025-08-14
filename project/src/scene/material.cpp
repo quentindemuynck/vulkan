@@ -9,6 +9,15 @@ namespace QVR
 		{
 		}
 
+		Material::~Material()
+		{
+			if (m_diffuseTexture)
+			{
+				delete m_diffuseTexture;
+				m_diffuseTexture = nullptr;
+			}
+		}
+
 		void Material::buildDescriptorSet(const descriptors::DescriptorSetLayout& layout)
 		{
 			m_materialSet = m_context->getDescriptorAllocator()->allocateDescriptorSet(layout);

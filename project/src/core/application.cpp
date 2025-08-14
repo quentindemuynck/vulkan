@@ -17,7 +17,6 @@ namespace QVR
 		m_vulkanContext = new VulkanContext(m_window);
 
 		m_camera->setAspectRatio(static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().width) / static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().height));
-		//m_camera->lookAt(glm::vec3(0.0f, 0.0f, 0.0f));
 		m_renderer = new Renderer(*m_vulkanContext);
 
 		// Initialize the scene and models
@@ -26,19 +25,7 @@ namespace QVR
 		m_material = new scene::Material(m_vulkanContext);
 		m_material->setDiffuseTexture(m_texture);
 
-		m_models.clear(); // Clear any existing models
-		auto* model = new scene::Model(m_vulkanContext, MODEL_PATH);
-		auto* model2 = new scene::Model(m_vulkanContext, MODEL_PATH);
-
-
-		model->setMaterial(m_material); // Set the material for the model
-		model2->setMaterial(m_material); // Set the material for the second model
-
-		model2->scale(glm::vec3{ 0.5, 0.5 ,0.5 });
-
-		m_models.push_back(std::move(model));
-		m_models.push_back(std::move(model2));
-		m_scene = new scene::Scene(m_models); 
+		m_scene = new scene::Scene(m_vulkanContext, "scenes/Sponza/Sponza.gltf"); 
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
@@ -72,13 +59,6 @@ namespace QVR
 			delete m_scene; 
 			m_scene = nullptr;
 		}
-
-		for (auto model : m_models)
-		{
-			delete model; 
-			model = nullptr;
-		}
-
 	}
 
 	void Application::mainLoop()
@@ -103,11 +83,11 @@ namespace QVR
 
 	void Application::update(float deltaTime)
 	{
-		for (auto model : m_models)
+		for (auto model : m_scene->getModels())
 		{
 			if (model)
 			{
-				model->rotate(glm::vec3(0.0f, 0.0f, 1.0f) * deltaTime * 50.0f);
+				//model->rotate(glm::vec3(0.0f, 0.0f, 1.0f) * deltaTime * 50.0f);
 			}
 		}
 	}

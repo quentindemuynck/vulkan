@@ -14,7 +14,7 @@ namespace QVR
 		{
 		public:
 			Material(VulkanContext* context);
-			~Material() = default;
+			~Material();
 			// Disable copy and move semantics
 			Material(const Material&) = delete;
 			Material& operator=(const Material&) = delete;

@@ -18,7 +18,7 @@ namespace QVR
 			Model(VulkanContext* context, const std::vector<util::Vertex>& vertices, const std::vector<uint32_t>& indices);
 			Model(VulkanContext* context, const std::string filePath);
 
-			~Model() = default;
+			~Model();
 			Model(const Model&) = delete;
 			Model& operator=(const Model&) = delete;
 			Model(Model&&) = delete;
@@ -35,7 +35,7 @@ namespace QVR
 
 			void rotate(const glm::vec3 rotation);
 			void move(const glm::vec3& offset) { m_position += offset; }
-			void scale(const glm::vec3& scale) { m_scale += scale; }
+			void scale(const glm::vec3& scale) { m_scale *= scale; }
 
 			const glm::vec3& getPosition() const { return m_position; }
 			const glm::vec3& getRotation() const { return m_rotation; }

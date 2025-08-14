@@ -190,7 +190,7 @@ namespace QVR
 			{
 				util::MVP mvp{};
 				mvp.model = models[i]->getModelMatrix();
-				mvp.view = m_camera->getTestView();
+				mvp.view = m_camera->getViewMatrix();
 				mvp.projection =m_camera->getProjectionMatrix();
 				auto& buffer = m_MvpBuffers[i][currentImage];
 				buffer->upload(&mvp, sizeof(util::MVP));

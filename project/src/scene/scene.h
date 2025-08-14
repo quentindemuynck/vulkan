@@ -1,5 +1,6 @@
 #pragma once
 #include "model.h"
+#include "assimp/matrix4x4.h"
 
 namespace QVR
 {
@@ -9,9 +10,10 @@ namespace QVR
 		{
 		public:
 			Scene(std::vector<scene::Model*> models);
+			Scene(VulkanContext* context, const std::string& filePath);
 			Scene() = default; // Default constructor
 
-			~Scene() = default;
+			~Scene();
 			// Disable copy and move semantics
 			Scene(const Scene&) = delete;
 			Scene& operator=(const Scene&) = delete;
@@ -23,7 +25,9 @@ namespace QVR
 			void clearModels() { m_models.clear(); }
 
 		private:
-			std::vector<scene::Model*> m_models; // List of models in the scene
+
+			void loadFromFile(VulkanContext* context, const std::string& filePath);
+			std::vector<scene::Model*> m_models;
 		};
 	}
 }

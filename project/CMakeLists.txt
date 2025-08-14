@@ -103,7 +103,8 @@ set(SOURCES
     src/vulkan/descriptor/descriptorWriter.cpp 
     src/vulkan/descriptor/descriptorWriter.h 
     src/vulkan/helper/sampler.cpp 
-    src/vulkan/descriptor/descriptorSets.cpp)
+    src/vulkan/descriptor/descriptorSets.cpp 
+    src/core/input.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -221,6 +222,13 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${ASSETS_ROOTDir}/models"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/models"
+
+              # 3) Copy scenes
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/scenes"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${ASSETS_ROOTDir}/scenes"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/scenes"
 
     COMMENT "Copying SPIR-V, textures & models to output directory"
 )
