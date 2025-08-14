@@ -4,6 +4,7 @@
 
 #include "simpleShaderPass.h"
 #include "buffer.h"
+#include "input.h"
 
 namespace QVR
 {
@@ -13,6 +14,7 @@ namespace QVR
 		m_camera = new Camera();
 
 		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize,m_camera ,true);
+		QVR::Input::initialize(m_window->getWindow());
 
 		m_vulkanContext = new VulkanContext(m_window);
 
@@ -59,6 +61,8 @@ namespace QVR
 			delete m_scene; 
 			m_scene = nullptr;
 		}
+
+		QVR::Input::shutdown();
 	}
 
 	void Application::mainLoop()
@@ -68,7 +72,7 @@ namespace QVR
 
 		while (!glfwWindowShouldClose(m_window->getWindow())) 
 		{
-
+			QVR::Input::poll();
 			glfwPollEvents();
 			auto now = std::chrono::high_resolution_clock::now();
 			float deltaTime = std::chrono::duration<float, std::chrono::seconds::period>(now - lastTime).count();
@@ -87,9 +91,16 @@ namespace QVR
 		{
 			if (model)
 			{
-				//model->rotate(glm::vec3(0.0f, 0.0f, 1.0f) * deltaTime * 50.0f);
+			//	model->rotate(glm::vec3(0.0f, 1.0f, 0.0f) * deltaTime * 50.0f);
 			}
 		}
+
+		if (Input::wasKeyPressed(GLFW_KEY_TAB)) 
+		{
+			Input::setCursorLocked(!Input::isCursorLocked());
+		}
+
+		m_camera->update(deltaTime);
 	}
 
 	void Application::run()

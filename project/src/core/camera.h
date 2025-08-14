@@ -7,7 +7,14 @@ namespace QVR
 	class Camera final
 	{
 	public:
-		Camera() = default;
+		Camera(glm::vec3 position = { 2.0f, 2.0f, 2.0f },
+			glm::vec3 rotation = { 0.0f, 0.0f, 0.0f },
+			float near = 0.01f,
+			float far = 100.0f,
+			float aspect = 16.0f / 9.0f,
+			float movespeed = 3.0f,
+			float rotateSpeed = 0.1f);
+
 		Camera(const Camera&) = delete;
 		Camera(Camera&&) = delete;
 		Camera& operator=(const Camera&) = delete;
@@ -64,17 +71,23 @@ namespace QVR
 
 		void lookAt(glm::vec3 target);
 
-
+		void update(float dt);
 
 	private:
+		bool m_isBoosting{ false };
+
 		glm::vec3 m_position{ 2.0f, 2.0f, 2.0f };
 		glm::vec3 m_rotation{ 0.0f, 0.0f, 0.0f };
-		glm::vec3 m_up{ 0.0f, 1.0f, 0.0f };
+		glm::vec3 m_up{ 0.0f, 0.0f, 1.0f };
 
 		float m_near{ 0.01 };
-		float m_far{ 10 };
+		float m_far{ 100 };
 
 		float m_fov{ 45.0f };
 		float m_aspectRatio{ 16.0f / 9.0f };
+
+		const float m_moveSpeed{3.0f};
+		const float m_rotateSpeed{ 0.1f };
+		const float BOOST_MULTIPLIER{ 2.0f };
 	};
 }
