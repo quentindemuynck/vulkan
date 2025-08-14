@@ -121,33 +121,39 @@ namespace QVR
 		}
     }
 
-    void SwapChain::createFrameBuffers(IPass& pass)
-    {
-		m_frameBuffers.resize(m_swapChainImageViews.size());
+	void SwapChain::createFrameBuffers(IPass& pass)
+	{
+		const VkRenderPass renderPass = pass.getRenderPass()->get();
+		const size_t n = m_swapChainImageViews.size();
+		m_frameBuffers.resize(n);
 
-		for (size_t i = 0; i < m_swapChainImageViews.size(); i++)
+		for (size_t i = 0; i < n; ++i)
 		{
-			VkImageView attachments[] = {
-				m_swapChainImageViews[i] // The image view of the swap chain image
+			std::array<VkImageView, 2> attachments = {
+				m_swapChainImageViews[i],          
+				pass.getDepthImage()->getImageView()          
 			};
 
 			VkFramebufferCreateInfo framebufferInfo{};
 			framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-			framebufferInfo.renderPass = pass.getRenderPass()->get(); 
-			framebufferInfo.attachmentCount = 1; 
-			framebufferInfo.pAttachments = attachments; 
-			framebufferInfo.width = m_swapChainExtent.width; 
-			framebufferInfo.height = m_swapChainExtent.height; 
-			framebufferInfo.layers = 1; 
-			if (vkCreateFramebuffer(m_logicalDeviceManager->getLogicalDevice(), &framebufferInfo, nullptr, &m_frameBuffers[i]) != VK_SUCCESS)
+			framebufferInfo.renderPass = renderPass;                          
+			framebufferInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
+			framebufferInfo.pAttachments = attachments.data();
+			framebufferInfo.width = m_swapChainExtent.width;
+			framebufferInfo.height = m_swapChainExtent.height;
+			framebufferInfo.layers = 1;
+
+			if (vkCreateFramebuffer(m_logicalDeviceManager->getLogicalDevice(),
+				&framebufferInfo, nullptr, &m_frameBuffers[i]) != VK_SUCCESS)
 			{
 				throw std::runtime_error("failed to create framebuffer!");
 			}
 		}
 
 		std::cout << "Swap chain framebuffers created successfully!" << std::endl;
-		m_pass = &pass; // Store the pass used for creating frame buffers
-    }
+		m_pass = &pass;
+	}
+
 
     void SwapChain::recreateSwapChain()
     {

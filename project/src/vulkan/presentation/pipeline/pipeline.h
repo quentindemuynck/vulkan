@@ -12,6 +12,8 @@ namespace QVR
 	struct PipelineSpecifications
 	{
 		std::vector<descriptors::DescriptorSetLayout*> descriptorSetLayouts = {};
+		bool depthTest = true;
+		bool depthWrite = true;
 	};
 
 

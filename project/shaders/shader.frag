@@ -11,5 +11,5 @@ layout(set = 1, binding = 0) uniform sampler2D albedo;
 
 void main() 
 {
-    outColor = texture(albedo, fragTexCoord * 2.0);
+    outColor = texture(albedo, fragTexCoord);
 }

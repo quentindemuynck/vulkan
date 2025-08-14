@@ -12,8 +12,6 @@ namespace QVR
 		m_vulkanContext(context), m_scene(scene), m_camera(camera)
 	{
 		createPass();
-		m_renderPass = new RenderPass(m_vulkanContext.getDeletionQueue(), m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
-			m_vulkanContext.getSwapChain()->getSwapChainImageFormat());
 		std::cout << "Simple shader pass created!" << std::endl;
 	}
 
@@ -88,6 +86,7 @@ namespace QVR
 		createUniformBuffers(); // Create uniform buffers for MVP matrices
 		updateUnirformBuffers(0);
 		updateUnirformBuffers(1);
+		createImages(); // Create depth image
 		createDescriptors();
 		createPipeline();
 	}
@@ -96,7 +95,7 @@ namespace QVR
 	{
 		m_renderPass = new RenderPass(m_vulkanContext.getDeletionQueue(),
 			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
-			m_vulkanContext.getSwapChain()->getSwapChainImageFormat());
+			m_vulkanContext.getSwapChain()->getSwapChainImageFormat(), VK_FORMAT_D32_SFLOAT);
 
 		PipelineSpecifications specs;
 		specs.descriptorSetLayouts = m_descriptorSetLayouts;
@@ -182,6 +181,13 @@ namespace QVR
 					<< std::endl;
 			}
 		}
+	}
+
+	void SimpleShaderPass::createImages()
+	{
+		glm::vec2 size = { m_vulkanContext.getSwapChain()->getSwapChainExtent().width, m_vulkanContext.getSwapChain()->getSwapChainExtent().height };
+		m_depth = new helper::Image(&m_vulkanContext, helper::ImageType::Depth, helper::ImageUsageFlags::DepthStencilAttachment, size);
+		m_depth->createView();
 	}
 
 	void SimpleShaderPass::updateUnirformBuffers(uint32_t currentImage)
