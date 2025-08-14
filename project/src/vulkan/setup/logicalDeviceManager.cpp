@@ -48,6 +48,18 @@ namespace QVR
 			enabledFeatures.*(feature.member) = VK_TRUE;
 		}
 
+		VkPhysicalDeviceVulkan13Features enable13{};
+		enable13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+		for (auto const& feature : m_physicalDeviceManager->getRequiredFeatures13())
+		{
+			enable13.*(feature.member) = VK_TRUE;
+		}
+
+		VkPhysicalDeviceFeatures2 enableFeatures2{};
+		enableFeatures2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+		enableFeatures2.features = enabledFeatures;
+		enableFeatures2.pNext = &enable13;
+
 		VkDeviceCreateInfo createInfo{};
 		createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 
@@ -57,7 +69,8 @@ namespace QVR
 		createInfo.enabledExtensionCount = static_cast<uint32_t>(m_physicalDeviceManager->getRequiredExtensions().size());
 		createInfo.ppEnabledExtensionNames = m_physicalDeviceManager->getRequiredExtensions().data();
 
-		createInfo.pEnabledFeatures = &enabledFeatures;
+		createInfo.pEnabledFeatures = nullptr;
+		createInfo.pNext = &enableFeatures2;
 
 		// Compatibility reasons
 		if (validation) {

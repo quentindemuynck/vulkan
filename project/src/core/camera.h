@@ -7,7 +7,7 @@ namespace QVR
 	class Camera final
 	{
 	public:
-		Camera(glm::vec3 position = { 2.0f, 2.0f, 2.0f },
+		Camera(glm::vec3 position = { 0.0f, 0.0f, 2.0f },
 			glm::vec3 rotation = { 0.0f, 0.0f, 0.0f },
 			float near = 0.01f,
 			float far = 100.0f,

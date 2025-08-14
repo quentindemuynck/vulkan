@@ -14,13 +14,18 @@ namespace QVR
 		std::vector<descriptors::DescriptorSetLayout*> descriptorSetLayouts = {};
 		bool depthTest = true;
 		bool depthWrite = true;
+
+		std::vector<VkFormat> colorAttachmentFormats = {};      
+		VkFormat depthFormat = VK_FORMAT_UNDEFINED;       
+		VkFormat stencilFormat = VK_FORMAT_UNDEFINED;       
+		uint32_t viewMask = 0;
 	};
 
 
 	class Pipeline final
 	{
 	public:
-		Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain, VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs = {}, std::string pipeLineName = "Default");
+		Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs = {}, std::string pipeLineName = "Default");
 		Pipeline(const Pipeline&) = delete;
 		Pipeline(Pipeline&&) = delete;
 		Pipeline& operator=(const Pipeline&) = delete;
@@ -29,7 +34,7 @@ namespace QVR
 		VkPipeline getPipeline() const { return m_pipeline; }
 		VkPipelineLayout getPipelineLayout() const { return m_pipelineLayout; }
 	private:
-		void createGraphicsPipeline(VkDevice device, VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs);
+		void createGraphicsPipeline(VkDevice device, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs);
 		void destroyPipeline();
 		util::DeletionQueue& m_deletionQueue; // Deletion queue for cleanup
 		VkPipeline m_pipeline{ VK_NULL_HANDLE };

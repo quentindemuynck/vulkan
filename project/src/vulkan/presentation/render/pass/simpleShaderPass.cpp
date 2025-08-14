@@ -30,11 +30,6 @@ namespace QVR
 			}
 		}
 
-		if (m_renderPass != nullptr)
-		{
-			delete m_renderPass;
-			m_renderPass = nullptr;
-		}
 
 		if (m_pipeline != nullptr)
 		{
@@ -79,6 +74,8 @@ namespace QVR
 
 	void SimpleShaderPass::createPass()
 	{
+		useSwapchain();
+
 		createUniformBuffers(); // Create uniform buffers for MVP matrices
 		updateUnirformBuffers(0);
 		updateUnirformBuffers(1);
@@ -89,16 +86,17 @@ namespace QVR
 
 	void SimpleShaderPass::createPipeline()
 	{
-		m_renderPass = new RenderPass(m_vulkanContext.getDeletionQueue(),
-			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
-			m_vulkanContext.getSwapChain()->getSwapChainImageFormat(), VK_FORMAT_D32_SFLOAT);
-
 		PipelineSpecifications specs;
 		specs.descriptorSetLayouts = m_descriptorSetLayouts;
+		specs.depthTest = true;
+		specs.depthWrite = true;
+		specs.colorAttachmentFormats = { m_vulkanContext.getSwapChain()->getSwapChainImageFormat() };
+		specs.depthFormat = m_depth->getFormat();
+		specs.stencilFormat = VK_FORMAT_UNDEFINED;
 
 		m_pipeline = new Pipeline(m_vulkanContext.getDeletionQueue(),
 			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
-			*m_vulkanContext.getSwapChain(), m_renderPass->get(),
+			*m_vulkanContext.getSwapChain(),
 			"../shaders/shader.vert.spv", "../shaders/shader.frag.spv",specs ,"SimpleShaderPass");
 
 	}

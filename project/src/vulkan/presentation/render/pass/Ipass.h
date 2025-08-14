@@ -18,21 +18,29 @@ namespace QVR
 		virtual ~IPass() = default;
 
 		virtual void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) = 0;
-
-		RenderPass* getRenderPass() const { return m_renderPass; }
 		Pipeline* getPipeline() const { return m_pipeline; }
 		helper::Image* getDepthImage() const { return m_depth; }
+
+		std::vector<helper::Image*> getColorImages() const { return {}; }
 		virtual void swapChainRecreation()
 		{
 			
 		};
 
+		void useSwapchain()
+		{
+			m_swapchainUsed = true;
+		};
+
+		bool isSwapchainUsed() const { return m_swapchainUsed; }
+
 	protected:
-		RenderPass* m_renderPass{ nullptr };
 		Pipeline* m_pipeline{ nullptr };
 		helper::Image* m_depth{ nullptr };
+		std::vector<helper::Image*> m_colorImages;
 
 	private:
+		bool m_swapchainUsed{ false }; // Flag to check if the swapchain is used
 		virtual void createPass() = 0;
 	};
 }

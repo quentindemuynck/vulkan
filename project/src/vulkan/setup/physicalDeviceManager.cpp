@@ -70,9 +70,15 @@ namespace QVR
 
 		VkPhysicalDeviceProperties deviceProperties;
 		VkPhysicalDeviceFeatures deviceFeatures;
+		VkPhysicalDeviceVulkan13Features deviceVulkan13Features{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
+
+		VkPhysicalDeviceFeatures2 features2{};
+		features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+		features2.pNext = &deviceVulkan13Features;
+
 		vkGetPhysicalDeviceProperties(device, &deviceProperties);
 		vkGetPhysicalDeviceFeatures(device, &deviceFeatures);
-		deviceFeatures.samplerAnisotropy = VK_TRUE;
+		vkGetPhysicalDeviceFeatures2(device, &features2);
 
 		int score = 0;
 
@@ -89,6 +95,13 @@ namespace QVR
 			if (!(deviceFeatures.*(req.member))) 
 			{
 				std::cerr << "Required device feature not supported: " << req.name << "\n";
+				return 0;
+			}
+		}
+
+		for (auto& req : m_requiredFeatures13) {
+			if ((deviceVulkan13Features.*(req.member)) != VK_TRUE) {
+				std::cerr << "Required Vulkan 1.3 feature not supported: " << req.name << "\n";
 				return 0;
 			}
 		}

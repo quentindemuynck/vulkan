@@ -1,5 +1,7 @@
 #include "renderer.h"
 
+#include <algorithm>
+
 namespace QVR
 {
 	Renderer::Renderer(VulkanContext& context)
@@ -21,6 +23,7 @@ namespace QVR
 		if (pass)
 		{
 			m_passes.push_back(pass);
+			m_vulkanContext.getSwapChain()->addPass(pass);
 		}
 		else
 		{
@@ -101,6 +104,10 @@ namespace QVR
 	void Renderer::endDrawing(VkCommandBuffer commandBuffer)
 	{
 
+		if (std::any_of(m_passes.begin(), m_passes.end(), [](IPass* p) { return p && p->isSwapchainUsed(); })) {
+			m_vulkanContext.getSwapChain()->cmdTransitionToPresent(commandBuffer, m_imageIndex);
+		}
+
 		if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
 			throw std::runtime_error("failed to record command buffer!");
 		}
@@ -159,24 +166,70 @@ namespace QVR
 
 	void Renderer::beginPass(IPass* pass)
 	{
+		VkRenderingAttachmentInfo depthAttachment{};
+		if (pass->getDepthImage())
+		{
+			pass->getDepthImage()->cmdTransition(
+				m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame),
+				VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+
+			depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+			depthAttachment.imageView = pass->getDepthImage()->getImageView();
+			depthAttachment.imageLayout = pass->getDepthImage()->getImageLayout();
+			depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+			depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+			depthAttachment.clearValue.depthStencil = { 1.0f, 0 };
+		}
 
 
-		VkRenderPassBeginInfo renderPassInfo{};
-		renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-		renderPassInfo.renderPass = pass->getRenderPass()->get();
-		renderPassInfo.framebuffer = m_vulkanContext.getSwapChain()->getFrameBuffers()[m_imageIndex];
-		renderPassInfo.renderArea.offset = { 0, 0 };
-		renderPassInfo.renderArea.extent = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+		std::vector<VkRenderingAttachmentInfo> colorAttachments{};
+		colorAttachments.reserve(pass->getColorImages().size() + 1);
 
-		std::array<VkClearValue, 2> clearValues{};
-		clearValues[0].color = { {0.0f, 0.0f, 0.0f, 1.0f} };
-		clearValues[1].depthStencil = { 1.0f, 0 };
+		if (pass->isSwapchainUsed())
+		{
+			m_vulkanContext.getSwapChain()->cmdTransitionToColorAttachment(
+				m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame),
+				m_imageIndex);
 
-		renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
-		renderPassInfo.pClearValues = clearValues.data();
+			VkRenderingAttachmentInfo swapchainAttachment{};
+			swapchainAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+			swapchainAttachment.imageView = m_vulkanContext.getSwapChain()->getSwapChainImageViews().at(m_imageIndex);
+			swapchainAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+			swapchainAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+			swapchainAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+			swapchainAttachment.clearValue.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
+			colorAttachments.push_back(swapchainAttachment);
+		}
+
+		for (const auto& colorImage : pass->getColorImages())
+		{
+			colorImage->cmdTransition(
+				m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame),
+				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+			VkRenderingAttachmentInfo colorAttachmentInfo{};
+			colorAttachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+			colorAttachmentInfo.imageView = colorImage->getImageView();
+			colorAttachmentInfo.imageLayout = colorImage->getImageLayout();
+			colorAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+			colorAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+			colorAttachmentInfo.clearValue.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
+			colorAttachments.push_back(colorAttachmentInfo);
+		}
+
+		
+
+		VkRenderingInfo renderInfo{};
+		renderInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+		renderInfo.renderArea.offset = { 0, 0 };
+		renderInfo.renderArea.extent = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+		renderInfo.layerCount = 1;
+		renderInfo.colorAttachmentCount = static_cast<uint32_t>(colorAttachments.size());
+		renderInfo.pColorAttachments = colorAttachments.size() > 0 ? colorAttachments.data() : nullptr;
+		renderInfo.pDepthAttachment = pass->getDepthImage() ? &depthAttachment : nullptr;
 
 
-		vkCmdBeginRenderPass(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+		vkCmdBeginRendering(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), &renderInfo);
 		vkCmdBindPipeline(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), VK_PIPELINE_BIND_POINT_GRAPHICS, pass->getPipeline()->getPipeline());
 
 		VkViewport viewport{};
@@ -196,6 +249,6 @@ namespace QVR
 
 	void Renderer::endPass()
 	{
-		vkCmdEndRenderPass(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame));
+		vkCmdEndRendering(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame));
 	}
 }

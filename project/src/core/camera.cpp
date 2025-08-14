@@ -1,4 +1,6 @@
 #include "camera.h"
+
+#include <iostream>
 #include <glm/gtx/euler_angles.hpp>
 #include <glm/gtx/norm.hpp>
 #include "input.h"
@@ -78,12 +80,19 @@ namespace QVR
         if (Input::isKeyDown(GLFW_KEY_D) || Input::isKeyDown(GLFW_KEY_RIGHT)) vel += right;
         if (Input::isKeyDown(GLFW_KEY_A) || Input::isKeyDown(GLFW_KEY_LEFT)) vel -= right;
         if (Input::isKeyDown(GLFW_KEY_E)) vel += up;   
-        if (Input::isKeyDown(GLFW_KEY_Q)) vel -= up;   
+        if (Input::isKeyDown(GLFW_KEY_Q)) vel -= up;
 
         if (glm::length2(vel) > 0.0f)
         {
             vel = glm::normalize(vel) * speed * dt;
             m_position += vel;
         }
+
+        // Debug position
+		if (Input::wasKeyPressed(GLFW_KEY_P))
+		{
+			std::cout << "Camera Position: " << m_position.x << ", " << m_position.y << ", " << m_position.z << std::endl;
+			std::cout << "Camera Rotation: " << m_rotation.x << ", " << m_rotation.y << ", " << m_rotation.z << std::endl;
+		}
     }
 }

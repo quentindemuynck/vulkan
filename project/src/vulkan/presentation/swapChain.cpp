@@ -23,7 +23,7 @@ namespace QVR
 			});
 	}
 
-    void SwapChain::createSwapChain()  
+	void SwapChain::createSwapChain()  
     {  
        PhysicalDeviceManager::SwapChainSupportDetails swapChainSupport = m_physicalDeviceManager->querySwapChainSupport(m_physicalDeviceManager->getPhysicalDevice(), m_windowSurface->getSurface());
 
@@ -87,17 +87,20 @@ namespace QVR
 		// Stroing the variables
 	   m_swapChainImageFormat = surfaceFormat.format;
 	   m_swapChainExtent = extent;
+	   m_swapChainLayouts.assign(m_swapChainImages.size(), VK_IMAGE_LAYOUT_UNDEFINED);
 
 	   std::cout << "Swap chain created successfully!" << std::endl;
     }
 
     void SwapChain::destroySwapChain()
     {
-		for (auto imageView : m_swapChainImageViews) 
-		{
-			vkDestroyImageView(m_logicalDeviceManager->getLogicalDevice(), imageView, nullptr);
-			std::cout << "Swap chain image view destroyed!" << std::endl;
-			imageView = VK_NULL_HANDLE; 
+		if (!m_swapChainImageViews.empty()) {
+			for (VkImageView v : m_swapChainImageViews) {
+				if (v) {
+					vkDestroyImageView(m_logicalDeviceManager->getLogicalDevice(), v, nullptr);
+				}
+			}
+			m_swapChainImageViews.clear();
 		}
 
 		if (m_swapChain != VK_NULL_HANDLE)
@@ -107,52 +110,11 @@ namespace QVR
 			std::cout << "Swap chain destroyed!" << std::endl;
 		}
 
+		m_swapChainLayouts.clear();
+
 		bool printed = false;
-		for (auto framebuffer : m_frameBuffers)
-		{
-			if (framebuffer != VK_NULL_HANDLE)
-			{
-				vkDestroyFramebuffer(m_logicalDeviceManager->getLogicalDevice(), framebuffer, nullptr);
-				if (!printed) // Only print once)
-					std::cout << "Swap chain framebuffers destroyed!" << std::endl;
-				framebuffer = VK_NULL_HANDLE; // Set to null after destruction
-				printed = true;
-			}
-		}
     }
 
-	void SwapChain::createFrameBuffers(IPass& pass)
-	{
-		const VkRenderPass renderPass = pass.getRenderPass()->get();
-		const size_t n = m_swapChainImageViews.size();
-		m_frameBuffers.resize(n);
-
-		for (size_t i = 0; i < n; ++i)
-		{
-			std::array<VkImageView, 2> attachments = {
-				m_swapChainImageViews[i],          
-				pass.getDepthImage()->getImageView()          
-			};
-
-			VkFramebufferCreateInfo framebufferInfo{};
-			framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-			framebufferInfo.renderPass = renderPass;                          
-			framebufferInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
-			framebufferInfo.pAttachments = attachments.data();
-			framebufferInfo.width = m_swapChainExtent.width;
-			framebufferInfo.height = m_swapChainExtent.height;
-			framebufferInfo.layers = 1;
-
-			if (vkCreateFramebuffer(m_logicalDeviceManager->getLogicalDevice(),
-				&framebufferInfo, nullptr, &m_frameBuffers[i]) != VK_SUCCESS)
-			{
-				throw std::runtime_error("failed to create framebuffer!");
-			}
-		}
-
-		std::cout << "Swap chain framebuffers created successfully!" << std::endl;
-		m_pass = &pass;
-	}
 
 
     void SwapChain::recreateSwapChain()
@@ -165,20 +127,34 @@ namespace QVR
 			glfwWaitEvents();
 		}
 
-		if (!m_pass)
-		{
-			return;
-		}
-
 		vkDeviceWaitIdle(m_logicalDeviceManager->getLogicalDevice());
 
 		destroySwapChain();
 		createSwapChain();
 		createSwapChainImageViews();
-		m_pass->swapChainRecreation();
-		createFrameBuffers(*m_pass);
+
+		for (auto& pass : m_passes)
+		{
+			pass->swapChainRecreation();
+		}
 
 		std::cout << "Swap chain recreated successfully!" << std::endl;
+    }
+
+    void SwapChain::cmdTransitionToColorAttachment(VkCommandBuffer cmd, uint32_t index)
+    {
+		auto oldL = m_swapChainLayouts[index];
+		if (oldL == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) return;
+		recordSwapBarrier(cmd, m_swapChainImages[index], oldL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		m_swapChainLayouts[index] = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    }
+
+    void SwapChain::cmdTransitionToPresent(VkCommandBuffer cmd, uint32_t index)
+    {
+		auto oldL = m_swapChainLayouts[index];
+		if (oldL == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) return;
+		recordSwapBarrier(cmd, m_swapChainImages[index], oldL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+		m_swapChainLayouts[index] = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     }
 
     VkSurfaceFormatKHR SwapChain::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)

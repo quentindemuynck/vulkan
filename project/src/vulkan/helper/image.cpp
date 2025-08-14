@@ -1,5 +1,68 @@
 #include "image.h"
 
+namespace 
+{
+	static void chooseStagesAndAccess(VkImageLayout oldL, VkImageLayout newL, QVR::helper::ImageType type,
+		VkPipelineStageFlags& srcStage, VkPipelineStageFlags& dstStage,
+		VkAccessFlags& srcAccess, VkAccessFlags& dstAccess)
+	{
+		srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;  dstStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+		srcAccess = 0;                                  dstAccess = 0;
+
+		const bool isDepth = (type == QVR::helper::ImageType::Depth);
+
+		if (oldL == VK_IMAGE_LAYOUT_UNDEFINED && newL == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) {
+			srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+			dstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+			srcAccess = 0;
+			dstAccess = VK_ACCESS_TRANSFER_WRITE_BIT;
+			return;
+		}
+		if (oldL == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL && newL == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+			srcStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+			dstStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			srcAccess = VK_ACCESS_TRANSFER_WRITE_BIT;
+			dstAccess = VK_ACCESS_SHADER_READ_BIT;
+			return;
+		}
+		if (oldL == VK_IMAGE_LAYOUT_UNDEFINED && newL == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+			srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+			dstStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			srcAccess = 0;
+			dstAccess = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			return;
+		}
+		if (oldL == VK_IMAGE_LAYOUT_UNDEFINED &&
+			(newL == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL || newL == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)) {
+			srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+			// Depth happens in early/late fragment tests
+			dstStage = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+			srcAccess = 0;
+			dstAccess = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			return;
+		}
+		if (oldL == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR && newL == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+			srcStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+			dstStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			srcAccess = 0;
+			dstAccess = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			return;
+		}
+		if (oldL == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL && newL == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
+			srcStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			dstStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+			srcAccess = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			dstAccess = 0;
+			return;
+		}
+
+		srcStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+		dstStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+		srcAccess = 0;
+		dstAccess = 0;
+	}
+}
+
 namespace QVR
 {
 	namespace helper
@@ -7,7 +70,14 @@ namespace QVR
 
 
 		Image::Image(VulkanContext* context, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr)
-			: m_context(context), m_type(type), m_usageFlags(usage), m_size(size), m_hdr(hdr)
+			: Image(context->getDeviceAllocator(), context->getCommandPool(), context->getDeletionQueue(),context->getLogicalDeviceManager(), type, usage, size, hdr)
+		{
+		
+		}
+
+		Image::Image(DeviceAllocator* allocator, CommandPool* commandPool, util::DeletionQueue& deletionQueue,
+			LogicalDeviceManager* logicalDeviceManager, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr)
+			: m_allocator(allocator), m_commandPool(commandPool), m_deletionQueue(deletionQueue), m_deviceManager(logicalDeviceManager), m_type(type), m_usageFlags(usage), m_size(size), m_hdr(hdr)
 		{
 			VkImageCreateInfo imageInfo{};
 			imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -31,19 +101,19 @@ namespace QVR
 			allocInfo.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
 			allocInfo.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
-			if (vmaCreateImage(m_context->getDeviceAllocator()->getAllocator(), &imageInfo, &allocInfo, &m_image, &m_allocation, &m_allocationInfo) != VK_SUCCESS)
+			if (vmaCreateImage(m_allocator->getAllocator(), &imageInfo, &allocInfo, &m_image, &m_allocation, &m_allocationInfo) != VK_SUCCESS)
 			{
 				throw std::runtime_error("failed to allocate image memory!");
 			}
 
 			m_format = imageInfo.format;
 
-			m_context->getDeletionQueue().push([this]()
+			m_deletionQueue.push([this]()
 				{
 					destroy();
 					if (m_allocation != VK_NULL_HANDLE)
 					{
-						m_context->getDeviceAllocator()->freeMemory(m_allocation);
+						m_allocator->freeMemory(m_allocation);
 						m_allocation = VK_NULL_HANDLE;
 					}
 				});
@@ -53,7 +123,7 @@ namespace QVR
 		{
 			if (m_imageLayout == newLayout)
 				return;
-			VkCommandBuffer cmd = m_context->getCommandPool()->beginSingleUse();
+			VkCommandBuffer cmd = m_commandPool->beginSingleUse();
 			VkImageMemoryBarrier barrier{};
 			barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
 			barrier.oldLayout = m_imageLayout;
@@ -87,7 +157,40 @@ namespace QVR
 			}
 			vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 			m_imageLayout = newLayout;
-			m_context->getCommandPool()->endSingleUse(cmd, m_context->getLogicalDeviceManager()->getGraphicsQueue());
+			m_commandPool->endSingleUse(cmd, m_deviceManager->getGraphicsQueue());
+		}
+
+		void Image::cmdTransition(VkCommandBuffer cmd, VkImageLayout newLayout)
+		{
+			VkPipelineStageFlags srcStage, dstStage;
+			VkAccessFlags srcAccess, dstAccess;
+			chooseStagesAndAccess(m_imageLayout, newLayout, m_type, srcStage, dstStage, srcAccess, dstAccess);
+			cmdBarrier(cmd, m_imageLayout, newLayout, srcStage, dstStage, srcAccess, dstAccess);
+		}
+
+		void Image::cmdBarrier(VkCommandBuffer cmd, VkImageLayout oldLayout, VkImageLayout newLayout,
+			VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage, VkAccessFlags srcAccess,
+			VkAccessFlags dstAccess)
+		{
+			if (oldLayout == newLayout) return;
+
+			VkImageMemoryBarrier barrier{};
+			barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+			barrier.oldLayout = oldLayout;
+			barrier.newLayout = newLayout;
+			barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			barrier.image = m_image;
+			barrier.subresourceRange.aspectMask = toVkAspectFlags(m_type);
+			barrier.subresourceRange.baseMipLevel = 0;
+			barrier.subresourceRange.levelCount = 1;
+			barrier.subresourceRange.baseArrayLayer = 0;
+			barrier.subresourceRange.layerCount = 1;
+			barrier.srcAccessMask = srcAccess;
+			barrier.dstAccessMask = dstAccess;
+
+			vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+			m_imageLayout = newLayout;
 		}
 
 		void Image::copyFromBuffer(Buffer* buffer)
@@ -96,7 +199,7 @@ namespace QVR
 			{
 				throw std::runtime_error("Buffer is not initialized.");
 			}
-			VkCommandBuffer cmd = m_context->getCommandPool()->beginSingleUse();
+			VkCommandBuffer cmd = m_commandPool->beginSingleUse();
 			VkBufferImageCopy region{};
 			region.bufferOffset = 0;
 			region.bufferRowLength = 0;
@@ -110,7 +213,7 @@ namespace QVR
 			region.imageExtent.height = static_cast<uint32_t>(m_size.y);
 			region.imageExtent.depth = 1;
 			vkCmdCopyBufferToImage(cmd, buffer->getBuffer(), m_image, m_imageLayout, 1, &region);
-			m_context->getCommandPool()->endSingleUse(cmd, m_context->getLogicalDeviceManager()->getGraphicsQueue());
+			m_commandPool->endSingleUse(cmd, m_deviceManager->getGraphicsQueue());
 		}
 
 		void Image::createView()
@@ -126,21 +229,30 @@ namespace QVR
 			viewInfo.subresourceRange.baseArrayLayer = 0;
 			viewInfo.subresourceRange.layerCount = 1;
 
-			if (vkCreateImageView(m_context->getLogicalDeviceManager()->getLogicalDevice(), &viewInfo, nullptr, &m_imageView) != VK_SUCCESS) {
+			if (vkCreateImageView(m_deviceManager->getLogicalDevice(), &viewInfo, nullptr, &m_imageView) != VK_SUCCESS) {
 				throw std::runtime_error("failed to create image view!");
 			}
+		}
+
+		void Image::recreateView()
+		{
+			if (m_imageView != VK_NULL_HANDLE) {
+				vkDestroyImageView(m_deviceManager->getLogicalDevice(), m_imageView, nullptr);
+				m_imageView = VK_NULL_HANDLE;
+			}
+			createView();
 		}
 
 		void Image::destroy()
 		{
 			if (m_image != VK_NULL_HANDLE)
 			{
-				vkDestroyImage(m_context->getLogicalDeviceManager()->getLogicalDevice(), m_image, nullptr);
+				vkDestroyImage(m_deviceManager->getLogicalDevice(), m_image, nullptr);
 				m_image = VK_NULL_HANDLE;
 			}
 			if (m_imageView != VK_NULL_HANDLE)
 			{
-				vkDestroyImageView(m_context->getLogicalDeviceManager()->getLogicalDevice(), m_imageView, nullptr);
+				vkDestroyImageView(m_deviceManager->getLogicalDevice(), m_imageView, nullptr);
 				m_imageView = VK_NULL_HANDLE;
 			}
 		}

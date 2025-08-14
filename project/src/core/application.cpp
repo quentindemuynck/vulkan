@@ -15,6 +15,7 @@ namespace QVR
 
 		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize,m_camera ,true);
 		QVR::Input::initialize(m_window->getWindow());
+		QVR::Input::setCursorLocked(true);
 
 		m_vulkanContext = new VulkanContext(m_window);
 
@@ -32,7 +33,6 @@ namespace QVR
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
 
-		m_vulkanContext->getSwapChain()->createFrameBuffers(*m_simpleShaderPass);
 		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
 
 	}

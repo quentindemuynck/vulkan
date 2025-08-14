@@ -6,6 +6,7 @@
 #include "physicalDeviceManager.h"
 #include "window.h"
 #include "windowSurface.h"
+#include "functions.h"
 
 namespace QVR
 {
@@ -31,11 +32,12 @@ namespace QVR
 		VkExtent2D getSwapChainExtent() const { return m_swapChainExtent; }
 		bool isFrameBuffersResized() const { return m_frameBuffersResized; }
 
-		const std::vector<VkFramebuffer>& getFrameBuffers() const { return m_frameBuffers; }
-
-		void createFrameBuffers(IPass& pass); // MUST CALL THIS TO CREATE FRAME BUFFERS
 		void recreateSwapChain();
 		void setFrameBuffersResized(bool resized) { m_frameBuffersResized = resized; }
+
+		void addPass(IPass* pass) { m_passes.push_back(pass); }
+		void cmdTransitionToColorAttachment(VkCommandBuffer cmd, uint32_t index);
+		void cmdTransitionToPresent(VkCommandBuffer cmd, uint32_t index);
 
 	private:
 		VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
@@ -56,9 +58,11 @@ namespace QVR
 		VkFormat m_swapChainImageFormat;
 		VkExtent2D m_swapChainExtent;
 
-		std::vector<VkFramebuffer> m_frameBuffers;
-		IPass* m_pass{ nullptr }; // Pas usedf for creating frame buffers
+		std::vector<IPass*> m_passes; // List of passes that use this swapchain
 
 		bool m_frameBuffersResized{ false };
+
+		std::vector<VkImageLayout> m_swapChainLayouts;
+
 	};
 }

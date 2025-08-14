@@ -122,6 +122,8 @@ namespace QVR
 		{
 		public:
 			Image(VulkanContext* context, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr = false);
+			Image(DeviceAllocator* allocator, CommandPool* commandPool, util::DeletionQueue& deletionQueue, LogicalDeviceManager* logicalDeviceManager, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr = false);
+
 			~Image() = default;
 			Image(const Image&) = delete;
 			Image& operator=(const Image&) = delete;
@@ -135,8 +137,15 @@ namespace QVR
 			VkImageLayout getImageLayout() const { return m_imageLayout; }
 
 			void transitionImageLayout(VkImageLayout newLayout);
+
+			void cmdTransition(VkCommandBuffer cmd, VkImageLayout newLayout);
+			void cmdBarrier(VkCommandBuffer cmd,
+				VkImageLayout oldLayout, VkImageLayout newLayout,
+				VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage,
+				VkAccessFlags srcAccess, VkAccessFlags dstAccess);
 			void copyFromBuffer(Buffer* buffer);
 			void createView();
+			void recreateView();
 			void destroy();
 
 		private:
@@ -150,10 +159,17 @@ namespace QVR
 			VmaAllocation m_allocation{ VK_NULL_HANDLE };
 			VmaAllocationInfo m_allocationInfo{};
 
+
 			VkImageLayout m_imageLayout{ VK_IMAGE_LAYOUT_UNDEFINED };
-			VulkanContext* m_context{ nullptr };
 			glm::vec2 m_size{ 0.0f, 0.0f };
 			bool m_hdr{ false };
+
+			//Usage
+			DeviceAllocator* m_allocator{ nullptr };
+			CommandPool* m_commandPool{ nullptr };
+			util::DeletionQueue& m_deletionQueue;
+			LogicalDeviceManager* m_deviceManager{ nullptr };
+
 
 		};
 	}

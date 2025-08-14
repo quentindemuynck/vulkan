@@ -4,16 +4,15 @@
 
 namespace QVR
 {
-	Pipeline::Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain,
-		VkRenderPass renderPass, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs,
+	Pipeline::Pipeline(util::DeletionQueue& deletionQueue, VkDevice device, SwapChain& swapchain, const std::string& vertexShaderFile, const std::string& fragmentShaderFile, PipelineSpecifications specs,
 		std::string pipeLineName) : m_deletionQueue(deletionQueue), m_device(device), m_swapchain(swapchain), m_pipeLineName(pipeLineName)
 	{
-		createGraphicsPipeline(device, renderPass, vertexShaderFile, fragmentShaderFile, specs);
+		createGraphicsPipeline(device, vertexShaderFile, fragmentShaderFile, specs);
 		m_deletionQueue.push([this]() { destroyPipeline(); });
 		std::cout << "Pipeline created!" << " Name: " << m_pipeLineName << std::endl;
 	}
 
-	void Pipeline::createGraphicsPipeline(VkDevice device, VkRenderPass renderPass, const std::string& vertexShaderFile,
+	void Pipeline::createGraphicsPipeline(VkDevice device, const std::string& vertexShaderFile,
 	                                      const std::string& fragmentShaderFile, PipelineSpecifications specs)
 	{
 		Shader vertexShader(device, vertexShaderFile);
@@ -175,6 +174,15 @@ namespace QVR
 			throw std::runtime_error("failed to create pipeline layout!");
 		}
 
+		// rendering create info
+		VkPipelineRenderingCreateInfo renderingInfo{};
+		renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+		renderingInfo.colorAttachmentCount = static_cast<uint32_t>(specs.colorAttachmentFormats.size());
+		renderingInfo.pColorAttachmentFormats = specs.colorAttachmentFormats.data();
+		renderingInfo.depthAttachmentFormat = specs.depthFormat;
+		renderingInfo.stencilAttachmentFormat = specs.stencilFormat;
+		renderingInfo.viewMask = specs.viewMask;
+
 		// Creation
 		VkGraphicsPipelineCreateInfo pipelineInfo{};
 		pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
@@ -191,8 +199,10 @@ namespace QVR
 		pipelineInfo.pDynamicState = &dynamicState;
 
 		pipelineInfo.layout = m_pipelineLayout;
+		pipelineInfo.pNext = &renderingInfo;
+		pipelineInfo.renderPass = VK_NULL_HANDLE;
 
-		pipelineInfo.renderPass = renderPass;
+		//pipelineInfo.renderPass = renderPass;
 		pipelineInfo.subpass = 0;
 
 		pipelineInfo.basePipelineHandle = VK_NULL_HANDLE; // Optional

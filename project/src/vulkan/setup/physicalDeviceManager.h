@@ -16,6 +16,12 @@ namespace QVR
 			const char* name;
 		};
 
+		struct RequiredFeature13
+		{
+			VkBool32  VkPhysicalDeviceVulkan13Features::* member;
+			const char* name;
+		};
+
 		struct QueueFamilyIndices
 		{
 			std::optional<uint32_t> graphicsFamily;
@@ -46,6 +52,8 @@ namespace QVR
 		VkPhysicalDevice getPhysicalDevice() const { return m_physicalDevice; }
 		QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
 		const std::array<RequiredFeature, 2> getRequiredFeatures() const { return m_requiredFeatures; }
+
+		const std::array<RequiredFeature13, 1>& getRequiredFeatures13() const { return m_requiredFeatures13; }
 		const std::vector<const char*>& getRequiredExtensions() const { return m_requiredExtensions; }
 		SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device, VkSurfaceKHR surface);
 		util::VulkanLimits& getVulkanLimits() { return m_vulkanLimits; }
@@ -62,8 +70,12 @@ namespace QVR
 		VkPhysicalDevice m_physicalDevice{ VK_NULL_HANDLE };
 		const std::array<RequiredFeature, 2> m_requiredFeatures{ {
 	{ &VkPhysicalDeviceFeatures::geometryShader,    "geometryShader" },
-	{ &VkPhysicalDeviceFeatures::samplerAnisotropy, "anisotropy"     }
+	{ &VkPhysicalDeviceFeatures::samplerAnisotropy, "anisotropy"     },
 } };
+
+		const std::array<RequiredFeature13, 1> m_requiredFeatures13{ {
+			{ &VkPhysicalDeviceVulkan13Features::dynamicRendering, "dynamicRendering" }
+		} };
 
 
 		const std::vector<const char*> m_requiredExtensions = {
