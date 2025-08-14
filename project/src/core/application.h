@@ -33,6 +33,9 @@ namespace QVR
 		scene::Material* m_material{ nullptr };
 
 		SimpleShaderPass* m_simpleShaderPass{ nullptr };
+
+		const std::string MODEL_PATH = "models/viking_room.obj";
+		const std::string TEXTURE_PATH = "textures/viking_room.png";
 	};
 }
 

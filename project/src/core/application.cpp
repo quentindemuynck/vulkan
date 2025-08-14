@@ -25,13 +25,12 @@ namespace QVR
 
 		// Initialize the scene and models
 
-		m_texture = new scene::Texture(m_vulkanContext, "textures/texture.jpg"
-		);
+		m_texture = new scene::Texture(m_vulkanContext, TEXTURE_PATH);
 		m_material = new scene::Material(m_vulkanContext);
 		m_material->setDiffuseTexture(m_texture);
 
 		m_models.clear(); // Clear any existing models
-		auto* model = new scene::Model(m_vulkanContext);
+		auto* model = new scene::Model(m_vulkanContext, MODEL_PATH);
 		model->setMaterial(m_material); // Set the material for the model
 		m_models.push_back(std::move(model));
 		m_scene = new scene::Scene(m_models); 

@@ -1,5 +1,7 @@
 #include "model.h"
 #include <glm/gtc/matrix_transform.hpp> // Add this include to resolve glm::rotate
+#define TINYOBJLOADER_IMPLEMENTATION
+#include <tiny_obj_loader.h>
 
 
 namespace QVR
@@ -46,8 +48,27 @@ namespace QVR
 				});
         }
 
+        Model::Model(VulkanContext* context, const std::string filePath)
+			: m_context(context)
+        {
+			loadModelFromFile(filePath);
+			createBuffers();
+			m_context->getDeletionQueue().push([this]() {
+				if (m_vertexBuffer) {
+					m_vertexBuffer->destroy();
+					delete m_vertexBuffer;
+					m_vertexBuffer = nullptr;
+				}
+				if (m_indexBuffer) {
+					m_indexBuffer->destroy();
+					delete m_indexBuffer;
+					m_indexBuffer = nullptr;
+				}
+				});
+        }
+
         void Model::draw(VkCommandBuffer cmd,
-            Pipeline* pipeline) const
+                         Pipeline* pipeline) const
         {
 			if (!m_vertexBuffer || !m_indexBuffer)
 			{
@@ -88,6 +109,55 @@ namespace QVR
 			model = glm::scale(model, m_scale);
 
 			return model;
+        }
+
+        void Model::loadModelFromFile(const std::string& filePath)
+        {
+			tinyobj::attrib_t attrib;
+			std::vector<tinyobj::shape_t> shapes;
+			std::vector<tinyobj::material_t> materials;
+			std::string err;
+			std::string warn;
+
+			if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, filePath.c_str())) 
+			{
+				throw std::runtime_error(err);
+			}
+
+			if (!warn.empty())
+			{
+				std::cout << "tiny object Warning: " << warn << std::endl;
+			}
+
+			m_indices.clear();
+			m_vertices.clear();
+
+			// fill in the shapes
+			for (const auto& shape : shapes)
+			{
+				for (const auto& index : shape.mesh.indices) {
+					util::Vertex vertex{};
+
+					vertex.pos = 
+					{
+						attrib.vertices[3 * index.vertex_index + 0],
+						attrib.vertices[3 * index.vertex_index + 1],
+						attrib.vertices[3 * index.vertex_index + 2]
+					};
+
+					// flip the texcoord for vulkan
+					vertex.texCoord = {
+						attrib.texcoords[2 * index.texcoord_index + 0],
+						1.0f - attrib.texcoords[2 * index.texcoord_index + 1]
+					};
+
+					vertex.color = { 1.0f, 1.0f, 1.0f };
+
+					m_vertices.push_back(vertex);
+					m_indices.push_back(m_indices.size());
+				}
+			}
+
         }
 
         void Model::createBuffers()

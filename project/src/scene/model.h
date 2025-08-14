@@ -16,6 +16,7 @@ namespace QVR
 		public:
 			Model(VulkanContext* context);
 			Model(VulkanContext* context, const std::vector<util::Vertex>& vertices, const std::vector<uint32_t>& indices);
+			Model(VulkanContext* context, const std::string filePath);
 
 			~Model() = default;
 			Model(const Model&) = delete;
@@ -45,6 +46,8 @@ namespace QVR
 
 		private:
 
+			void loadModelFromFile(const std::string& filePath);
+
 			glm::vec3 m_position{ 0.0f, 0.0f, 0.0f };
 			glm::vec3 m_rotation{ 0.0f, 0.0f, 0.0f };
 			glm::vec3 m_scale{ 1.0f, 1.0f, 1.0f };
@@ -52,7 +55,7 @@ namespace QVR
 			void createBuffers();
 			VulkanContext* m_context{ nullptr };
 
-			const std::vector<util::Vertex> m_vertices = {
+			std::vector<util::Vertex> m_vertices = {
 				{{-0.5f, -0.5f, 0.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
 				{{0.5f, -0.5f, 0.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
 				{{0.5f, 0.5f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
@@ -64,7 +67,7 @@ namespace QVR
 				{{-0.5f, 0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}}
 			};
 
-			const std::vector<uint32_t> m_indices = {
+			std::vector<uint32_t> m_indices = {
 				0, 1, 2, 2, 3, 0,
 				4, 5, 6, 6, 7, 4
 			};
