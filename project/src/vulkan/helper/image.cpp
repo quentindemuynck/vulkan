@@ -41,6 +41,11 @@ namespace QVR
 			m_context->getDeletionQueue().push([this]()
 				{
 					destroy();
+					if (m_allocation != VK_NULL_HANDLE)
+					{
+						m_context->getDeviceAllocator()->freeMemory(m_allocation);
+						m_allocation = VK_NULL_HANDLE;
+					}
 				});
 		}
 
@@ -137,11 +142,6 @@ namespace QVR
 			{
 				vkDestroyImageView(m_context->getLogicalDeviceManager()->getLogicalDevice(), m_imageView, nullptr);
 				m_imageView = VK_NULL_HANDLE;
-			}
-			if (m_allocation != VK_NULL_HANDLE)
-			{
-				m_context->getDeviceAllocator()->freeMemory(m_allocation);
-				m_allocation = VK_NULL_HANDLE;
 			}
 		}
 	}

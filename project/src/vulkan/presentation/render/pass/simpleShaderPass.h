@@ -21,6 +21,8 @@ namespace QVR
 		virtual ~SimpleShaderPass();
 		void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
 
+		virtual void swapChainRecreation() override;
+
 	private:
 		void createPass() override;
 		void createPipeline();

@@ -174,8 +174,10 @@ namespace QVR
 
 		destroySwapChain();
 		createSwapChain();
-		createSwapChainImageViews(); 
-		createFrameBuffers(*m_pass); 
+		createSwapChainImageViews();
+		m_pass->swapChainRecreation();
+		createFrameBuffers(*m_pass);
+
 		std::cout << "Swap chain recreated successfully!" << std::endl;
     }
 

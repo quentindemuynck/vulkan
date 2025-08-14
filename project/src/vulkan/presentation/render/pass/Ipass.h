@@ -22,6 +22,10 @@ namespace QVR
 		RenderPass* getRenderPass() const { return m_renderPass; }
 		Pipeline* getPipeline() const { return m_pipeline; }
 		helper::Image* getDepthImage() const { return m_depth; }
+		virtual void swapChainRecreation()
+		{
+			
+		};
 
 	protected:
 		RenderPass* m_renderPass{ nullptr };

@@ -137,8 +137,9 @@ namespace QVR
 			void transitionImageLayout(VkImageLayout newLayout);
 			void copyFromBuffer(Buffer* buffer);
 			void createView();
-		private:
 			void destroy();
+
+		private:
 
 			VkImage m_image{ VK_NULL_HANDLE };
 			VkImageView m_imageView{ VK_NULL_HANDLE };

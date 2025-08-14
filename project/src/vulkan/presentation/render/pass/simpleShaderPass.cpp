@@ -81,6 +81,13 @@ namespace QVR
 
 	}
 
+	void SimpleShaderPass::swapChainRecreation()
+	{
+		IPass::swapChainRecreation();
+		m_depth->destroy();
+		createImages();
+	}
+
 	void SimpleShaderPass::createPass()
 	{
 		createUniformBuffers(); // Create uniform buffers for MVP matrices
