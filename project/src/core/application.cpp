@@ -31,8 +31,14 @@ namespace QVR
 
 		m_models.clear(); // Clear any existing models
 		auto* model = new scene::Model(m_vulkanContext, MODEL_PATH);
+		auto* model2 = new scene::Model(m_vulkanContext, MODEL_PATH);
+
+
 		model->setMaterial(m_material); // Set the material for the model
+		model2->setMaterial(m_material); // Set the material for the second model
+
 		m_models.push_back(std::move(model));
+		m_models.push_back(std::move(model2));
 		m_scene = new scene::Scene(m_models); 
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);

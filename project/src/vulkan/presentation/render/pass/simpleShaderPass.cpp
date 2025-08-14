@@ -55,19 +55,18 @@ namespace QVR
 	{
 		updateUnirformBuffers(imageIndex);
 
+		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline->getPipelineLayout(), 0, 1,
+			&m_MVPDescriptors[imageIndex], 0, nullptr);
+
+		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline->getPipelineLayout(), 1, 1,
+			&m_materialDescriptors[imageIndex], 0, nullptr);
+
 		int count{};
 		for (auto& model : m_scene->getModels())
 		{
 			if (model)
 			{
 				writeDescriptors(imageIndex, count);
-				VkDescriptorSetLayout layout = m_descriptorSetLayouts[0]->getLayout();
-
-				vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline->getPipelineLayout() , 0, 1,
-					&m_MVPDescriptors[imageIndex], 0, nullptr);
-
-				vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline->getPipelineLayout(), 1, 1,
-					&m_materialDescriptors[imageIndex], 0, nullptr);
 
 				model->draw(commandBuffer, m_pipeline);
 			}
