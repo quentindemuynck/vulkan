@@ -132,6 +132,7 @@ namespace QVR
 			m_indices.clear();
 			m_vertices.clear();
 
+			std::unordered_map<util::Vertex, uint32_t> uniqueVertices{};
 			// fill in the shapes
 			for (const auto& shape : shapes)
 			{
@@ -153,8 +154,14 @@ namespace QVR
 
 					vertex.color = { 1.0f, 1.0f, 1.0f };
 
-					m_vertices.push_back(vertex);
-					m_indices.push_back(m_indices.size());
+
+					if (uniqueVertices.count(vertex) == 0) 
+					{
+						uniqueVertices[vertex] = static_cast<uint32_t>(m_vertices.size());
+						m_vertices.push_back(vertex);
+					}
+
+					m_indices.push_back(uniqueVertices[vertex]);
 				}
 			}
 

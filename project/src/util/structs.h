@@ -3,6 +3,8 @@
 #include <functional>
 #include <vulkan/vulkan_core.h>
 
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/hash.hpp>
 #include "glm/fwd.hpp"
 #include "glm/vec2.hpp"
 #include "glm/vec3.hpp"
@@ -50,6 +52,11 @@ namespace QVR
 
                 return attributeDescriptions;
             }
+
+            bool operator==(const Vertex& other) const
+        	{
+                return pos == other.pos && color == other.color && texCoord == other.texCoord;
+            }
         };
 
 
@@ -89,4 +96,17 @@ namespace QVR
             std::vector<std::function<void()>> functions;
         };
 	}
+}
+
+namespace std
+{
+    template<> struct hash<QVR::util::Vertex>
+	{
+        size_t operator()(QVR::util::Vertex const& vertex) const
+    	{
+            return ((hash<glm::vec3>()(vertex.pos) ^
+                (hash<glm::vec3>()(vertex.color) << 1)) >> 1) ^
+                (hash<glm::vec2>()(vertex.texCoord) << 1);
+        }
+    };
 }
