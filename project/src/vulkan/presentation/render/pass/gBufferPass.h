@@ -16,6 +16,7 @@ namespace QVR
 		virtual ~GBufferPass();
 		void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
 		virtual void swapChainRecreation() override;
+		virtual DepthAccess getDepthAccess() const override { return DepthAccess::ReadOnly; }
 
 		// Getters for outputs
 		const std::vector<helper::Image*>& getAlbedoOutputs() const { return m_albedoOutputs; }

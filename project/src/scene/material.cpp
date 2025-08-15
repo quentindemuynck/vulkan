@@ -9,8 +9,8 @@ namespace QVR
 		{
 			m_diffuseTexture = new Texture(m_context, 255, 255, 255, 255, TextureSemantic::Albedo);
 			m_normalTexture = new Texture(m_context, 127, 127, 255, 255, TextureSemantic::Normal);
-			m_roughnessTexture = new Texture(m_context, 127, 127, 127, 255, TextureSemantic::Roughness, ChannelPack::RGFrom(Channel::G, Channel::A));
-			m_metallicTexture = new Texture(m_context, 0, 0, 0, 255, TextureSemantic::Metallic, ChannelPack::RGFrom(Channel::B, Channel::A)); 
+			m_roughnessTexture = new Texture(m_context, 127, 127, 127, 255, TextureSemantic::Roughness, ChannelPack::RGBAFrom(Channel::G, Channel::G, Channel::G ,Channel::A));
+			m_metallicTexture = new Texture(m_context, 0, 0, 0, 255, TextureSemantic::Metallic, ChannelPack::RGBAFrom(Channel::B, Channel::B, Channel::B, Channel::A));
 		}
 
 		Material::~Material()

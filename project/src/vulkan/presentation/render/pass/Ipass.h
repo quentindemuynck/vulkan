@@ -6,7 +6,14 @@
 
 namespace QVR
 {
-	struct ImageInput { helper::Image* image; VkImageLayout neededLayout; };
+	struct ImageInput {
+		helper::Image* image;
+		VkImageLayout neededLayout;
+		VkAttachmentLoadOp loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+		VkAttachmentStoreOp storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+	};
+	enum class DepthAccess { None, Write, ReadOnly };
+
 
 	class IPass
 	{
@@ -24,6 +31,7 @@ namespace QVR
 		helper::Image* getDepthImage() const { return m_depth; }
 
 		std::vector<std::vector<ImageInput>> getColorImages() const { return m_colorImages; }
+		virtual DepthAccess getDepthAccess() const { return DepthAccess::Write; }
 		virtual void swapChainRecreation()
 		{
 			

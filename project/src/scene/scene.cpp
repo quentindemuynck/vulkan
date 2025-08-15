@@ -80,7 +80,8 @@ namespace QVR
                 aiProcess_JoinIdenticalVertices |
                 aiProcess_ImproveCacheLocality |
                 aiProcess_SortByPType |
-                aiProcess_FlipUVs
+                aiProcess_FlipUVs |
+                aiProcess_CalcTangentSpace
             );
 
             if (!aiscene || (aiscene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !aiscene->mRootNode) {
@@ -121,7 +122,32 @@ namespace QVR
                                 vert.texCoord = { 0.0f, 0.0f };
                             }
 
-                            vert.color = { 1.0f, 1.0f, 1.0f };
+                            if (mesh->HasNormals()) {
+                                vert.normal =
+                                {
+                                    mesh->mNormals[v].x,
+                                    mesh->mNormals[v].y,
+                                    mesh->mNormals[v].z
+                                };
+                            }
+                            else 
+                            {
+                                vert.normal = { 0.0f, 0.0f, 1.0f }; // fallback
+                            }
+
+							if (mesh->HasTangentsAndBitangents())
+                            {
+								vert.tangent =
+                                {
+									mesh->mTangents[v].x,
+									mesh->mTangents[v].y,
+									mesh->mTangents[v].z
+								};
+							}
+							else {
+								vert.tangent = { 1.0f, 0.0f, 0.0f }; // fallback
+							}
+
                             vertices.push_back(vert);
                         }
 
@@ -199,7 +225,7 @@ namespace QVR
                                 {
                                     Texture* t = new Texture(
                                         context, full->string(), TextureSemantic::Roughness,
-                                        ChannelPack::RGFrom(Channel::G, Channel::A)
+                                        ChannelPack::RGBAFrom(Channel::G, Channel::G, Channel::G, Channel::A)
                                     );
                                     mat->setRoughnessTexture(t);
                                 }
@@ -212,7 +238,7 @@ namespace QVR
                                 {
                                     Texture* t = new Texture(
                                         context, full->string(), TextureSemantic::Metallic,
-                                        ChannelPack::RGFrom(Channel::B, Channel::A)
+                                        ChannelPack::RGBAFrom(Channel::B, Channel::B, Channel::B, Channel::A)
                                     );
                                     mat->setMetallicTexture(t);
                                 }

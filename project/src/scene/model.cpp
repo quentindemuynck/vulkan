@@ -159,61 +159,89 @@ namespace QVR
 			}
         }
 
-        void Model::loadModelFromFile(const std::string& filePath)
-        {
+		void Model::loadModelFromFile(const std::string& filePath)
+		{
 			tinyobj::attrib_t attrib;
 			std::vector<tinyobj::shape_t> shapes;
 			std::vector<tinyobj::material_t> materials;
 			std::string err;
 			std::string warn;
 
-			if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, filePath.c_str())) 
-			{
+			if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, filePath.c_str())) {
 				throw std::runtime_error(err);
 			}
 
-			if (!warn.empty())
-			{
-				std::cout << "tiny object Warning: " << warn << std::endl;
+			if (!warn.empty()) {
+				std::cout << "tinyobj warning: " << warn << std::endl;
 			}
 
 			m_indices.clear();
 			m_vertices.clear();
 
 			std::unordered_map<util::Vertex, uint32_t> uniqueVertices{};
-			// fill in the shapes
-			for (const auto& shape : shapes)
-			{
-				for (const auto& index : shape.mesh.indices) {
-					util::Vertex vertex{};
 
-					vertex.pos = 
-					{
-						attrib.vertices[3 * index.vertex_index + 0],
-						attrib.vertices[3 * index.vertex_index + 1],
-						attrib.vertices[3 * index.vertex_index + 2]
-					};
+			for (const auto& shape : shapes) {
+				for (size_t i = 0; i < shape.mesh.indices.size(); i += 3) {
+					util::Vertex v[3];
 
-					// flip the texcoord for vulkan
-					vertex.texCoord = {
-						attrib.texcoords[2 * index.texcoord_index + 0],
-						1.0f - attrib.texcoords[2 * index.texcoord_index + 1]
-					};
+					// Loop over triangle vertices
+					for (int j = 0; j < 3; j++) {
+						auto index = shape.mesh.indices[i + j];
 
-					vertex.color = { 1.0f, 1.0f, 1.0f };
+						v[j].pos = {
+							attrib.vertices[3 * index.vertex_index + 0],
+							attrib.vertices[3 * index.vertex_index + 1],
+							attrib.vertices[3 * index.vertex_index + 2]
+						};
 
+						if (index.normal_index >= 0) {
+							v[j].normal = {
+								attrib.normals[3 * index.normal_index + 0],
+								attrib.normals[3 * index.normal_index + 1],
+								attrib.normals[3 * index.normal_index + 2]
+							};
+						}
+						else {
+							v[j].normal = { 0.0f, 0.0f, 0.0f }; // will normalize later
+						}
 
-					if (uniqueVertices.count(vertex) == 0) 
-					{
-						uniqueVertices[vertex] = static_cast<uint32_t>(m_vertices.size());
-						m_vertices.push_back(vertex);
+						if (index.texcoord_index >= 0) {
+							v[j].texCoord = {
+								attrib.texcoords[2 * index.texcoord_index + 0],
+								1.0f - attrib.texcoords[2 * index.texcoord_index + 1] // Vulkan flip
+							};
+						}
+						else {
+							v[j].texCoord = { 0.0f, 0.0f };
+						}
 					}
 
-					m_indices.push_back(uniqueVertices[vertex]);
+					glm::vec3 edge1 = v[1].pos - v[0].pos;
+					glm::vec3 edge2 = v[2].pos - v[0].pos;
+					glm::vec2 deltaUV1 = v[1].texCoord - v[0].texCoord;
+					glm::vec2 deltaUV2 = v[2].texCoord - v[0].texCoord;
+
+					float f = 1.0f / (deltaUV1.x * deltaUV2.y - deltaUV2.x * deltaUV1.y);
+
+					glm::vec3 tangent{};
+					tangent.x = f * (deltaUV2.y * edge1.x - deltaUV1.y * edge2.x);
+					tangent.y = f * (deltaUV2.y * edge1.y - deltaUV1.y * edge2.y);
+					tangent.z = f * (deltaUV2.y * edge1.z - deltaUV1.y * edge2.z);
+
+					for (int j = 0; j < 3; j++) {
+						v[j].tangent = tangent;
+
+						if (uniqueVertices.count(v[j]) == 0) {
+							uniqueVertices[v[j]] = static_cast<uint32_t>(m_vertices.size());
+							m_vertices.push_back(v[j]);
+						}
+
+						m_indices.push_back(uniqueVertices[v[j]]);
+					}
 				}
 			}
+		}
 
-        }
 
         void Model::createBuffers()
         {

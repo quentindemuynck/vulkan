@@ -45,8 +45,8 @@ namespace QVR
 		static ColorSpace spaceFor(TextureSemantic s)
 		{
 			switch (s) {
-			case TextureSemantic::Albedo: return ColorSpace::SRGB;
-			default:                        return ColorSpace::UNORM; 
+			case TextureSemantic::Normal: return ColorSpace::UNORM;
+			default:                        return ColorSpace::SRGB; 
 			}
 		}
 

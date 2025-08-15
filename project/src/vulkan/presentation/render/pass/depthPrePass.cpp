@@ -47,7 +47,7 @@ namespace QVR
 		specs.descriptorSetLayouts = m_descriptorSetLayouts;
 		specs.depthTest = true;
 		specs.depthWrite = true;
-		specs.colorAttachmentFormats = {}; // no color
+		specs.colorAttachmentFormats = {}; // no normal
 		specs.depthFormat = m_depth->getFormat();
 		specs.stencilFormat = VK_FORMAT_UNDEFINED;
 

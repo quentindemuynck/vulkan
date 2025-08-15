@@ -169,16 +169,30 @@ namespace QVR
 		VkRenderingAttachmentInfo depthAttachment{};
 		if (pass->getDepthImage())
 		{
+			const auto access = pass->getDepthAccess();
+			const VkImageLayout desiredLayout =
+				(access == DepthAccess::ReadOnly)
+				? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+				: VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
 			pass->getDepthImage()->cmdTransition(
 				m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame),
-				VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+				desiredLayout);
 
 			depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
 			depthAttachment.imageView = pass->getDepthImage()->getImageView();
 			depthAttachment.imageLayout = pass->getDepthImage()->getImageLayout();
-			depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-			depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-			depthAttachment.clearValue.depthStencil = { 1.0f, 0 };
+
+			if (access == DepthAccess::ReadOnly) 
+			{
+				depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;      
+				depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; 
+			}
+			else {
+				depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+				depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+				depthAttachment.clearValue.depthStencil = { 1.0f, 0 };
+			}
 		}
 
 
@@ -213,8 +227,8 @@ namespace QVR
 				colorAttachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
 				colorAttachmentInfo.imageView = colorImage.at(m_currentFrame).image->getImageView();
 				colorAttachmentInfo.imageLayout = colorImage.at(m_currentFrame).image->getImageLayout();
-				colorAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-				colorAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+				colorAttachmentInfo.loadOp = colorImage.at(m_currentFrame).loadOp;
+				colorAttachmentInfo.storeOp = colorImage.at(m_currentFrame).storeOp;
 				colorAttachmentInfo.clearValue.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
 				colorAttachments.push_back(colorAttachmentInfo);
 			}

@@ -115,7 +115,7 @@ namespace QVR
 			m_albedoOutputs.back()->createView();
 			albedoInputs.push_back({ m_albedoOutputs.back(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL });
 
-			m_normalOutputs.push_back(new helper::Image(&m_vulkanContext, helper::ImageType::Color, helper::ImageUsageFlags::ColorAttachment | helper::ImageUsageFlags::Sampled, size));
+			m_normalOutputs.push_back(new helper::Image(&m_vulkanContext, helper::ImageType::Color, helper::ImageUsageFlags::ColorAttachment | helper::ImageUsageFlags::Sampled, size, false, VK_FORMAT_R8G8B8A8_UNORM));
 			m_normalOutputs.back()->createView();
 			normalInputs.push_back({ m_normalOutputs.back(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL });
 
