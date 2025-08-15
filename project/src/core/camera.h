@@ -9,8 +9,8 @@ namespace QVR
 	public:
 		Camera(glm::vec3 position = { 0.0f, 0.0f, 2.0f },
 			glm::vec3 rotation = { 0.0f, 0.0f, 0.0f },
-			float near = 0.01f,
-			float far = 100.0f,
+			float near = 0.5f,
+			float far = 30.0f,
 			float aspect = 16.0f / 9.0f,
 			float movespeed = 3.0f,
 			float rotateSpeed = 0.1f);
@@ -81,7 +81,7 @@ namespace QVR
 		glm::vec3 m_up{ 0.0f, 0.0f, 1.0f };
 
 		float m_near{ 0.01 };
-		float m_far{ 100 };
+		float m_far{ 10 };
 
 		float m_fov{ 45.0f };
 		float m_aspectRatio{ 16.0f / 9.0f };

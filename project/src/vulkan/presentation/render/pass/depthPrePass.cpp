@@ -3,8 +3,9 @@
 namespace QVR
 {
 	DepthPrePass::DepthPrePass(VulkanContext& context, scene::Scene* scene, Camera* camera)
-		:m_vulkanContext(context)
+		:m_vulkanContext(context), m_camera(camera), m_scene(scene)
 	{
+		createPass();
 	}
 
 	DepthPrePass::~DepthPrePass()
@@ -13,26 +14,73 @@ namespace QVR
 
 	void DepthPrePass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 	{
+		for (auto& model : m_scene->getModels()) 
+		{
+			if (!model) continue;
+			model->updateMvpBuffers(imageIndex, m_camera);
+
+			VkDescriptorSet mvpSet = model->getMvpSet(imageIndex);
+			vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+				m_pipeline->getPipelineLayout(), 0, 1, &mvpSet, 0, nullptr);
+
+			model->draw(commandBuffer, m_pipeline);
+		}
 	}
 
 	void DepthPrePass::swapChainRecreation()
 	{
-		IPass::swapChainRecreation();
+		m_depth->destroy();
+		createImages();
 	}
 
 	void DepthPrePass::createPass()
 	{
+		createImages(); // Create depth image
+		createDescriptors();
+		createPipeline();
+		std::cout << "Depth pre-pass created!" << std::endl;
 	}
 
 	void DepthPrePass::createPipeline()
 	{
+		PipelineSpecifications specs;
+		specs.descriptorSetLayouts = m_descriptorSetLayouts;
+		specs.depthTest = true;
+		specs.depthWrite = true;
+		specs.colorAttachmentFormats = {}; // no color
+		specs.depthFormat = m_depth->getFormat();
+		specs.stencilFormat = VK_FORMAT_UNDEFINED;
+
+		m_pipeline = new Pipeline(
+			m_vulkanContext.getDeletionQueue(),
+			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
+			*m_vulkanContext.getSwapChain(),
+			"../shaders/depthPrePass.vert.spv", "../shaders/depthPrePass.frag.spv",
+			specs,
+			"DepthPrePass"
+		);
 	}
 
 	void DepthPrePass::createDescriptors()
 	{
+		auto& mvpLayout = descriptors::MVPSet::MVP(m_vulkanContext);
+		m_descriptorSetLayouts.push_back(&mvpLayout);
+
 	}
 
 	void DepthPrePass::createImages()
 	{
+		glm::vec2 size = {
+		m_vulkanContext.getSwapChain()->getSwapChainExtent().width,
+		m_vulkanContext.getSwapChain()->getSwapChainExtent().height
+		};
+
+		m_depth = new helper::Image(
+			&m_vulkanContext,
+			helper::ImageType::Depth,
+			helper::ImageUsageFlags::DepthStencilAttachment,
+			size
+		);
+		m_depth->createView();
 	}
 }

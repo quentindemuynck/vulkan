@@ -27,6 +27,5 @@ namespace QVR
 		scene::Scene* m_scene{ nullptr }; // Scene to render
 		Camera* m_camera{ nullptr }; // Camera to use for rendering
 		std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts;
-		std::vector<std::vector<helper::Buffer*>> m_MvpBuffers;
 	};
 }

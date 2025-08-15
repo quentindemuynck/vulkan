@@ -28,9 +28,13 @@ namespace QVR
 		m_material = new scene::Material(m_vulkanContext);
 		m_material->setDiffuseTexture(m_texture);
 
-		m_scene = new scene::Scene(m_vulkanContext, "scenes/Sponza/Sponza.gltf"); 
+		m_scene = new scene::Scene(m_vulkanContext, "scenes/Sponza/Sponza.gltf");
+
+		m_depthPrePass = new DepthPrePass(*m_vulkanContext, m_scene, m_camera);
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);
+
+		m_renderer->addPass(m_depthPrePass); // Add a depth pre-pass to the renderer
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
 
 		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
@@ -53,6 +57,9 @@ namespace QVR
 		delete m_simpleShaderPass;
 		m_simpleShaderPass = nullptr;
 
+		delete m_depthPrePass;
+		m_depthPrePass = nullptr;
+
 		delete m_camera;
 		m_camera = nullptr;
 
@@ -61,6 +68,8 @@ namespace QVR
 			delete m_scene; 
 			m_scene = nullptr;
 		}
+
+
 
 		QVR::Input::shutdown();
 	}
