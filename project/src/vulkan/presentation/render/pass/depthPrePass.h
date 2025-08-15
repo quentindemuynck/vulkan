@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ipass.h"
+#include "scene.h"
 
 namespace QVR
 {
@@ -27,5 +28,5 @@ namespace QVR
 		Camera* m_camera{ nullptr }; // Camera to use for rendering
 		std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts;
 		std::vector<std::vector<helper::Buffer*>> m_MvpBuffers;
-	}
+	};
 }
