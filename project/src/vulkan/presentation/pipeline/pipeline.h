@@ -21,6 +21,7 @@ namespace QVR
 		VkFormat depthFormat = VK_FORMAT_UNDEFINED;       
 		VkFormat stencilFormat = VK_FORMAT_UNDEFINED;       
 		uint32_t viewMask = 0;
+		bool culling = true;
 	};
 
 	class Pipeline final

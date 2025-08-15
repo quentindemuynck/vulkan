@@ -56,6 +56,66 @@ namespace
 			return;
 		}
 
+		if (oldL == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL &&
+			newL == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+			srcStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			dstStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			srcAccess = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			dstAccess = VK_ACCESS_SHADER_READ_BIT;
+			return;
+		}
+
+		if (oldL == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL &&
+			newL == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+			srcStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			dstStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			srcAccess = VK_ACCESS_SHADER_READ_BIT;
+			dstAccess = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			return;
+		}
+
+		if ((oldL == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL ||
+			oldL == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL) &&
+			(newL == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL ||
+				newL == VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL))
+		{
+			// Writes happen in (early/late) fragment tests; sampling in fragment shader
+			srcStage = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+			dstStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			srcAccess = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT; // also covers reads from the attachment
+			dstAccess = VK_ACCESS_SHADER_READ_BIT;
+			return;
+		}
+
+		if ((oldL == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL ||
+			oldL == VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL) &&
+			(newL == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL ||
+				newL == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL))
+		{
+			srcStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			dstStage = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+			srcAccess = VK_ACCESS_SHADER_READ_BIT;
+			// We intend to write depth in the next render pass
+			dstAccess = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			return;
+		}
+
+		if ((oldL == VK_IMAGE_LAYOUT_UNDEFINED ||
+			oldL == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL ||
+			oldL == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL) &&
+			(newL == VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL))
+		{
+			srcStage = (oldL == VK_IMAGE_LAYOUT_UNDEFINED)
+				? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
+				: VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+			dstStage = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+			srcAccess = (oldL == VK_IMAGE_LAYOUT_UNDEFINED)
+				? 0
+				: VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			dstAccess = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+			return;
+		}
+
 		srcStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 		dstStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 		srcAccess = 0;
@@ -115,7 +175,6 @@ namespace QVR
 			auto device = m_deviceManager->getLogicalDevice();
 			auto alloc = m_allocation;
 			auto image = m_image;
-			auto imageView = m_imageView;
 			auto allocatorr = m_allocator->getAllocator();
 
 			m_deletionQueue.push([device, alloc, image, allocatorr]()
@@ -266,6 +325,36 @@ namespace QVR
 			createView();
 		}
 
+		void Image::recreate(glm::uvec2 newSize, VkFormat formatOverride, VkComponentMapping swizzle)
+		{
+			vkDeviceWaitIdle(m_deviceManager->getLogicalDevice());
+
+			destroyImageAndAllocNow();
+
+			m_size = { static_cast<float>(newSize.x), static_cast<float>(newSize.y) };
+			m_swizzle = swizzle;
+
+			createImageAndAlloc(formatOverride, swizzle);
+			createView();
+
+			auto device = m_deviceManager->getLogicalDevice();
+			auto alloc = m_allocation;
+			auto image = m_image;
+			auto allocatorr = m_allocator->getAllocator();
+			m_deletionQueue.push([device, alloc, image, allocatorr]()
+				{
+
+					// Destroy image
+					if (image != VK_NULL_HANDLE) {
+						vkDestroyImage(device, image, nullptr);
+					}
+					// Free memory
+					if (alloc != VK_NULL_HANDLE) {
+						vmaFreeMemory(allocatorr, alloc);
+					}
+				});
+		}
+
 		void Image::destroy()
 		{
 			if (m_image != VK_NULL_HANDLE)
@@ -277,6 +366,56 @@ namespace QVR
 			{
 				vkDestroyImageView(m_deviceManager->getLogicalDevice(), m_imageView, nullptr);
 				m_imageView = VK_NULL_HANDLE;
+			}
+		}
+
+		void Image::createImageAndAlloc(VkFormat formatOverride, VkComponentMapping swizzle)
+		{
+			VkImageCreateInfo imageInfo{};
+			imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+			imageInfo.imageType = toVkImageType(m_type);
+			imageInfo.extent.width = static_cast<uint32_t>(m_size.x);
+			imageInfo.extent.height = static_cast<uint32_t>(m_size.y);
+			imageInfo.extent.depth = 1;
+			imageInfo.mipLevels = 1;
+			imageInfo.arrayLayers = 1;
+			imageInfo.format = (formatOverride == VK_FORMAT_UNDEFINED) ? chooseFormat(m_type, m_hdr) : formatOverride;
+			imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+			imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+			imageInfo.usage = toVkUsage(m_usageFlags);
+			imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+			imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+			imageInfo.flags = 0;
+
+			VmaAllocationCreateInfo allocInfo{};
+			allocInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+			allocInfo.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+			allocInfo.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+			if (vmaCreateImage(m_allocator->getAllocator(), &imageInfo, &allocInfo,
+				&m_image, &m_allocation, &m_allocationInfo) != VK_SUCCESS) {
+				throw std::runtime_error("failed to allocate image memory!");
+			}
+
+			m_format = imageInfo.format;
+			m_swizzle = swizzle;
+			m_imageLayout = VK_IMAGE_LAYOUT_UNDEFINED; // important on recreate
+		}
+
+		void Image::destroyImageAndAllocNow()
+		{
+			auto device = m_deviceManager->getLogicalDevice();
+			auto allocator = m_allocator->getAllocator();
+
+			if (m_imageView != VK_NULL_HANDLE) {
+				vkDestroyImageView(device, m_imageView, nullptr);
+				m_imageView = VK_NULL_HANDLE;
+			}
+			if (m_image != VK_NULL_HANDLE) {
+				vmaDestroyImage(allocator, m_image, m_allocation);
+				m_image = VK_NULL_HANDLE;
+				m_allocation = VK_NULL_HANDLE;
+				m_allocationInfo = {};
 			}
 		}
 	}

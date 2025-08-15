@@ -152,9 +152,18 @@ namespace QVR
 			void copyFromBuffer(Buffer* buffer);
 			void createView();
 			void recreateView();
+			void recreate(glm::uvec2 newSize,
+				VkFormat formatOverride = VK_FORMAT_UNDEFINED,
+				VkComponentMapping swizzle = {
+					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY });
 			void destroy();
 
 		private:
+
+
+			void createImageAndAlloc(VkFormat formatOverride, VkComponentMapping swizzle);
+			void destroyImageAndAllocNow();
 
 			VkImage m_image{ VK_NULL_HANDLE };
 			VkImageView m_imageView{ VK_NULL_HANDLE };

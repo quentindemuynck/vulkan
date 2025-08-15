@@ -5,9 +5,10 @@
 
 namespace
 {
-	std::once_flag g_onceMvp, g_onceMat;
+	std::once_flag g_onceMvp, g_onceMat, g_onceLighting;
 	QVR::descriptors::DescriptorSetLayout* g_mvp = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_material = nullptr;
+	QVR::descriptors::DescriptorSetLayout* g_lighting = nullptr;
 }
 
 namespace QVR
@@ -68,6 +69,63 @@ namespace QVR
 						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
 					});
 				return *g_material;
+			}
+		}
+
+		namespace lightSet
+		{
+			DescriptorSetLayout& Light(VulkanContext& context)
+			{
+				std::call_once(g_onceLighting, [&] {
+					descriptors::SetlayoutDescription d{};
+					d.setIndex = 2;
+					d.bindings.push_back({
+					  descriptors::lightSet::invViewProjection,
+					  descriptors::BindingType::UniformBuffer, 1,
+					  VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+					  descriptors::lightSet::cameraPosition,
+					  descriptors::BindingType::UniformBuffer, 1,
+					  VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+
+					d.bindings.push_back({
+							 descriptors::lightSet::albedoInput,
+							 descriptors::BindingType::CombinedImageSampler, 1,
+							 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+							 descriptors::lightSet::normalInput,
+							 descriptors::BindingType::CombinedImageSampler, 1,
+							 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+						 descriptors::lightSet::roughnessInput,
+						 descriptors::BindingType::CombinedImageSampler, 1,
+						 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+						descriptors::lightSet::metallicInput,
+							 descriptors::BindingType::CombinedImageSampler, 1,
+							 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+						descriptors::lightSet::depthInput,
+							 descriptors::BindingType::CombinedImageSampler, 1,
+							 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					g_lighting = new descriptors::DescriptorSetLayout(
+						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
+					});
+				return *g_lighting;
 			}
 		}
 	}

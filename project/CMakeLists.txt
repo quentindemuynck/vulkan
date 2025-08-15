@@ -108,7 +108,7 @@ set(SOURCES
     src/vulkan/helper/functions.h 
     src/vulkan/presentation/render/pass/depthPrePass.cpp 
     src/vulkan/presentation/render/pass/gBufferPass.cpp 
-    src/vulkan/presentation/render/pass/lightingPass.cpp)
+    src/vulkan/presentation/render/pass/lightingPass.cpp "src/vulkan/presentation/render/pass/blitPass.cpp")
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 

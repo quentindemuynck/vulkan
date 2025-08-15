@@ -44,6 +44,8 @@ namespace QVR
 
 		bool isSwapchainUsed() const { return m_swapchainUsed; }
 
+		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) {}
+
 	protected:
 		Pipeline* m_pipeline{ nullptr };
 		helper::Image* m_depth{ nullptr };

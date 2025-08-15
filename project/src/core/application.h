@@ -6,6 +6,7 @@
 #include "renderer.h"
 #include "simpleShaderPass.h"
 #include "texture.h"
+#include "lightingPass.h"
 
 namespace QVR
 {
@@ -37,6 +38,7 @@ namespace QVR
 		SimpleShaderPass* m_simpleShaderPass{ nullptr };
 		DepthPrePass* m_depthPrePass{ nullptr };
 		GBufferPass* m_gBufferPass{ nullptr };
+		LightingPass* m_lightPass{ nullptr };
 
 		const std::string MODEL_PATH = "models/viking_room.obj";
 		const std::string TEXTURE_PATH = "textures/viking_room.png";

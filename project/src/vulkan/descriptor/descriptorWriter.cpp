@@ -77,5 +77,24 @@ namespace QVR
 			w.pImageInfo = nullptr;              
 			m_writes.push_back(w);
 		}
+
+		void DescriptorWriter::writeImage(uint32_t binding, helper::Image& image, VkSampler sampler,
+			VkImageLayout layout)
+		{
+			m_images.push_back({});
+			VkDescriptorImageInfo& ii = m_images.back();
+			ii.imageView = image.getImageView();
+			ii.sampler = sampler;
+			ii.imageLayout = layout;
+
+			VkWriteDescriptorSet w{};
+			w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+			w.dstSet = VK_NULL_HANDLE;
+			w.dstBinding = binding;
+			w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+			w.descriptorCount = 1;
+			w.pImageInfo = nullptr;
+			m_writes.push_back(w);
+		}
 	}
 }

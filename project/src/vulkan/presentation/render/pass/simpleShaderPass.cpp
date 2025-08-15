@@ -53,8 +53,9 @@ namespace QVR
 	void SimpleShaderPass::swapChainRecreation()
 	{
 		IPass::swapChainRecreation();
-		m_depth->destroy();
-		createImages();
+		glm::vec2 size = { m_vulkanContext.getSwapChain()->getSwapChainExtent().width, m_vulkanContext.getSwapChain()->getSwapChainExtent().height };
+
+		m_depth->recreate(size);
 	}
 
 	void SimpleShaderPass::createPass()
@@ -115,6 +116,7 @@ namespace QVR
 	void SimpleShaderPass::createImages()
 	{
 		glm::vec2 size = { m_vulkanContext.getSwapChain()->getSwapChainExtent().width, m_vulkanContext.getSwapChain()->getSwapChainExtent().height };
+
 		m_depth = new helper::Image(&m_vulkanContext, helper::ImageType::Depth, helper::ImageUsageFlags::DepthStencilAttachment, size);
 		m_depth->createView();
 	}

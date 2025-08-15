@@ -23,5 +23,18 @@ namespace QVR
 			constexpr uint32_t metallicTexture = 3;
 			DescriptorSetLayout& Material(VulkanContext& context);
 		}
+
+		namespace lightSet
+		{
+			constexpr uint32_t invViewProjection = 0;
+			constexpr uint32_t cameraPosition = 1;
+			constexpr uint32_t albedoInput = 2;
+			constexpr uint32_t normalInput = 3; 
+			constexpr uint32_t roughnessInput = 4; 
+			constexpr uint32_t metallicInput = 5;
+			constexpr uint32_t depthInput = 6; 
+
+			DescriptorSetLayout& Light(VulkanContext& context);
+		}
 	}
 }

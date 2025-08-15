@@ -38,27 +38,32 @@ namespace QVR
 
 	void GBufferPass::swapChainRecreation()
 	{
+		glm::vec2 size = { m_vulkanContext.getSwapChain()->getSwapChainExtent().width, m_vulkanContext.getSwapChain()->getSwapChainExtent().height };
+
 		for (auto& image : m_albedoOutputs) {
-			image->destroy();
-			delete image;
+			image->recreate(size);
 		}
-		m_albedoOutputs.clear();
+	
 		for (auto& image : m_normalOutputs) {
-			image->destroy();
-			delete image;
+			image->recreate(size, VK_FORMAT_R8G8B8A8_UNORM);
+
 		}
-		m_normalOutputs.clear();
+		
 		for (auto& image : m_roughnessOutputs) {
-			image->destroy();
-			delete image;
+			image->recreate(size);
+
 		}
-		m_roughnessOutputs.clear();
+	
 		for (auto& image : m_metallicOutputs) {
-			image->destroy();
-			delete image;
+			image->recreate(size);
+
 		}
-		m_metallicOutputs.clear();
-		createImages();
+	
+	}
+
+	void GBufferPass::update(VkCommandBuffer commandBuffer, uint32_t imageIndex)
+	{
+		IPass::update(commandBuffer, imageIndex);
 	}
 
 	void GBufferPass::createPass()
@@ -108,7 +113,13 @@ namespace QVR
 		std::vector<ImageInput> roughnessInputs;
 		std::vector<ImageInput> metallicInputs;
 
-		for (int i = 0; i < m_vulkanContext.getSwapChain()->getSwapChainImages().size(); ++i)
+		m_albedoOutputs.clear();
+		m_normalOutputs.clear();
+		m_metallicOutputs.clear();
+		m_roughnessOutputs.clear();
+		m_colorImages.clear();
+
+		for (int i = 0; i < m_vulkanContext.MAX_FRAMES_IN_FLIGHT; ++i)
 		{
 			glm::vec2 size = { m_vulkanContext.getSwapChain()->getSwapChainExtent().width, m_vulkanContext.getSwapChain()->getSwapChainExtent().height };
 			m_albedoOutputs.push_back(new helper::Image(&m_vulkanContext, helper::ImageType::Color, helper::ImageUsageFlags::ColorAttachment | helper::ImageUsageFlags::Sampled, size));
@@ -132,5 +143,9 @@ namespace QVR
 		m_colorImages.push_back(normalInputs);
 		m_colorImages.push_back(roughnessInputs);
 		m_colorImages.push_back(metallicInputs);
+	}
+
+	void GBufferPass::updateImages(VkCommandBuffer commandBuffer, uint32_t imageIndex)
+	{
 	}
 }

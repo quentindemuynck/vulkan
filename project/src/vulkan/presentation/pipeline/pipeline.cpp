@@ -181,7 +181,7 @@ namespace QVR
 		rasterizer.rasterizerDiscardEnable = VK_FALSE; // If true, the output of the vertex shader will be discarded
 		rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
 		rasterizer.lineWidth = 1.0f;
-		rasterizer.cullMode = VK_CULL_MODE_BACK_BIT; // Cull back faces
+		rasterizer.cullMode = specs.culling ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE; // Cull back faces
 		rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
 
 		rasterizer.depthBiasEnable = VK_FALSE;

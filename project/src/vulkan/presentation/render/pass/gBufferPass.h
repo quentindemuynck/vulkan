@@ -24,11 +24,15 @@ namespace QVR
 		const std::vector<helper::Image*>& getRoughnessOutputs() const { return m_roughnessOutputs; }
 		const std::vector<helper::Image*>& getMetallicOutputs() const { return m_metallicOutputs; }
 
+		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
+
+
 	private:
 		void createPass() override;
 		void createPipeline();
 		void createDescriptors();
 		void createImages();
+		void updateImages(VkCommandBuffer commandBuffer, uint32_t imageIndex);
 		VulkanContext& m_vulkanContext;
 		scene::Scene* m_scene{ nullptr }; // Scene to render
 		Camera* m_camera{ nullptr }; // Camera to use for rendering

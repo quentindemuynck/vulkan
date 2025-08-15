@@ -16,6 +16,7 @@ namespace QVR
 		virtual ~DepthPrePass();
 		void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
 		virtual void swapChainRecreation() override;
+		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
 
 	private:
 		void createPass() override;

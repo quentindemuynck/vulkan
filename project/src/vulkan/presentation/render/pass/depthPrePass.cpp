@@ -29,8 +29,14 @@ namespace QVR
 
 	void DepthPrePass::swapChainRecreation()
 	{
-		m_depth->destroy();
-		createImages();
+		glm::vec2 size = { m_vulkanContext.getSwapChain()->getSwapChainExtent().width, m_vulkanContext.getSwapChain()->getSwapChainExtent().height };
+		m_depth->recreate(size);
+	}
+
+	void DepthPrePass::update(VkCommandBuffer commandBuffer, uint32_t imageIndex)
+	{
+		IPass::update(commandBuffer, imageIndex);
+		m_depth->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
 	}
 
 	void DepthPrePass::createPass()
@@ -78,7 +84,7 @@ namespace QVR
 		m_depth = new helper::Image(
 			&m_vulkanContext,
 			helper::ImageType::Depth,
-			helper::ImageUsageFlags::DepthStencilAttachment,
+			helper::ImageUsageFlags::DepthStencilAttachment | helper::ImageUsageFlags::Sampled,
 			size
 		);
 		m_depth->createView();

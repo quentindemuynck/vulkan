@@ -52,7 +52,6 @@ namespace QVR
 
 		vkQueueWaitIdle(queue);
 		vkFreeCommandBuffers(m_logicalDeviceManager.getLogicalDevice(), m_commandPool, 1, &cmd);
-		std::cout << "Single use command buffer executed successfully!" << std::endl;
 	}
 
 	void CommandPool::createCommandPool()

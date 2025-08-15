@@ -35,8 +35,11 @@ namespace QVR
 
 		m_gBufferPass = new GBufferPass(*m_vulkanContext, m_scene, m_camera, m_depthPrePass->getDepthImage());
 
-		m_renderer->addPass(m_depthPrePass); // Add a depth pre-pass to the renderer
-		m_renderer->addPass(m_gBufferPass); // Add a GBuffer pass to the renderer
+		m_lightPass = new LightingPass(*m_vulkanContext,m_gBufferPass->getAlbedoOutputs(), m_gBufferPass->getNormalOutputs(), m_gBufferPass->getRoughnessOutputs(), m_gBufferPass->getMetallicOutputs(), m_scene, m_camera, m_depthPrePass->getDepthImage());
+
+		m_renderer->addPass(m_depthPrePass); 
+		m_renderer->addPass(m_gBufferPass);
+		m_renderer->addPass(m_lightPass); 
 
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
 
@@ -66,6 +69,9 @@ namespace QVR
 
 		delete m_gBufferPass;
 		m_gBufferPass = nullptr;
+
+		delete m_lightPass;
+		m_lightPass = nullptr;
 
 		delete m_camera;
 		m_camera = nullptr;

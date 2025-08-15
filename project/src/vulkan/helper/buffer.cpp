@@ -45,7 +45,6 @@ namespace QVR
 				m_buffer = VK_NULL_HANDLE;
 				m_allocation = VK_NULL_HANDLE;
 				m_size = 0;
-				std::cout << "Buffer destroyed." << std::endl;
 			}
 		}
 
