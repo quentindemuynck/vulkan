@@ -18,10 +18,9 @@ namespace QVR
 		namespace materialSet
 		{
 			constexpr uint32_t diffuseTexture = 0;
-			constexpr uint32_t specularTexture = 1;
-			constexpr uint32_t normalTexture = 2;
-			constexpr uint32_t roughnessTexture = 3;
-			constexpr uint32_t metallicTexture = 4;
+			constexpr uint32_t normalTexture = 1;
+			constexpr uint32_t roughnessTexture = 2;
+			constexpr uint32_t metallicTexture = 3;
 			DescriptorSetLayout& Material(VulkanContext& context);
 		}
 	}

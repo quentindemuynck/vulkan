@@ -23,7 +23,7 @@ namespace QVR
 		Pipeline* getPipeline() const { return m_pipeline; }
 		helper::Image* getDepthImage() const { return m_depth; }
 
-		std::vector<ImageInput> getColorImages() const { return {}; }
+		std::vector<std::vector<ImageInput>> getColorImages() const { return m_colorImages; }
 		virtual void swapChainRecreation()
 		{
 			
@@ -39,7 +39,7 @@ namespace QVR
 	protected:
 		Pipeline* m_pipeline{ nullptr };
 		helper::Image* m_depth{ nullptr };
-		std::vector<ImageInput> m_colorImages;
+		std::vector<std::vector<ImageInput>> m_colorImages; // per frame
 
 	private:
 		bool m_swapchainUsed{ false }; // Flag to check if the swapchain is used

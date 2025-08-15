@@ -28,8 +28,6 @@ namespace QVR
 
 	void SimpleShaderPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 	{
-
-		int count{};
 		for (auto& model : m_scene->getModels())
 		{
 			if (model)
@@ -49,7 +47,6 @@ namespace QVR
 			{
 				std::cerr << "Warning: Encountered a null model in the scene." << std::endl;
 			}
-			count++;
 		}
 	}
 

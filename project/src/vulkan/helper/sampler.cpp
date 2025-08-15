@@ -28,14 +28,19 @@ namespace QVR
 			{
 				throw std::runtime_error("failed to create texture sampler!");
 			}
-			m_context->getDeletionQueue().push([this]()
+			auto device = m_context->getLogicalDeviceManager()->getLogicalDevice();
+			VkSampler h = m_sampler;
+			m_context->getDeletionQueue().push([device, h]()
 				{
-					destroySampler();
+					if (h != VK_NULL_HANDLE) vkDestroySampler(device, h, nullptr);
 				});
 		}
 
 		void Sampler::destroySampler()
 		{
+			if (!m_sampler) return;
+			if (!m_context) return;
+
 			if (m_sampler != VK_NULL_HANDLE)
 			{
 				vkDestroySampler(m_context->getLogicalDeviceManager()->getLogicalDevice(), m_sampler, nullptr);

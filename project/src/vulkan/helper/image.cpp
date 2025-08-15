@@ -69,14 +69,16 @@ namespace QVR
 	{
 
 
-		Image::Image(VulkanContext* context, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr)
-			: Image(context->getDeviceAllocator(), context->getCommandPool(), context->getDeletionQueue(),context->getLogicalDeviceManager(), type, usage, size, hdr)
+		Image::Image(VulkanContext* context, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr, VkFormat formatOverride,
+			VkComponentMapping swizzle)
+			: Image(context->getDeviceAllocator(), context->getCommandPool(), context->getDeletionQueue(),context->getLogicalDeviceManager(), type, usage, size, hdr, formatOverride, swizzle)
 		{
 		
 		}
 
 		Image::Image(DeviceAllocator* allocator, CommandPool* commandPool, util::DeletionQueue& deletionQueue,
-			LogicalDeviceManager* logicalDeviceManager, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr)
+			LogicalDeviceManager* logicalDeviceManager, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr, VkFormat formatOverride,
+			VkComponentMapping swizzle)
 			: m_allocator(allocator), m_commandPool(commandPool), m_deletionQueue(deletionQueue), m_deviceManager(logicalDeviceManager), m_type(type), m_usageFlags(usage), m_size(size), m_hdr(hdr)
 		{
 			VkImageCreateInfo imageInfo{};
@@ -88,7 +90,9 @@ namespace QVR
 			imageInfo.mipLevels = 1;
 			imageInfo.arrayLayers = 1;
 
-			imageInfo.format = chooseFormat(type, hdr);
+			imageInfo.format = (formatOverride == VK_FORMAT_UNDEFINED)
+				? chooseFormat(type, hdr)
+				: formatOverride;
 			imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
 			imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 			imageInfo.usage = toVkUsage(usage);
@@ -107,14 +111,23 @@ namespace QVR
 			}
 
 			m_format = imageInfo.format;
+			m_swizzle = swizzle;
+			auto device = m_deviceManager->getLogicalDevice();
+			auto alloc = m_allocation;
+			auto image = m_image;
+			auto imageView = m_imageView;
+			auto allocatorr = m_allocator->getAllocator();
 
-			m_deletionQueue.push([this]()
+			m_deletionQueue.push([device, alloc, image, allocatorr]()
 				{
-					destroy();
-					if (m_allocation != VK_NULL_HANDLE)
-					{
-						m_allocator->freeMemory(m_allocation);
-						m_allocation = VK_NULL_HANDLE;
+
+					// Destroy image
+					if (image != VK_NULL_HANDLE) {
+						vkDestroyImage(device, image, nullptr);
+					}
+					// Free memory
+					if (alloc != VK_NULL_HANDLE) {
+						vmaFreeMemory(allocatorr, alloc);
 					}
 				});
 		}
@@ -228,10 +241,20 @@ namespace QVR
 			viewInfo.subresourceRange.levelCount = 1;
 			viewInfo.subresourceRange.baseArrayLayer = 0;
 			viewInfo.subresourceRange.layerCount = 1;
+			viewInfo.components = m_swizzle;
 
 			if (vkCreateImageView(m_deviceManager->getLogicalDevice(), &viewInfo, nullptr, &m_imageView) != VK_SUCCESS) {
 				throw std::runtime_error("failed to create image view!");
 			}
+
+			auto device = m_deviceManager->getLogicalDevice();
+			auto imageView = m_imageView;
+			m_deletionQueue.push([device, imageView]()
+				{
+					if (imageView != VK_NULL_HANDLE) {
+						vkDestroyImageView(device, imageView, nullptr);
+					}
+				});
 		}
 
 		void Image::recreateView()

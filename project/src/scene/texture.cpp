@@ -8,58 +8,164 @@ namespace QVR
 {
 	namespace scene
 	{
-		Texture::Texture(VulkanContext* context, const std::string& filePath)
+		Texture::Texture(VulkanContext* context, const std::string& filePath, TextureSemantic semantic, ChannelPack pack)
 			: m_context(context)
 		{
-			int texWidth, texHeight, texChannels;
-			stbi_uc* pixels = stbi_load(filePath.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
-			VkDeviceSize imageSize = texWidth * texHeight * 4;
+            int w, h, comp;
+            stbi_uc* src = stbi_load(filePath.c_str(), &w, &h, &comp, STBI_rgb_alpha);
+            if (!src) {  throw std::runtime_error("failed to load"); }
+            const size_t pxCount = (size_t)w * h;
 
-			std::cout << "Current working directory: "
-				<< std::filesystem::current_path() << std::endl;
+   
+            std::vector<uint8_t> cpu(pxCount * pack.channelCount);
+            auto read = [&](Channel c, size_t i)->uint8_t
+			{
+                switch (c) {
+                case Channel::R: return src[i + 0];
+                case Channel::G: return src[i + 1];
+                case Channel::B: return src[i + 2];
+                case Channel::A: return src[i + 3];
+                case Channel::ONE:  return 255;
+                case Channel::ZERO: return 0;
+                }
+                return 0;
+                };
+            for (size_t p = 0; p < pxCount; ++p) {
+                size_t si = p * 4, di = p * pack.channelCount;
+                for (uint32_t c = 0; c < pack.channelCount; ++c)
+                    cpu[di + c] = read(pack.map[c], si);
+            }
+            stbi_image_free(src);
 
-			std::cout << "Attempting to load texture from: " << filePath << std::endl;
+            ColorSpace cs = spaceFor(semantic);
+            VkFormat fmt = pickFormat(pack.channelCount, cs);
 
-			if (!std::filesystem::exists(filePath)) {
-				std::cerr << "File does not exist at path: " << filePath << std::endl;
-			}
-			else {
-				std::cout << "File found, proceeding with stbi_load..." << std::endl;
-			}
+  
+            VkComponentMapping swiz
+			{
+                VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY
+            };
 
-			if (!pixels) {
-				const char* reason = stbi_failure_reason();
-				std::cerr << "stbi_load failed: " << (reason ? reason : "<no reason>") << std::endl;
-				throw std::runtime_error("failed to load texture image!");
-			}
 
-			helper::Buffer stagingBuffer(imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_CPU_ONLY, m_context->getDeviceAllocator());
+            if (pack.channelCount == 1) 
+            {
+                swiz = { VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_R,
+                         VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_ONE };
+            }
+            else if (pack.channelCount == 2) 
+            {
+                swiz = { VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_R,
+                         VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G };
+            }
 
-			stagingBuffer.upload(pixels, imageSize);
-			stbi_image_free(pixels);
+            helper::Buffer staging(cpu.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                VMA_MEMORY_USAGE_CPU_ONLY, m_context->getDeviceAllocator());
+            staging.upload(cpu.data(), cpu.size());
 
-			// Change type later!!!!!!!!!
-			m_image = new helper::Image(m_context, helper::ImageType::Color, helper::ImageUsageFlags::Sampled | helper::ImageUsageFlags::TransferDestination, glm::vec2(texWidth, texHeight), false);
-			m_image->transitionImageLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-			m_image->copyFromBuffer(&stagingBuffer);
-			m_image->transitionImageLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			m_image->createView();
+            m_sampler = new helper::Sampler(m_context);
 
-			m_sampler = new helper::Sampler(m_context);
 
-			stagingBuffer.destroy();
+			// Create the image
+            m_image = new helper::Image(
+                m_context,
+                helper::ImageType::Color,
+                helper::ImageUsageFlags::Sampled | helper::ImageUsageFlags::TransferDestination,
+                glm::vec2(w, h),
+                false,
+                fmt,
+                swiz);
+            m_image->transitionImageLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+            m_image->copyFromBuffer(&staging);
+            m_image->transitionImageLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+            m_image->createView();                        // you already have this call 
+
+            staging.destroy();
+		}
+
+		Texture::Texture(VulkanContext* context, uint8_t r, uint8_t g, uint8_t b, uint8_t a, TextureSemantic semantic, ChannelPack pack)
+			: m_context(context)
+		{
+            const int texWidth = 1;
+            const int texHeight = 1;
+
+            // Original RGBA pixel
+            uint8_t srcPixel[4] = { r, g, b, a };
+
+            // Repack according to ChannelPack
+            std::vector<uint8_t> cpu;
+            cpu.resize(pack.channelCount);
+
+            auto readChannel = [&](Channel c)->uint8_t {
+                switch (c) {
+                case Channel::R:    return srcPixel[0];
+                case Channel::G:    return srcPixel[1];
+                case Channel::B:    return srcPixel[2];
+                case Channel::A:    return srcPixel[3];
+                case Channel::ONE:  return 255;
+                case Channel::ZERO: return 0;
+                }
+                return 0;
+                };
+
+            for (uint32_t i = 0; i < pack.channelCount; ++i) {
+                cpu[i] = readChannel(pack.map[i]);
+            }
+
+            // Pick format based on semantic (sRGB vs Linear) and channel count
+            ColorSpace cs = spaceFor(semantic);
+            VkFormat fmt = pickFormat(pack.channelCount, cs);
+
+            // Decide swizzle so shaders can still sample vec4 if needed
+            VkComponentMapping swiz{
+                VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY
+            };
+            if (pack.channelCount == 1) {
+                swiz = { VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_R,
+                         VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_ONE };
+            }
+            else if (pack.channelCount == 2) {
+                swiz = { VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_R,
+                         VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G };
+            }
+
+           
+            helper::Buffer staging(cpu.size(),
+                VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                VMA_MEMORY_USAGE_CPU_ONLY,
+                m_context->getDeviceAllocator());
+            staging.upload(cpu.data(), cpu.size());
+
+            m_sampler = new helper::Sampler(m_context);
+
+            m_image = new helper::Image(
+                m_context,
+                helper::ImageType::Color,
+                helper::ImageUsageFlags::Sampled | helper::ImageUsageFlags::TransferDestination,
+                glm::vec2(texWidth, texHeight),
+                false,            
+                fmt,              
+                swiz              
+            );
+
+            m_image->transitionImageLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+            m_image->copyFromBuffer(&staging);
+            m_image->transitionImageLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+            m_image->createView();
+
+            staging.destroy();
 		}
 
 		Texture::~Texture()
 		{
+
 			delete m_image; 
 			m_image = nullptr;
 
-			if (m_sampler)
-			{
-				delete m_sampler;
-				m_sampler = nullptr;
-			}
+
+			delete m_sampler;
+			m_sampler = nullptr;
 		}
 	}
 }

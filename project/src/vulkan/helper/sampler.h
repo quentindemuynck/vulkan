@@ -18,8 +18,9 @@ namespace QVR
 			Sampler& operator=(const Sampler&) = delete;
 			Sampler& operator=(Sampler&&) = delete;
 			VkSampler getSampler() const { return m_sampler; }
-		private:
 			void destroySampler();
+
+		private:
 
 			VulkanContext* m_context{ nullptr };
 			VkSampler m_sampler{ VK_NULL_HANDLE };

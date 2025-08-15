@@ -121,8 +121,14 @@ namespace QVR
 		class Image final
 		{
 		public:
-			Image(VulkanContext* context, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr = false);
-			Image(DeviceAllocator* allocator, CommandPool* commandPool, util::DeletionQueue& deletionQueue, LogicalDeviceManager* logicalDeviceManager, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr = false);
+			Image(VulkanContext* context, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr = false, VkFormat formatOverride = VK_FORMAT_UNDEFINED,
+				VkComponentMapping swizzle = {
+					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY });
+			Image(DeviceAllocator* allocator, CommandPool* commandPool, util::DeletionQueue& deletionQueue, LogicalDeviceManager* logicalDeviceManager, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr = false, VkFormat formatOverride = VK_FORMAT_UNDEFINED,
+				VkComponentMapping swizzle = {
+					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY });
 
 			~Image() = default;
 			Image(const Image&) = delete;
@@ -170,7 +176,9 @@ namespace QVR
 			util::DeletionQueue& m_deletionQueue;
 			LogicalDeviceManager* m_deviceManager{ nullptr };
 
-
+			VkComponentMapping m_swizzle{
+			VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+			VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY };
 		};
 	}
 }

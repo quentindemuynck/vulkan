@@ -1,5 +1,6 @@
 #pragma once
 #include "depthPrePass.h"
+#include "gBufferPass.h"
 #include "window.h"
 #include "vulkanContext.h"
 #include "renderer.h"
@@ -35,6 +36,7 @@ namespace QVR
 
 		SimpleShaderPass* m_simpleShaderPass{ nullptr };
 		DepthPrePass* m_depthPrePass{ nullptr };
+		GBufferPass* m_gBufferPass{ nullptr };
 
 		const std::string MODEL_PATH = "models/viking_room.obj";
 		const std::string TEXTURE_PATH = "textures/viking_room.png";

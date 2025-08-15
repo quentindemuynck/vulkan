@@ -46,6 +46,24 @@ namespace QVR
 					  descriptors::BindingType::CombinedImageSampler, 1,
 					  VK_SHADER_STAGE_FRAGMENT_BIT
 						});
+
+					d.bindings.push_back({
+					descriptors::materialSet::normalTexture,
+							descriptors::BindingType::CombinedImageSampler, 1,
+					 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+						descriptors::materialSet::roughnessTexture,
+							descriptors::BindingType::CombinedImageSampler, 1,
+						VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+					d.bindings.push_back({
+						descriptors::materialSet::metallicTexture,
+							descriptors::BindingType::CombinedImageSampler, 1,
+						VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
 					g_material = new descriptors::DescriptorSetLayout(
 						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
 					});

@@ -22,8 +22,19 @@ namespace QVR
 			Material& operator=(Material&&) = delete;
 
 			// Setters
-			void setDiffuseTexture(Texture* texture) { m_diffuseTexture = texture; }
+			void setDiffuseTexture(Texture* texture);
+			void setNormalTexture(Texture* texture);
+			void setRoughnessTexture(Texture* texture);
+			void setMetallicTexture(Texture* texture);
+
+
+			// Getters
 			Texture* getDiffuseTexture() const { return m_diffuseTexture; }
+			Texture* getNormalTexture() const { return m_normalTexture; }
+			Texture* getRoughnessTexture() const { return m_roughnessTexture; }
+			Texture* getMetallicTexture() const { return m_metallicTexture; }
+
+
 			VkDescriptorSet getDescriptorSet() const { return m_materialSet; }
 			void buildDescriptorSet(const descriptors::DescriptorSetLayout& layout);
 
@@ -31,6 +42,10 @@ namespace QVR
 		private:
 
 			Texture* m_diffuseTexture{ nullptr };
+			Texture* m_normalTexture{ nullptr };
+			Texture* m_roughnessTexture{ nullptr };
+			Texture* m_metallicTexture{ nullptr };
+
 			VulkanContext* m_context{ nullptr };
 			VkDescriptorSet m_materialSet{ VK_NULL_HANDLE };
 		};

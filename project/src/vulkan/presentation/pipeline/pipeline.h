@@ -6,6 +6,7 @@
 #include "swapChain.h"
 
 #include "structs.h"
+#include "texture.h"
 
 namespace QVR
 {
@@ -15,12 +16,12 @@ namespace QVR
 		bool depthTest = true;
 		bool depthWrite = true;
 
-		std::vector<VkFormat> colorAttachmentFormats = {};      
+		std::vector<VkFormat> colorAttachmentFormats = {};
+		std::vector<scene::ChannelPack> colorAttachmentChannelPacks = {}; 
 		VkFormat depthFormat = VK_FORMAT_UNDEFINED;       
 		VkFormat stencilFormat = VK_FORMAT_UNDEFINED;       
 		uint32_t viewMask = 0;
 	};
-
 
 	class Pipeline final
 	{

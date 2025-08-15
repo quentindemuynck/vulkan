@@ -201,21 +201,27 @@ namespace QVR
 			colorAttachments.push_back(swapchainAttachment);
 		}
 
-		for (const auto& colorImage : pass->getColorImages())
+		if (!pass->getColorImages().empty())
 		{
-			colorImage.image->cmdTransition(
-				m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame),
-				colorImage.neededLayout);
+			for (const auto& colorImage : pass->getColorImages())
+			{
+				colorImage.at(m_currentFrame).image->cmdTransition(
+					m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame),
+					colorImage.at(m_currentFrame).neededLayout);
 
-			VkRenderingAttachmentInfo colorAttachmentInfo{};
-			colorAttachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-			colorAttachmentInfo.imageView = colorImage.image->getImageView();
-			colorAttachmentInfo.imageLayout = colorImage.image->getImageLayout();
-			colorAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-			colorAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-			colorAttachmentInfo.clearValue.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
-			colorAttachments.push_back(colorAttachmentInfo);
+				VkRenderingAttachmentInfo colorAttachmentInfo{};
+				colorAttachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+				colorAttachmentInfo.imageView = colorImage.at(m_currentFrame).image->getImageView();
+				colorAttachmentInfo.imageLayout = colorImage.at(m_currentFrame).image->getImageLayout();
+				colorAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+				colorAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+				colorAttachmentInfo.clearValue.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
+				colorAttachments.push_back(colorAttachmentInfo);
+			}
+
 		}
+		
+		
 
 		
 

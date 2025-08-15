@@ -24,8 +24,8 @@ namespace QVR
 		void createImages();
 
 		VulkanContext& m_vulkanContext;
-		scene::Scene* m_scene{ nullptr }; // Scene to render
-		Camera* m_camera{ nullptr }; // Camera to use for rendering
+		scene::Scene* m_scene{ nullptr }; 
+		Camera* m_camera{ nullptr }; 
 		std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts;
 	};
 }

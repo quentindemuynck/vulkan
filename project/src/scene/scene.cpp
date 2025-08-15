@@ -70,8 +70,8 @@ namespace QVR
 			m_models.clear();
 		}
 
-		void Scene::loadFromFile(VulkanContext* context, const std::string& filePath)
-		{
+        void Scene::loadFromFile(VulkanContext* context, const std::string& filePath)
+        {
             Assimp::Importer importer;
             const aiScene* aiscene = importer.ReadFile(
                 filePath.c_str(),
@@ -80,7 +80,7 @@ namespace QVR
                 aiProcess_JoinIdenticalVertices |
                 aiProcess_ImproveCacheLocality |
                 aiProcess_SortByPType |
-                aiProcess_FlipUVs        
+                aiProcess_FlipUVs
             );
 
             if (!aiscene || (aiscene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !aiscene->mRootNode) {
@@ -146,25 +146,84 @@ namespace QVR
 
                         model->setPosition(translation);
                         model->setRotation(eulerDeg);
-                        model->setScale(scale);                                  
+                        model->setScale(scale);
 
                         // Material
-                        Material* mat = new Material(context);                    
-                        if (mesh->mMaterialIndex < aiscene->mNumMaterials && aiscene->mMaterials) {
+                        Material* mat = new Material(context);
+                        if (mesh->mMaterialIndex < aiscene->mNumMaterials && aiscene->mMaterials)
+                        {
                             aiMaterial* aimat = aiscene->mMaterials[mesh->mMaterialIndex];
-                            std::string texRel = getAlbedoTexturePath(aimat);
-                            if (!texRel.empty() && texRel[0] != '*') {
-                                const std::filesystem::path fullTex = baseDir / std::filesystem::path(texRel);
-                                Texture* tex = new Texture(context, fullTex.string()); // 
-                                mat->setDiffuseTexture(tex);                           
+
+                            auto firstTexPath = [&](aiMaterial* m, aiTextureType type) -> std::string
+                                {
+                                    if (m->GetTextureCount(type) > 0)
+                                    {
+                                        aiString s;
+                                        if (m->GetTexture(type, 0, &s) == AI_SUCCESS) return std::string(s.C_Str());
+                                    }
+                                    return {};
+                                };
+
+                            auto loadIfFileBacked = [&](const std::string& rel) -> std::optional<std::filesystem::path>
+                                {
+                                    if (rel.empty() || rel[0] == '*') return std::nullopt; // ignore embedded for now
+                                    return baseDir / std::filesystem::path(rel);
+                                };
+
+                            // Albedo
+                            {
+                                std::string rel = firstTexPath(aimat, aiTextureType_BASE_COLOR);
+                                if (rel.empty()) rel = firstTexPath(aimat, aiTextureType_DIFFUSE);
+                                if (auto full = loadIfFileBacked(rel))
+                                {
+                                    Texture* t = new Texture(context, full->string(), TextureSemantic::Albedo);
+                                    mat->setDiffuseTexture(t);
+                                }
+                            }
+
+                            // Normal
+                            {
+                                std::string rel = firstTexPath(aimat, aiTextureType_NORMALS);
+                                if (auto full = loadIfFileBacked(rel))
+                                {
+                                    Texture* t = new Texture(context, full->string(), TextureSemantic::Normal);
+                                    mat->setNormalTexture(t);
+                                }
+                            }
+
+                            // Roughness
+                            {
+                                std::string rel = firstTexPath(aimat, aiTextureType_DIFFUSE_ROUGHNESS);
+                                if (rel.empty()) rel = firstTexPath(aimat, aiTextureType_SHININESS); // sometimes abused for roughness
+                                if (auto full = loadIfFileBacked(rel))
+                                {
+                                    Texture* t = new Texture(
+                                        context, full->string(), TextureSemantic::Roughness,
+                                        ChannelPack::RGFrom(Channel::G, Channel::A)
+                                    );
+                                    mat->setRoughnessTexture(t);
+                                }
+                            }
+
+                            // Metallic
+                            {
+                                std::string rel = firstTexPath(aimat, aiTextureType_METALNESS);
+                                if (auto full = loadIfFileBacked(rel))
+                                {
+                                    Texture* t = new Texture(
+                                        context, full->string(), TextureSemantic::Metallic,
+                                        ChannelPack::RGFrom(Channel::B, Channel::A)
+                                    );
+                                    mat->setMetallicTexture(t);
+                                }
                             }
                         }
 
-                        model->setMaterial(mat);                                    
+                        model->setMaterial(mat);
                         m_models.push_back(model);
                     }
 
-                    for (unsigned c = 0; c < node->mNumChildren; ++c) 
+                    for (unsigned c = 0; c < node->mNumChildren; ++c)
                     {
                         processNode(node->mChildren[c], world);
                     }
@@ -175,7 +234,7 @@ namespace QVR
                 glm::vec3(1, 0, 0));
 
             processNode(aiscene->mRootNode, yUpToZUp);
-		}
+        }
 
 		void Scene::addModel(scene::Model* model)
 		{

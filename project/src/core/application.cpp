@@ -15,7 +15,6 @@ namespace QVR
 
 		m_window = new Window("Vulkan Renderer - Quentin Demuynck", windowSize,m_camera ,true);
 		QVR::Input::initialize(m_window->getWindow());
-		QVR::Input::setCursorLocked(true);
 
 		m_vulkanContext = new VulkanContext(m_window);
 
@@ -24,7 +23,7 @@ namespace QVR
 
 		// Initialize the scene and models
 
-		m_texture = new scene::Texture(m_vulkanContext, TEXTURE_PATH);
+		m_texture = new scene::Texture(m_vulkanContext, TEXTURE_PATH, scene::TextureSemantic::Albedo);
 		m_material = new scene::Material(m_vulkanContext);
 		m_material->setDiffuseTexture(m_texture);
 
@@ -34,12 +33,17 @@ namespace QVR
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);
 
+		m_gBufferPass = new GBufferPass(*m_vulkanContext, m_scene, m_camera, m_depthPrePass->getDepthImage());
+
 		m_renderer->addPass(m_depthPrePass); // Add a depth pre-pass to the renderer
+		m_renderer->addPass(m_gBufferPass); // Add a GBuffer pass to the renderer
+
 		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
 
 		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
+		QVR::Input::setCursorLocked(true);
 
-	}
+		}
 
 	void Application::cleanup()
 	{
@@ -59,6 +63,9 @@ namespace QVR
 
 		delete m_depthPrePass;
 		m_depthPrePass = nullptr;
+
+		delete m_gBufferPass;
+		m_gBufferPass = nullptr;
 
 		delete m_camera;
 		m_camera = nullptr;
