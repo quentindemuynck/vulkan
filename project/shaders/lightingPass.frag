@@ -29,14 +29,14 @@ layout(location = 0) out vec4 outHdr;
 const int DEBUG_MODE = DEBUG_NONE;
 
 // Choose light type:
-#define USE_DIRECTIONAL 1
-//#define USE_POINT       1
+//#define USE_DIRECTIONAL 1
+#define USE_POINT       1
 
 
-const vec3 DIR_L = normalize(vec3(0.4, -1.0, 0.2)); 
+const vec3 DIR_L = normalize(vec3(0.4, 0.2, -1.0)); 
 const vec3 DIR_ILLUMINANCE = vec3(1.0);           
 
-const vec3 POINT_POS = vec3(0.0, 2.0, 0.0);        
+const vec3 POINT_POS = vec3(0.0, 0.0, 2.0);        
 const vec3 POINT_INTENSITY = vec3(40.0);           
 const float POINT_RANGE = 15.0;
 

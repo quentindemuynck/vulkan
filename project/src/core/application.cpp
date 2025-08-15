@@ -37,11 +37,12 @@ namespace QVR
 
 		m_lightPass = new LightingPass(*m_vulkanContext,m_gBufferPass->getAlbedoOutputs(), m_gBufferPass->getNormalOutputs(), m_gBufferPass->getRoughnessOutputs(), m_gBufferPass->getMetallicOutputs(), m_scene, m_camera, m_depthPrePass->getDepthImage());
 
+		m_blitPass = new BlitPass(*m_vulkanContext, m_lightPass->getHdrLightingOutputs());
+
 		m_renderer->addPass(m_depthPrePass); 
 		m_renderer->addPass(m_gBufferPass);
 		m_renderer->addPass(m_lightPass); 
-
-		m_renderer->addPass(m_simpleShaderPass); // Add a simple shader pass to the renderer
+		m_renderer->addPass(m_blitPass);
 
 		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
 		QVR::Input::setCursorLocked(true);
@@ -75,6 +76,9 @@ namespace QVR
 
 		delete m_camera;
 		m_camera = nullptr;
+
+		delete m_blitPass;
+		m_blitPass = nullptr;
 
 		if (m_scene)
 		{

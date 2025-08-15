@@ -20,6 +20,8 @@ namespace QVR
 
 		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
 
+		std::vector<helper::Image*> getHdrLightingOutputs() const { return m_hdrLightingOutputs; } // Get the HDR lighting outputs
+
 	private:
 
 		void createPass() override;

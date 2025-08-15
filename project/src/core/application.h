@@ -1,4 +1,5 @@
 #pragma once
+#include "blitPass.h"
 #include "depthPrePass.h"
 #include "gBufferPass.h"
 #include "window.h"
@@ -39,6 +40,7 @@ namespace QVR
 		DepthPrePass* m_depthPrePass{ nullptr };
 		GBufferPass* m_gBufferPass{ nullptr };
 		LightingPass* m_lightPass{ nullptr };
+		BlitPass* m_blitPass{ nullptr };
 
 		const std::string MODEL_PATH = "models/viking_room.obj";
 		const std::string TEXTURE_PATH = "textures/viking_room.png";

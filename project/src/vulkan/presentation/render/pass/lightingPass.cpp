@@ -39,6 +39,9 @@ namespace QVR
 		IPass::update(commandBuffer, imageIndex);
 		updateDescriptor(commandBuffer, imageIndex);
 		m_depthInput->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+		m_hdrLightingOutputs.at(imageIndex)->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
 	}
 
 	void LightingPass::createPass()
@@ -54,7 +57,7 @@ namespace QVR
 	{
 		PipelineSpecifications specs;
 		specs.descriptorSetLayouts = m_descriptorSetLayouts;
-		specs.depthTest = true;
+		specs.depthTest = false;
 		specs.depthWrite = false; // prepass does this it uses the depth tho
 		specs.colorAttachmentFormats = { m_hdrLightingOutputs.at(0)->getFormat() };
 
@@ -65,7 +68,7 @@ namespace QVR
 			m_vulkanContext.getDeletionQueue(),
 			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
 			*m_vulkanContext.getSwapChain(),
-			"../shaders/lightingPass.vert.spv", "../shaders/lightingPass.frag.spv",
+			"../shaders/fullscreen.vert.spv", "../shaders/lightingPass.frag.spv",
 			specs,
 			"LightingPass");
 	}

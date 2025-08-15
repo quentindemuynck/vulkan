@@ -5,7 +5,9 @@
 
 namespace
 {
-	std::once_flag g_onceMvp, g_onceMat, g_onceLighting;
+	std::once_flag g_onceMvp, g_onceMat, g_onceLighting, g_onceBlit;
+
+	QVR::descriptors::DescriptorSetLayout* g_blit = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_mvp = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_material = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_lighting = nullptr;
@@ -126,6 +128,26 @@ namespace QVR
 						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
 					});
 				return *g_lighting;
+			}
+		}
+
+		namespace blitSet
+		{
+			DescriptorSetLayout& Blit(VulkanContext& context)
+			{
+				std::call_once(g_onceBlit, [&] {
+					descriptors::SetlayoutDescription d{};
+					d.setIndex = 3;
+					d.bindings.push_back({
+					  descriptors::blitSet::inputImage,
+					  descriptors::BindingType::CombinedImageSampler, 1,
+					  VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					g_blit = new descriptors::DescriptorSetLayout(
+						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
+					});
+				return *g_blit;
 			}
 		}
 	}

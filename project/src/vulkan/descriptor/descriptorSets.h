@@ -36,5 +36,12 @@ namespace QVR
 
 			DescriptorSetLayout& Light(VulkanContext& context);
 		}
+
+		namespace blitSet
+		{
+			constexpr uint32_t inputImage = 0;
+
+			DescriptorSetLayout& Blit(VulkanContext& context);
+		}
 	}
 }
