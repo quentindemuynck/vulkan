@@ -48,6 +48,7 @@ namespace QVR
 				const std::vector<helper::Buffer*>&perFrameMvpBuffers);
 
 			VkDescriptorSet getMvpSet(uint32_t frame) const { return m_mvpSets[frame]; }
+			void updateMvpBuffers(uint32_t currentImage, Camera* camera);
 
 		private:
 
@@ -79,6 +80,7 @@ namespace QVR
 
 			helper::Buffer* m_vertexBuffer{ nullptr };
 			helper::Buffer* m_indexBuffer{ nullptr };
+			std::vector<helper::Buffer*> m_perFrameMvpBuffers{};
 
 			Material* m_material;
 

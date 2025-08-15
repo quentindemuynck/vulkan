@@ -22,11 +22,14 @@ namespace QVR
 		void drawFrame();
 	private:
 
+
 		bool beginDrawing(VkCommandBuffer commandBuffer);  
 		void endDrawing(VkCommandBuffer commandBuffer);
 	
 		void beginPass(IPass* pass);
 		void endPass();
+
+		void createSharedBuffers();
 
 		VulkanContext& m_vulkanContext;  
 		std::vector<IPass*> m_passes; // List of passes to render

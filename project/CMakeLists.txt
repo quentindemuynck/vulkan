@@ -105,7 +105,10 @@ set(SOURCES
     src/vulkan/helper/sampler.cpp 
     src/vulkan/descriptor/descriptorSets.cpp 
     src/core/input.cpp 
-    src/vulkan/helper/functions.h)
+    src/vulkan/helper/functions.h 
+    src/vulkan/presentation/render/pass/depthPrePass.cpp 
+    src/vulkan/presentation/render/pass/gBufferPass.cpp 
+    src/vulkan/presentation/render/pass/lightingPass.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 

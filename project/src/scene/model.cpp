@@ -12,6 +12,8 @@ namespace QVR
 			: m_context(context)
         {
             createBuffers();
+			buildMvpDescriptorSets(descriptors::MVPSet::MVP(*context), m_perFrameMvpBuffers);
+
 			m_context->getDeletionQueue().push([this]() {
 				if (m_vertexBuffer) {
 					m_vertexBuffer->destroy();
@@ -34,6 +36,8 @@ namespace QVR
             , m_context(context)
         {
             createBuffers();
+			buildMvpDescriptorSets(descriptors::MVPSet::MVP(*context), m_perFrameMvpBuffers);
+
 			m_context->getDeletionQueue().push([this]() {
 				if (m_vertexBuffer) {
 					m_vertexBuffer->destroy();
@@ -53,6 +57,7 @@ namespace QVR
         {
 			loadModelFromFile(filePath);
 			createBuffers();
+			buildMvpDescriptorSets(descriptors::MVPSet::MVP(*context), m_perFrameMvpBuffers);
 			m_context->getDeletionQueue().push([this]() {
 				if (m_vertexBuffer) {
 					m_vertexBuffer->destroy();
@@ -71,6 +76,28 @@ namespace QVR
         {
 			delete m_material; // Clean up material if it was created
 			m_material = nullptr; // Set material to nullptr to avoid dangling pointer
+
+			if (m_vertexBuffer) 
+			{
+				delete m_vertexBuffer;
+				m_vertexBuffer = nullptr;
+			}
+
+			if (m_indexBuffer)
+			{
+				delete m_indexBuffer;
+				m_indexBuffer = nullptr;
+			}
+
+			for (auto& buffer : m_perFrameMvpBuffers)
+			{
+				if (buffer)
+				{
+					delete buffer;
+					buffer = nullptr;
+				}
+			}
+
         }
 
         void Model::draw(VkCommandBuffer cmd,
@@ -244,7 +271,33 @@ namespace QVR
 			delete stagingBufferIndex; // Clean up the staging buffer
 			stagingBufferIndex = nullptr;
 
+
+			// MVP
+
+			for (uint32_t i = 0; i < m_context->MAX_FRAMES_IN_FLIGHT; ++i)
+			{
+				m_perFrameMvpBuffers.push_back(new helper::Buffer(
+					sizeof(util::MVP),
+					VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+					VMA_MEMORY_USAGE_CPU_TO_GPU,
+					m_context->getDeviceAllocator()
+				));
+
+				m_context->getDeletionQueue().push([buffer = m_perFrameMvpBuffers.back()]() {
+					buffer->destroy();
+					});
+			}
            
+        }
+
+        void Model::updateMvpBuffers(uint32_t currentImage, Camera* camera)
+        {
+			util::MVP mvp{};
+			mvp.model = getModelMatrix();
+			mvp.view = camera->getViewMatrix();
+			mvp.projection = camera->getProjectionMatrix();
+			auto& buffer = m_perFrameMvpBuffers[currentImage];
+			buffer->upload(&mvp, sizeof(util::MVP));
         }
 	}
 }

@@ -203,14 +203,14 @@ namespace QVR
 
 		for (const auto& colorImage : pass->getColorImages())
 		{
-			colorImage->cmdTransition(
+			colorImage.image->cmdTransition(
 				m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame),
-				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+				colorImage.neededLayout);
 
 			VkRenderingAttachmentInfo colorAttachmentInfo{};
 			colorAttachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-			colorAttachmentInfo.imageView = colorImage->getImageView();
-			colorAttachmentInfo.imageLayout = colorImage->getImageLayout();
+			colorAttachmentInfo.imageView = colorImage.image->getImageView();
+			colorAttachmentInfo.imageLayout = colorImage.image->getImageLayout();
 			colorAttachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
 			colorAttachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
 			colorAttachmentInfo.clearValue.color = { {0.0f, 0.0f, 0.0f, 1.0f} };
@@ -251,4 +251,5 @@ namespace QVR
 	{
 		vkCmdEndRendering(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame));
 	}
+
 }
