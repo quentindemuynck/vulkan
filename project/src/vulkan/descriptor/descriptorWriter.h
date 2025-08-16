@@ -21,7 +21,7 @@ namespace QVR
 			DescriptorWriter& operator=(DescriptorWriter&&) = delete;
 			void update(VkDescriptorSet descriptorSet, const SetlayoutDescription& layoutDesc);
 
-			void writeBuffer(uint32_t binding, helper::Buffer& buffer, VkDeviceSize offset, VkDeviceSize range);
+			void writeBuffer(uint32_t binding, helper::Buffer& buffer, VkDeviceSize offset, VkDeviceSize range, VkDescriptorType type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
 			void writeImage(uint32_t binding, helper::Image& image, VkSampler sampler);
 			void writeImage(uint32_t binding, helper::Image& image, VkSampler sampler, VkImageLayout layout);
 

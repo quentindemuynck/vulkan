@@ -42,7 +42,7 @@ namespace QVR
 		}
 
 		void DescriptorWriter::writeBuffer(uint32_t binding, helper::Buffer& buffer, VkDeviceSize offset,
-			VkDeviceSize range)
+			VkDeviceSize range, VkDescriptorType type)
 		{
 			m_buffers.push_back({});
 			VkDescriptorBufferInfo& bi = m_buffers.back();
@@ -54,7 +54,7 @@ namespace QVR
 			w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 			w.dstSet = VK_NULL_HANDLE;         
 			w.dstBinding = binding;
-			w.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+			w.descriptorType = type;
 			w.descriptorCount = 1;
 			w.pBufferInfo = nullptr;             
 			m_writes.push_back(w);

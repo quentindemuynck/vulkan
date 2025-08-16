@@ -38,6 +38,7 @@ namespace QVR
 			VmaAllocationInfo m_allocationInfo{};
 			VkDeviceSize m_size{ 0 };
 			DeviceAllocator* m_deviceAllocator{ nullptr };
+
 		};
 	}
 }

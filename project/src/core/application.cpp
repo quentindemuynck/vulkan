@@ -29,6 +29,23 @@ namespace QVR
 
 		m_scene = new scene::Scene(m_vulkanContext, "scenes/Sponza/Sponza.gltf");
 
+		scene::PointLight light;
+		scene::DirectionalLight dirLight;
+
+		light.color = glm::vec3{ 0.4f ,0.6f ,0.23f };
+		light.intensity = 20.0f;
+		light.position = glm::vec3{ 0.0f, 0.0f, 2.0f };
+		light.range = 5.0f;
+
+		dirLight.color = glm::vec3{ 1.0f, 0.95f, 0.9f };   
+		dirLight.intensity = 0.5f;                          
+		dirLight.direction = glm::normalize(glm::vec3{ -0.2f, -1.0f, -0.3f }); 
+
+		m_scene->addPointLight(light);
+		m_scene->addDirectionalLight(dirLight);
+
+		m_scene->fillGpuLightBuffer(m_vulkanContext); 
+
 		m_depthPrePass = new DepthPrePass(*m_vulkanContext, m_scene, m_camera);
 
 		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);

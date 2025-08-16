@@ -99,6 +99,9 @@ namespace QVR
 			writer.writeImage(descriptors::lightSet::roughnessInput, *m_roughnessInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 			writer.writeImage(descriptors::lightSet::metallicInput, *m_metallicInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 			writer.writeImage(descriptors::lightSet::depthInput, *m_depthInput,m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeBuffer(descriptors::lightSet::lightCount, *m_scene->getlightCountBuffer(), 0, m_scene->getlightCountBuffer()->getSize());
+			writer.writeBuffer(descriptors::lightSet::directionalLights, *m_scene->getDirectionalLightBuffer(), 0, m_scene->getDirectionalLightBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 
 			writer.update(descriptorSet, lightLayout.getDescription());
 		}

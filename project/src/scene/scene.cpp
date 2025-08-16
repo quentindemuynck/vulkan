@@ -49,26 +49,87 @@ namespace QVR
 			{
 				throw std::runtime_error("Scene initialized with an empty model list.");
 			}
+        
 		}
 
 		Scene::Scene(VulkanContext* context, const std::string& filePath)
 		{
 			loadFromFile(context, filePath);
-
 		}
 
-		Scene::~Scene()
-		{
-			for (auto& model : m_models)
-			{
-				if (model)
-				{
-					delete model;
-					model = nullptr;
-				}
-			}
-			m_models.clear();
-		}
+        Scene::~Scene()
+        {
+            for (auto& model : m_models) { delete model; }
+            m_models.clear();
+
+            if (m_lightCountBuffer) {       delete m_lightCountBuffer;       m_lightCountBuffer = nullptr; }
+            if (m_directionalLightBuffer) {  delete m_directionalLightBuffer; m_directionalLightBuffer = nullptr; }
+            if (m_pointLightsBuffer) {  delete m_pointLightsBuffer;      m_pointLightsBuffer = nullptr; }
+        }
+
+        void Scene::fillGpuLightBuffer(VulkanContext* context)
+        {
+            //
+            m_gpuLightBufferData.pointLights.clear();
+            m_gpuLightBufferData.directionLights.clear();
+
+            for (const auto& pl : m_pointLights)
+                m_gpuLightBufferData.pointLights.push_back(pl.gpu());
+
+            for (const auto& dl : m_directionalLights)
+                m_gpuLightBufferData.directionLights.push_back(dl.gpu());
+
+            // counts header
+            m_gpuLightBufferData.header.pointCount = static_cast<uint32_t>(m_gpuLightBufferData.pointLights.size());
+            m_gpuLightBufferData.header.dirCount = static_cast<uint32_t>(m_gpuLightBufferData.directionLights.size());
+
+            const size_t dirBytes = m_gpuLightBufferData.directionLights.size() * sizeof(DirectionalLightGPU);
+            const size_t pointBytes = m_gpuLightBufferData.pointLights.size() * sizeof(PointLightGPU);
+            const size_t countBytes = sizeof(LightHeaderGPU);
+
+
+            // Small helpers
+            auto ensureSize = [&](helper::Buffer*& buf, size_t bytes, VkBufferUsageFlags usage)
+                {
+                    size_t allocBytes = bytes > 0 ? bytes : 1; // Vulkan: size must be > 0
+                    if (!buf || allocBytes > buf->getSize())
+                    {
+                        if (buf) { buf->destroy(); delete buf; buf = nullptr; }
+                        buf = new helper::Buffer(
+                            allocBytes,
+                            usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                            VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+                            context->getDeviceAllocator()
+                        );
+                    }
+                };
+
+            auto upload = [&](helper::Buffer* dst, const void* src, size_t bytes)
+                {
+                    if (bytes == 0) return; // nothing to upload
+                    helper::Buffer staging(
+                        bytes,
+                        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                        VMA_MEMORY_USAGE_CPU_ONLY,
+                        context->getDeviceAllocator()
+                    );
+                    staging.upload(src, bytes);
+                    dst->copyData(&staging, bytes, *context->getCommandPool(), *context->getLogicalDeviceManager());
+                    staging.destroy();
+                };
+
+            // Ensure buffers exist / are large enough
+            ensureSize(m_lightCountBuffer, countBytes, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);  
+            ensureSize(m_directionalLightBuffer, dirBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+            ensureSize(m_pointLightsBuffer, pointBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+
+            // Upload data
+            upload(m_lightCountBuffer, &m_gpuLightBufferData.header, countBytes);
+            if (dirBytes)   upload(m_directionalLightBuffer, m_gpuLightBufferData.directionLights.data(), dirBytes);
+            if (pointBytes) upload(m_pointLightsBuffer, m_gpuLightBufferData.pointLights.data(), pointBytes);
+
+        }
+
 
         void Scene::loadFromFile(VulkanContext* context, const std::string& filePath)
         {
@@ -262,7 +323,7 @@ namespace QVR
             processNode(aiscene->mRootNode, yUpToZUp);
         }
 
-		void Scene::addModel(scene::Model* model)
+        void Scene::addModel(scene::Model* model)
 		{
 			if (model)
 			{
@@ -282,5 +343,17 @@ namespace QVR
 				m_models.erase(it);
 			}
 		}
+
+        void Scene::addDirectionalLight(DirectionalLight light)
+        {
+            m_directionalLights.push_back(light);
+        }
+
+		void Scene::addPointLight(PointLight light)
+		{
+			m_pointLights.push_back(light);
+		}
+
+		
 	}
 }

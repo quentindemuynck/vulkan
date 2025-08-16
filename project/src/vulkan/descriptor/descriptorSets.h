@@ -32,7 +32,11 @@ namespace QVR
 			constexpr uint32_t normalInput = 3; 
 			constexpr uint32_t roughnessInput = 4; 
 			constexpr uint32_t metallicInput = 5;
-			constexpr uint32_t depthInput = 6; 
+			constexpr uint32_t depthInput = 6;
+			constexpr uint32_t lightCount = 7;
+			constexpr uint32_t directionalLights = 8;
+			constexpr uint32_t pointLights = 9;
+
 
 			DescriptorSetLayout& Light(VulkanContext& context);
 		}

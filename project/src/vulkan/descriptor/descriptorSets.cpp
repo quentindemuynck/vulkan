@@ -123,6 +123,23 @@ namespace QVR
 							 descriptors::BindingType::CombinedImageSampler, 1,
 							 VK_SHADER_STAGE_FRAGMENT_BIT
 						});
+					d.bindings.push_back({
+						descriptors::lightSet::lightCount,
+							 descriptors::BindingType::UniformBuffer, 1,
+							 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+						descriptors::lightSet::directionalLights,
+							 descriptors::BindingType::StorageBuffer, 1,
+							 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					d.bindings.push_back({
+						descriptors::lightSet::pointLights,
+							 descriptors::BindingType::StorageBuffer, 1,
+							 VK_SHADER_STAGE_FRAGMENT_BIT
+						});
 
 					g_lighting = new descriptors::DescriptorSetLayout(
 						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
