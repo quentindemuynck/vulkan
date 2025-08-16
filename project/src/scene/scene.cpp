@@ -128,6 +128,12 @@ namespace QVR
             if (dirBytes)   upload(m_directionalLightBuffer, m_gpuLightBufferData.directionLights.data(), dirBytes);
             if (pointBytes) upload(m_pointLightsBuffer, m_gpuLightBufferData.pointLights.data(), pointBytes);
 
+            context->getDeletionQueue().push([=]() {
+                m_lightCountBuffer->destroy();
+                m_directionalLightBuffer->destroy();
+                m_pointLightsBuffer->destroy();
+                });
+
         }
 
 

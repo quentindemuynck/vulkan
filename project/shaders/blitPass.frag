@@ -72,7 +72,7 @@ float CalculateEV100FromAverageLuminance(in float averageLuminance)
 
 #define INDOOR
 
-//#define Uncharted2ToneMapping
+#define Uncharted2ToneMapping
 //#define ReinhardToneMapping
 //#define ACESFilmToneMapping
 

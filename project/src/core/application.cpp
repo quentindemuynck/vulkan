@@ -32,16 +32,32 @@ namespace QVR
 		scene::PointLight light;
 		scene::DirectionalLight dirLight;
 
-		light.color = glm::vec3{ 0.4f ,0.6f ,0.23f };
-		light.intensity = 20.0f;
-		light.position = glm::vec3{ 0.0f, 0.0f, 2.0f };
-		light.range = 5.0f;
+		light.color = glm::vec3{ 0.9f ,0.7f ,0.53f };
+		light.intensity = 160.0f;
+		light.position = glm::vec3{ 0.0f, 0.0f, 0.50f };
+		light.range = 3.0f;
+
+		m_scene->addPointLight(light);
+
+		light.color = glm::vec3{ 0.2f ,0.3f ,0.8f };
+		light.intensity = 200.0f;
+		light.position = glm::vec3{ 8.0f, 0.2f, 0.0f };
+		light.range = 1.0f;
+
+		m_scene->addPointLight(light);
+
+		light.color = glm::vec3{ 0.3f ,0.9f ,0.2f };
+		light.intensity = 200.0f;
+		light.position = glm::vec3{ -9.0f, 0.2f, 0.0f };
+		light.range = 1.0f;
+
+		m_scene->addPointLight(light);
+
 
 		dirLight.color = glm::vec3{ 1.0f, 0.95f, 0.9f };   
 		dirLight.intensity = 0.5f;                          
 		dirLight.direction = glm::normalize(glm::vec3{ -0.2f, -1.0f, -0.3f }); 
 
-		m_scene->addPointLight(light);
 		m_scene->addDirectionalLight(dirLight);
 
 		m_scene->fillGpuLightBuffer(m_vulkanContext); 
