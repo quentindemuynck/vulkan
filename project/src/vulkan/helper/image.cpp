@@ -123,11 +123,13 @@ namespace
 	}
 }
 
+int QVR::helper::Image::m_count = 0;
+
+
 namespace QVR
 {
 	namespace helper
 	{
-
 
 		Image::Image(VulkanContext* context, ImageType type, ImageUsageFlags usage, glm::vec2 size, bool hdr, VkFormat formatOverride,
 			VkComponentMapping swizzle)
@@ -141,6 +143,9 @@ namespace QVR
 			VkComponentMapping swizzle)
 			: m_allocator(allocator), m_commandPool(commandPool), m_deletionQueue(deletionQueue), m_deviceManager(logicalDeviceManager), m_type(type), m_usageFlags(usage), m_size(size), m_hdr(hdr)
 		{
+			m_count++;
+			std::cout << "image created with count :  " << m_count  << std::endl;
+
 			VkImageCreateInfo imageInfo{};
 			imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
 			imageInfo.imageType = toVkImageType(type);
@@ -172,23 +177,6 @@ namespace QVR
 
 			m_format = imageInfo.format;
 			m_swizzle = swizzle;
-			auto device = m_deviceManager->getLogicalDevice();
-			auto alloc = m_allocation;
-			auto image = m_image;
-			auto allocatorr = m_allocator->getAllocator();
-
-			m_deletionQueue.push([device, alloc, image, allocatorr]()
-				{
-
-					// Destroy image
-					if (image != VK_NULL_HANDLE) {
-						vkDestroyImage(device, image, nullptr);
-					}
-					// Free memory
-					if (alloc != VK_NULL_HANDLE) {
-						vmaFreeMemory(allocatorr, alloc);
-					}
-				});
 		}
 
 		void Image::transitionImageLayout(VkImageLayout newLayout)
@@ -308,12 +296,6 @@ namespace QVR
 
 			auto device = m_deviceManager->getLogicalDevice();
 			auto imageView = m_imageView;
-			m_deletionQueue.push([device, imageView]()
-				{
-					if (imageView != VK_NULL_HANDLE) {
-						vkDestroyImageView(device, imageView, nullptr);
-					}
-				});
 		}
 
 		void Image::recreateView()
@@ -341,33 +323,8 @@ namespace QVR
 			auto alloc = m_allocation;
 			auto image = m_image;
 			auto allocatorr = m_allocator->getAllocator();
-			m_deletionQueue.push([device, alloc, image, allocatorr]()
-				{
-
-					// Destroy image
-					if (image != VK_NULL_HANDLE) {
-						vkDestroyImage(device, image, nullptr);
-					}
-					// Free memory
-					if (alloc != VK_NULL_HANDLE) {
-						vmaFreeMemory(allocatorr, alloc);
-					}
-				});
 		}
 
-		void Image::destroy()
-		{
-			if (m_image != VK_NULL_HANDLE)
-			{
-				vkDestroyImage(m_deviceManager->getLogicalDevice(), m_image, nullptr);
-				m_image = VK_NULL_HANDLE;
-			}
-			if (m_imageView != VK_NULL_HANDLE)
-			{
-				vkDestroyImageView(m_deviceManager->getLogicalDevice(), m_imageView, nullptr);
-				m_imageView = VK_NULL_HANDLE;
-			}
-		}
 
 		void Image::createImageAndAlloc(VkFormat formatOverride, VkComponentMapping swizzle)
 		{
@@ -416,7 +373,11 @@ namespace QVR
 				m_image = VK_NULL_HANDLE;
 				m_allocation = VK_NULL_HANDLE;
 				m_allocationInfo = {};
+
+				m_count--;
 			}
+
+			std::cout << "images: count: " << m_count << " after destroy" << std::endl;
 		}
 	}
 }

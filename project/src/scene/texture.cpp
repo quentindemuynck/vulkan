@@ -160,12 +160,12 @@ namespace QVR
 		Texture::~Texture()
 		{
 
-			delete m_image; 
-			m_image = nullptr;
+            delete m_image;
+            m_image = nullptr;
 
 
-			delete m_sampler;
-			m_sampler = nullptr;
+            delete m_sampler;
+            m_sampler = nullptr;
 		}
 	}
 }

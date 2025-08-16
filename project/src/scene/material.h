@@ -10,6 +10,7 @@ namespace QVR
 	namespace scene
 	{
 
+
 		class Material
 		{
 		public:
@@ -38,6 +39,7 @@ namespace QVR
 			VkDescriptorSet getDescriptorSet() const { return m_materialSet; }
 			void buildDescriptorSet(const descriptors::DescriptorSetLayout& layout);
 
+			static void DestroyDefaults();
 
 		private:
 
@@ -45,6 +47,15 @@ namespace QVR
 			Texture* m_normalTexture{ nullptr };
 			Texture* m_roughnessTexture{ nullptr };
 			Texture* m_metallicTexture{ nullptr };
+
+			static Texture* m_whiteAlbedo;
+			static Texture* m_flatNormal;
+			static Texture* m_midRough;
+			static Texture* m_blackMetal;
+
+			static void InitDefaults(VulkanContext* ctx);
+			static bool IsDefault(Texture* t);
+			static void DestroyIfOwned(Texture*& t);
 
 			VulkanContext* m_context{ nullptr };
 			VkDescriptorSet m_materialSet{ VK_NULL_HANDLE };

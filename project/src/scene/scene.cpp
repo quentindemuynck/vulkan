@@ -52,9 +52,9 @@ namespace QVR
         
 		}
 
-		Scene::Scene(VulkanContext* context, const std::string& filePath)
+		Scene::Scene(VulkanContext* context, const std::string& filePath, std::vector<Material*>& materials, std::vector<Texture*>& textureVector)
 		{
-			loadFromFile(context, filePath);
+			loadFromFile(context, filePath, materials, textureVector);
 		}
 
         Scene::~Scene()
@@ -137,7 +137,10 @@ namespace QVR
         }
 
 
-        void Scene::loadFromFile(VulkanContext* context, const std::string& filePath)
+        void Scene::loadFromFile(VulkanContext* context,
+            const std::string& filePath,
+            std::vector<Material*>& materials,
+            std::vector<Texture*>& textureVector)
         {
             Assimp::Importer importer;
             const aiScene* aiscene = importer.ReadFile(
@@ -156,6 +159,77 @@ namespace QVR
             }
 
             const std::filesystem::path baseDir = std::filesystem::path(filePath).parent_path();
+
+            // Cache materials by Assimp material index so we reuse Material* across meshes.
+            std::unordered_map<unsigned, Material*> materialCache;
+            materialCache.reserve(aiscene->mNumMaterials);
+
+            auto firstTexPath = [](aiMaterial* m, aiTextureType type) -> std::string {
+                if (!m) return {};
+                if (m->GetTextureCount(type) > 0) {
+                    aiString s;
+                    if (m->GetTexture(type, 0, &s) == AI_SUCCESS) return std::string(s.C_Str());
+                }
+                return {};
+                };
+
+            auto loadIfFileBacked = [&](const std::string& rel) -> std::optional<std::filesystem::path> {
+                if (rel.empty() || rel[0] == '*') return std::nullopt; // ignore embedded for now
+                return baseDir / std::filesystem::path(rel);
+                };
+
+            // Builds a new Material (with fresh Texture objects) for a given aiMaterial.
+            auto buildMaterial = [&](aiMaterial* aimat) -> Material* {
+                Material* mat = new Material(context);
+
+                // Albedo
+                {
+                    std::string rel = firstTexPath(aimat, aiTextureType_BASE_COLOR);
+                    if (rel.empty()) rel = firstTexPath(aimat, aiTextureType_DIFFUSE);
+                    if (auto full = loadIfFileBacked(rel)) {
+                        Texture* t = new Texture(context, full->string(), TextureSemantic::Albedo);
+                        mat->setDiffuseTexture(t);
+                        textureVector.push_back(t);
+                    }
+                }
+                // Normal
+                {
+                    std::string rel = firstTexPath(aimat, aiTextureType_NORMALS);
+                    if (auto full = loadIfFileBacked(rel)) {
+                        Texture* t = new Texture(context, full->string(), TextureSemantic::Normal);
+                        mat->setNormalTexture(t);
+                        textureVector.push_back(t);
+                    }
+                }
+                // Roughness  (keep its own Texture instance even if path == metallic)
+                {
+                    std::string rel = firstTexPath(aimat, aiTextureType_DIFFUSE_ROUGHNESS);
+                    if (rel.empty()) rel = firstTexPath(aimat, aiTextureType_SHININESS); // sometimes abused
+                    if (auto full = loadIfFileBacked(rel)) {
+                        Texture* t = new Texture(
+                            context, full->string(), TextureSemantic::Roughness,
+                            ChannelPack::RGBAFrom(Channel::G, Channel::G, Channel::G, Channel::A)
+                        );
+                        mat->setRoughnessTexture(t);
+                        textureVector.push_back(t);
+                    }
+                }
+                // Metallic  (separate Texture instance; different packing)
+                {
+                    std::string rel = firstTexPath(aimat, aiTextureType_METALNESS);
+                    if (auto full = loadIfFileBacked(rel)) {
+                        Texture* t = new Texture(
+                            context, full->string(), TextureSemantic::Metallic,
+                            ChannelPack::RGBAFrom(Channel::B, Channel::B, Channel::B, Channel::A)
+                        );
+                        mat->setMetallicTexture(t);
+                        textureVector.push_back(t);
+                    }
+                }
+
+                materials.push_back(mat); // app owns lifetime
+                return mat;
+                };
 
             std::function<void(aiNode*, const glm::mat4&)> processNode =
                 [&](aiNode* node, const glm::mat4& parentXf)
@@ -190,30 +264,26 @@ namespace QVR
                             }
 
                             if (mesh->HasNormals()) {
-                                vert.normal =
-                                {
+                                vert.normal = {
                                     mesh->mNormals[v].x,
                                     mesh->mNormals[v].y,
                                     mesh->mNormals[v].z
                                 };
                             }
-                            else 
-                            {
+                            else {
                                 vert.normal = { 0.0f, 0.0f, 1.0f }; // fallback
                             }
 
-							if (mesh->HasTangentsAndBitangents())
-                            {
-								vert.tangent =
-                                {
-									mesh->mTangents[v].x,
-									mesh->mTangents[v].y,
-									mesh->mTangents[v].z
-								};
-							}
-							else {
-								vert.tangent = { 1.0f, 0.0f, 0.0f }; // fallback
-							}
+                            if (mesh->HasTangentsAndBitangents()) {
+                                vert.tangent = {
+                                    mesh->mTangents[v].x,
+                                    mesh->mTangents[v].y,
+                                    mesh->mTangents[v].z
+                                };
+                            }
+                            else {
+                                vert.tangent = { 1.0f, 0.0f, 0.0f }; // fallback
+                            }
 
                             vertices.push_back(vert);
                         }
@@ -241,74 +311,30 @@ namespace QVR
                         model->setRotation(eulerDeg);
                         model->setScale(scale);
 
-                        // Material
-                        Material* mat = new Material(context);
-                        if (mesh->mMaterialIndex < aiscene->mNumMaterials && aiscene->mMaterials)
-                        {
-                            aiMaterial* aimat = aiscene->mMaterials[mesh->mMaterialIndex];
-
-                            auto firstTexPath = [&](aiMaterial* m, aiTextureType type) -> std::string
-                                {
-                                    if (m->GetTextureCount(type) > 0)
-                                    {
-                                        aiString s;
-                                        if (m->GetTexture(type, 0, &s) == AI_SUCCESS) return std::string(s.C_Str());
-                                    }
-                                    return {};
-                                };
-
-                            auto loadIfFileBacked = [&](const std::string& rel) -> std::optional<std::filesystem::path>
-                                {
-                                    if (rel.empty() || rel[0] == '*') return std::nullopt; // ignore embedded for now
-                                    return baseDir / std::filesystem::path(rel);
-                                };
-
-                            // Albedo
-                            {
-                                std::string rel = firstTexPath(aimat, aiTextureType_BASE_COLOR);
-                                if (rel.empty()) rel = firstTexPath(aimat, aiTextureType_DIFFUSE);
-                                if (auto full = loadIfFileBacked(rel))
-                                {
-                                    Texture* t = new Texture(context, full->string(), TextureSemantic::Albedo);
-                                    mat->setDiffuseTexture(t);
-                                }
+                        // Reuse Material by material index; do NOT reuse Texture objects across materials.
+                        Material* mat = nullptr;
+                        if (mesh->mMaterialIndex < aiscene->mNumMaterials && aiscene->mMaterials) {
+                            auto it = materialCache.find(mesh->mMaterialIndex);
+                            if (it != materialCache.end()) {
+                                mat = it->second;
                             }
-
-                            // Normal
-                            {
-                                std::string rel = firstTexPath(aimat, aiTextureType_NORMALS);
-                                if (auto full = loadIfFileBacked(rel))
-                                {
-                                    Texture* t = new Texture(context, full->string(), TextureSemantic::Normal);
-                                    mat->setNormalTexture(t);
-                                }
+                            else {
+                                aiMaterial* aimat = aiscene->mMaterials[mesh->mMaterialIndex];
+                                mat = buildMaterial(aimat);
+                                materialCache.emplace(mesh->mMaterialIndex, mat);
                             }
-
-                            // Roughness
-                            {
-                                std::string rel = firstTexPath(aimat, aiTextureType_DIFFUSE_ROUGHNESS);
-                                if (rel.empty()) rel = firstTexPath(aimat, aiTextureType_SHININESS); // sometimes abused for roughness
-                                if (auto full = loadIfFileBacked(rel))
-                                {
-                                    Texture* t = new Texture(
-                                        context, full->string(), TextureSemantic::Roughness,
-                                        ChannelPack::RGBAFrom(Channel::G, Channel::G, Channel::G, Channel::A)
-                                    );
-                                    mat->setRoughnessTexture(t);
-                                }
+                        }
+                        else {
+                            // 
+                            constexpr unsigned kNoMatKey = std::numeric_limits<unsigned>::max();
+                            auto it = materialCache.find(kNoMatKey);
+                            if (it != materialCache.end()) {
+                                mat = it->second;
                             }
-
-                            // Metallic
-                            {
-                                std::string rel = firstTexPath(aimat, aiTextureType_METALNESS);
-                                if (auto full = loadIfFileBacked(rel))
-                                {
-                                    Texture* t = new Texture(
-                                        context, full->string(), TextureSemantic::Metallic,
-                                        ChannelPack::RGBAFrom(Channel::B, Channel::B, Channel::B, Channel::A)
-                                    );
-                                    mat->setMetallicTexture(t);
-                                }
+                            else {
+                                mat = new Material(context);
+                                materials.push_back(mat);
+                                materialCache.emplace(kNoMatKey, mat);
                             }
                         }
 
@@ -316,8 +342,7 @@ namespace QVR
                         m_models.push_back(model);
                     }
 
-                    for (unsigned c = 0; c < node->mNumChildren; ++c)
-                    {
+                    for (unsigned c = 0; c < node->mNumChildren; ++c) {
                         processNode(node->mChildren[c], world);
                     }
                 };
@@ -328,6 +353,7 @@ namespace QVR
 
             processNode(aiscene->mRootNode, yUpToZUp);
         }
+
 
         void Scene::addModel(scene::Model* model)
 		{

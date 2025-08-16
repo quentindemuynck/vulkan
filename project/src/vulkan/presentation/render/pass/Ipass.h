@@ -46,6 +46,8 @@ namespace QVR
 
 		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) {}
 
+		virtual void freeImages(){};
+
 	protected:
 		Pipeline* m_pipeline{ nullptr };
 		helper::Image* m_depth{ nullptr };

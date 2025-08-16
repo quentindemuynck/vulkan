@@ -10,6 +10,9 @@ namespace QVR
 
 	DepthPrePass::~DepthPrePass()
 	{
+
+		delete m_depth;
+		m_depth = nullptr;
 	}
 
 	void DepthPrePass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
@@ -37,6 +40,12 @@ namespace QVR
 	{
 		IPass::update(commandBuffer, imageIndex);
 		m_depth->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+	}
+
+	void DepthPrePass::freeImages()
+	{
+		m_depth->destroyImageAndAllocNow();
+
 	}
 
 	void DepthPrePass::createPass()

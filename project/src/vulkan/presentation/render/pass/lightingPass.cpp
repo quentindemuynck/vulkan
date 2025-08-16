@@ -14,6 +14,11 @@ namespace QVR
 	{
 		delete m_sampler;
 		m_sampler = nullptr;
+
+		for (auto img : m_hdrLightingOutputs)
+		{
+			delete img;
+		}
 	}
 
 	void LightingPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
@@ -32,6 +37,9 @@ namespace QVR
 		for (auto& image : m_hdrLightingOutputs) {
 			image->recreate(size);
 		}
+
+		writeDescriptors();
+
 	}
 
 	void LightingPass::update(VkCommandBuffer commandBuffer, uint32_t imageIndex)
@@ -42,6 +50,43 @@ namespace QVR
 
 		m_hdrLightingOutputs.at(imageIndex)->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
+	}
+
+	void LightingPass::freeImages()
+	{
+		for (auto img : m_hdrLightingOutputs)
+		{
+			img->destroyImageAndAllocNow();
+		}
+	}
+
+	void LightingPass::writeDescriptors()
+	{
+		auto& lightLayout = descriptors::lightSet::Light(m_vulkanContext);
+
+		for (int i = 0; i < m_vulkanContext.MAX_FRAMES_IN_FLIGHT; ++i)
+		{
+			auto& albedoImage = m_albedoInputs[i];
+			auto& normalImage = m_normalInputs[i];
+			auto& roughnessImage = m_roughnessInputs[i];
+			auto& metallicImage = m_metallicInputs[i];
+
+			descriptors::DescriptorWriter writer{ lightLayout, m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getPhysicalDeviceManager()->getVulkanLimits() };
+			writer.writeBuffer(descriptors::lightSet::invViewProjection, *m_invViewProjBuffer.at(i), 0, sizeof(glm::mat4));
+			writer.writeBuffer(descriptors::lightSet::cameraPosition, *m_cameraPosition.at(i), 0, sizeof(glm::vec3));
+
+			writer.writeImage(descriptors::lightSet::albedoInput, *m_albedoInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::normalInput, *m_normalInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::roughnessInput, *m_roughnessInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::metallicInput, *m_metallicInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::depthInput, *m_depthInput, m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeBuffer(descriptors::lightSet::lightCount, *m_scene->getlightCountBuffer(), 0, m_scene->getlightCountBuffer()->getSize());
+			writer.writeBuffer(descriptors::lightSet::directionalLights, *m_scene->getDirectionalLightBuffer(), 0, m_scene->getDirectionalLightBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+
+			writer.update(m_lightDescriptors[i], lightLayout.getDescription());
+		}
+		
 	}
 
 	void LightingPass::createPass()
@@ -75,36 +120,20 @@ namespace QVR
 
 	void LightingPass::createDescriptors()
 	{
+		m_descriptorSetLayouts.clear();
 		auto& lightLayout = descriptors::lightSet::Light(m_vulkanContext);
 		m_descriptorSetLayouts.push_back(&lightLayout);
 
 		for (int i = 0; i < m_vulkanContext.MAX_FRAMES_IN_FLIGHT; ++i)
 		{
 			VkDescriptorSet descriptorSet = m_vulkanContext.getDescriptorAllocator()->allocateDescriptorSet(lightLayout);
-			descriptors::SetlayoutDescription lightLayoutDesc ;
+			descriptors::SetlayoutDescription lightLayoutDesc;
 
 			m_lightDescriptors.push_back(descriptorSet);
+		};
 
-			auto& albedoImage = m_albedoInputs[i];
-			auto& normalImage = m_normalInputs[i];
-			auto& roughnessImage = m_roughnessInputs[i];
-			auto& metallicImage = m_metallicInputs[i];
-
-			descriptors::DescriptorWriter writer{ lightLayout, m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getPhysicalDeviceManager()->getVulkanLimits() };
-			writer.writeBuffer(descriptors::lightSet::invViewProjection, *m_invViewProjBuffer.at(i), 0 , sizeof(glm::mat4));
-			writer.writeBuffer(descriptors::lightSet::cameraPosition, *m_cameraPosition.at(i), 0 , sizeof(glm::vec3));
-		
-			writer.writeImage(descriptors::lightSet::albedoInput, *m_albedoInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::normalInput, *m_normalInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::roughnessInput, *m_roughnessInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::metallicInput, *m_metallicInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::depthInput, *m_depthInput,m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeBuffer(descriptors::lightSet::lightCount, *m_scene->getlightCountBuffer(), 0, m_scene->getlightCountBuffer()->getSize());
-			writer.writeBuffer(descriptors::lightSet::directionalLights, *m_scene->getDirectionalLightBuffer(), 0, m_scene->getDirectionalLightBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-
-			writer.update(descriptorSet, lightLayout.getDescription());
-		}
+			
+		writeDescriptors();
 
 
 	}

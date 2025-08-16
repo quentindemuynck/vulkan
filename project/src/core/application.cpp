@@ -21,13 +21,7 @@ namespace QVR
 		m_camera->setAspectRatio(static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().width) / static_cast<float>(m_vulkanContext->getSwapChain()->getSwapChainExtent().height));
 		m_renderer = new Renderer(*m_vulkanContext);
 
-		// Initialize the scene and models
-
-		m_texture = new scene::Texture(m_vulkanContext, TEXTURE_PATH, scene::TextureSemantic::Albedo);
-		m_material = new scene::Material(m_vulkanContext);
-		m_material->setDiffuseTexture(m_texture);
-
-		m_scene = new scene::Scene(m_vulkanContext, "scenes/Sponza/Sponza.gltf");
+		m_scene = new scene::Scene(m_vulkanContext, "scenes/Sponza/Sponza.gltf", m_materials, m_textures);
 
 		scene::PointLight light;
 		scene::DirectionalLight dirLight;
@@ -64,8 +58,6 @@ namespace QVR
 
 		m_depthPrePass = new DepthPrePass(*m_vulkanContext, m_scene, m_camera);
 
-		m_simpleShaderPass = new SimpleShaderPass(*m_vulkanContext, m_scene, m_camera);
-
 		m_gBufferPass = new GBufferPass(*m_vulkanContext, m_scene, m_camera, m_depthPrePass->getDepthImage());
 
 		m_lightPass = new LightingPass(*m_vulkanContext,m_gBufferPass->getAlbedoOutputs(), m_gBufferPass->getNormalOutputs(), m_gBufferPass->getRoughnessOutputs(), m_gBufferPass->getMetallicOutputs(), m_scene, m_camera, m_depthPrePass->getDepthImage());
@@ -84,6 +76,21 @@ namespace QVR
 
 	void Application::cleanup()
 	{
+		vkDeviceWaitIdle(m_vulkanContext->getLogicalDeviceManager()->getLogicalDevice());
+
+		m_depthPrePass->freeImages();
+		m_gBufferPass->freeImages();
+		m_lightPass->freeImages();
+		m_blitPass->freeImages();
+
+		for (auto tex : m_textures)
+		{
+			tex->getImage()->destroyImageAndAllocNow();
+		}
+
+		scene::Material::DestroyDefaults();
+
+
 		delete m_vulkanContext;
 		m_vulkanContext = nullptr;
 
@@ -94,9 +101,6 @@ namespace QVR
 
 		delete m_renderer;
 		m_renderer = nullptr;
-
-		delete m_simpleShaderPass;
-		m_simpleShaderPass = nullptr;
 
 		delete m_depthPrePass;
 		m_depthPrePass = nullptr;
@@ -113,13 +117,21 @@ namespace QVR
 		delete m_blitPass;
 		m_blitPass = nullptr;
 
-		if (m_scene)
+		for (auto tex : m_textures)
 		{
-			delete m_scene; 
-			m_scene = nullptr;
+			delete tex;
 		}
 
+		for (auto mat : m_materials)
+		{
+			delete mat;
+		}
 
+		if (m_scene)
+		{
+			delete m_scene;
+			m_scene = nullptr;
+		}
 
 		QVR::Input::shutdown();
 	}

@@ -32,11 +32,6 @@ namespace QVR
 		std::vector<scene::Model*> m_models{ nullptr };
 		Camera* m_camera{ nullptr };
 
-		// just to test
-		scene::Texture* m_texture{ nullptr };
-		scene::Material* m_material{ nullptr };
-
-		SimpleShaderPass* m_simpleShaderPass{ nullptr };
 		DepthPrePass* m_depthPrePass{ nullptr };
 		GBufferPass* m_gBufferPass{ nullptr };
 		LightingPass* m_lightPass{ nullptr };
@@ -44,6 +39,11 @@ namespace QVR
 
 		const std::string MODEL_PATH = "models/viking_room.obj";
 		const std::string TEXTURE_PATH = "textures/viking_room.png";
+
+		// APP MANAGES MATERIALS AND TEXTURES
+
+		std::vector<scene::Texture*> m_textures;
+		std::vector<scene::Material*> m_materials;
 	};
 }
 

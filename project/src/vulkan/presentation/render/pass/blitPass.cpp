@@ -18,6 +18,11 @@ namespace QVR
 
 	}
 
+	void BlitPass::freeImages()
+	{
+		
+	}
+
 	void BlitPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 	{
 		if (imageIndex >= m_inputImages.size())
@@ -35,6 +40,7 @@ namespace QVR
 	void BlitPass::swapChainRecreation()
 	{
 		IPass::swapChainRecreation();
+		writeDescriptors();
 	}
 
 	void BlitPass::update(VkCommandBuffer commandBuffer, uint32_t imageIndex)
@@ -80,10 +86,21 @@ namespace QVR
 		{
 			VkDescriptorSet descriptorSet = m_vulkanContext.getDescriptorAllocator()->allocateDescriptorSet(descriptorSetLayout);
 			m_descriptorSets.push_back(descriptorSet);
+		}
 
-			descriptors::DescriptorWriter writer{descriptorSetLayout, m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getPhysicalDeviceManager()->getVulkanLimits()};
+		writeDescriptors();
+	}
+
+	void BlitPass::writeDescriptors()
+	{
+		auto& descriptorSetLayout = descriptors::blitSet::Blit(m_vulkanContext);
+		m_descriptorSetLayouts.push_back(&descriptorSetLayout);
+
+		for (size_t i = 0; i < m_inputImages.size(); ++i)
+		{
+			descriptors::DescriptorWriter writer{ descriptorSetLayout, m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getPhysicalDeviceManager()->getVulkanLimits() };
 			writer.writeImage(descriptors::blitSet::inputImage, *m_inputImages[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.update(descriptorSet, descriptorSetLayout.getDescription());
+			writer.update(m_descriptorSets.at(i), descriptorSetLayout.getDescription());
 		}
 	}
 }

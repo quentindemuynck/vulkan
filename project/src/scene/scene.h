@@ -11,7 +11,7 @@ namespace QVR
 		{
 		public:
 			Scene(std::vector<scene::Model*> models);
-			Scene(VulkanContext* context, const std::string& filePath);
+			Scene(VulkanContext* context, const std::string& filePath, std::vector<Material*>& materials, std::vector<Texture*>& textureVector );
 			Scene() = default; // Default constructor
 
 			~Scene();
@@ -40,7 +40,7 @@ namespace QVR
 
 		private:
 
-			void loadFromFile(VulkanContext* context, const std::string& filePath);
+			void loadFromFile(VulkanContext* context, const std::string& filePath, std::vector<Material*>& materials, std::vector<Texture*>& textureVector);
 
 			std::vector<scene::Model*> m_models;
 

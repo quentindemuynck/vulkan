@@ -17,6 +17,8 @@ namespace QVR
 		void draw(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
 		virtual void swapChainRecreation() override;
 		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
+		virtual void freeImages() override;
+
 
 	private:
 		void createPass() override;

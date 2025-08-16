@@ -4,61 +4,36 @@ namespace QVR
 {
 	namespace scene
 	{
+
+		Texture* Material::m_whiteAlbedo = nullptr;
+		Texture* Material::m_flatNormal = nullptr;
+		Texture* Material::m_midRough = nullptr;
+		Texture* Material::m_blackMetal = nullptr;
 		Material::Material(VulkanContext* context)
 			:m_context(context)
 		{
-			m_diffuseTexture = new Texture(m_context, 255, 255, 255, 255, TextureSemantic::Albedo);
-			m_normalTexture = new Texture(m_context, 127, 127, 255, 255, TextureSemantic::Normal);
-			m_roughnessTexture = new Texture(m_context, 127, 127, 127, 255, TextureSemantic::Roughness, ChannelPack::RGBAFrom(Channel::G, Channel::G, Channel::G ,Channel::A));
-			m_metallicTexture = new Texture(m_context, 0, 0, 0, 255, TextureSemantic::Metallic, ChannelPack::RGBAFrom(Channel::B, Channel::B, Channel::B, Channel::A));
+			InitDefaults(context);
+
+			m_diffuseTexture = m_whiteAlbedo;
+			m_normalTexture = m_flatNormal;
+			m_roughnessTexture = m_midRough;
+			m_metallicTexture = m_blackMetal;
 		}
 
 		Material::~Material()
 		{
-			if (m_diffuseTexture)
-			{
-				delete m_diffuseTexture;
-				m_diffuseTexture = nullptr;
-			}
 
-			if (m_normalTexture)
-			{
-				delete m_normalTexture;
-				m_normalTexture = nullptr;
-			}
-
-
-			if (m_roughnessTexture)
-			{
-				delete m_roughnessTexture;
-				m_roughnessTexture = nullptr;
-			}
-
-			if (m_metallicTexture)
-			{
-				delete m_metallicTexture;
-				m_metallicTexture = nullptr;
-			}
 		}
 
 		void Material::setDiffuseTexture(Texture* texture)
 		{
 			if (!texture) return; 
-
-			if (m_diffuseTexture) {
-				delete m_diffuseTexture;
-				m_diffuseTexture = nullptr;
-			}
 			m_diffuseTexture = texture;
 		}
 
 		void Material::setNormalTexture(Texture* texture)
 		{
 			if (!texture) return;
-			if (m_normalTexture) {
-				delete m_normalTexture;
-				m_normalTexture = nullptr;
-			}
 			m_normalTexture = texture;
 		}
 
@@ -66,20 +41,12 @@ namespace QVR
 		void Material::setRoughnessTexture(Texture* texture)
 		{
 			if (!texture) return;
-			if (m_roughnessTexture) {
-				delete m_roughnessTexture;
-				m_roughnessTexture = nullptr;
-			}
 			m_roughnessTexture = texture;
 		}
 
 		void Material::setMetallicTexture(Texture* texture)
 		{
 			if (!texture) return;
-			if (m_metallicTexture) {
-				delete m_metallicTexture;
-				m_metallicTexture = nullptr;
-			}
 			m_metallicTexture = texture;
 		}
 
@@ -109,6 +76,37 @@ namespace QVR
 				m_metallicTexture->getSampler()->getSampler());
 
 			writer.update(m_materialSet, layout.getDescription());
+		}
+
+		void Material::DestroyDefaults()
+		{
+			auto zap = [](Texture*& t) {
+				if (!t) return;
+				if (t->getImage()) t->getImage()->destroyImageAndAllocNow();
+				delete t;
+				t = nullptr;
+				};
+			zap(m_whiteAlbedo);
+			zap(m_flatNormal);
+			zap(m_midRough);
+			zap(m_blackMetal);
+		}
+
+		void Material::InitDefaults(VulkanContext* ctx)
+		{
+			if (!m_whiteAlbedo) {
+				m_whiteAlbedo = new Texture(ctx, 255, 255, 255, 255, TextureSemantic::Albedo);
+				m_flatNormal = new Texture(ctx, 127, 127, 255, 255, TextureSemantic::Normal);
+				m_midRough = new Texture(ctx, 127, 127, 127, 255, TextureSemantic::Roughness,
+					ChannelPack::RGBAFrom(Channel::G, Channel::G, Channel::G, Channel::A));
+				m_blackMetal = new Texture(ctx, 0, 0, 0, 255, TextureSemantic::Metallic,
+					ChannelPack::RGBAFrom(Channel::B, Channel::B, Channel::B, Channel::A));
+			}
+		}
+
+		bool Material::IsDefault(Texture* t)
+		{
+			return t == m_whiteAlbedo || t == m_flatNormal || t == m_midRough || t == m_blackMetal;
 		}
 	}
 }

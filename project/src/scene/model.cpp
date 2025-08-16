@@ -74,9 +74,6 @@ namespace QVR
 
         Model::~Model()
         {
-			delete m_material; // Clean up material if it was created
-			m_material = nullptr; // Set material to nullptr to avoid dangling pointer
-
 			if (m_vertexBuffer) 
 			{
 				delete m_vertexBuffer;

@@ -157,13 +157,14 @@ namespace QVR
 				VkComponentMapping swizzle = {
 					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
 					VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY });
-			void destroy();
+
+			void destroyImageAndAllocNow();
+
 
 		private:
 
-
+			static int m_count;
 			void createImageAndAlloc(VkFormat formatOverride, VkComponentMapping swizzle);
-			void destroyImageAndAllocNow();
 
 			VkImage m_image{ VK_NULL_HANDLE };
 			VkImageView m_imageView{ VK_NULL_HANDLE };

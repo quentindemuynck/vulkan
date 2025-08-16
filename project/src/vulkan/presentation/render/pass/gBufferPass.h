@@ -25,6 +25,7 @@ namespace QVR
 		const std::vector<helper::Image*>& getMetallicOutputs() const { return m_metallicOutputs; }
 
 		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) override;
+		virtual void freeImages() override;
 
 
 	private:

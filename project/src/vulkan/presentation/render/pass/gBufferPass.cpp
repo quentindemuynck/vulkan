@@ -1,5 +1,7 @@
 #include "gBufferPass.h"
 
+#include <unordered_set>
+
 namespace QVR
 {
 	GBufferPass::GBufferPass(VulkanContext& context, scene::Scene* scene, Camera* camera, helper::Image* depth)
@@ -11,6 +13,30 @@ namespace QVR
 
 	GBufferPass::~GBufferPass()
 	{
+		for (auto img : m_albedoOutputs)
+		{
+
+			delete img;
+		}
+
+		for (auto img : m_metallicOutputs)
+		{
+
+			delete img;
+		}
+
+		for (auto img : m_roughnessOutputs)
+		{
+
+			delete img;
+		}
+
+		for (auto img : m_normalOutputs)
+		{
+
+			delete img;
+		}
+
 	}
 
 	void GBufferPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
@@ -66,6 +92,33 @@ namespace QVR
 		IPass::update(commandBuffer, imageIndex);
 	}
 
+	void GBufferPass::freeImages()
+	{
+		for (auto img : m_albedoOutputs)
+		{
+			img->destroyImageAndAllocNow();
+
+		}
+
+		for (auto img : m_metallicOutputs)
+		{
+			img->destroyImageAndAllocNow();
+
+		}
+
+		for (auto img : m_roughnessOutputs)
+		{
+			img->destroyImageAndAllocNow();
+
+		}
+
+		for (auto img : m_normalOutputs)
+		{
+			img->destroyImageAndAllocNow();
+
+		}
+	}
+
 	void GBufferPass::createPass()
 	{
 		createImages();
@@ -104,6 +157,18 @@ namespace QVR
 
 		auto& materialLayout = descriptors::materialSet::Material(m_vulkanContext);
 		m_descriptorSetLayouts.push_back(&materialLayout);
+
+		std::unordered_set<scene::Material*> uniqueMaterials;
+		for (auto* mdl : m_scene->getModels())
+		{
+			if (!mdl) continue;
+			auto* mat = mdl->getMaterial();
+
+			if (mat && uniqueMaterials.insert(mat).second)
+			{
+				mat->buildDescriptorSet(*m_descriptorSetLayouts[1]);
+			}
+		}
 	}
 
 	void GBufferPass::createImages()
