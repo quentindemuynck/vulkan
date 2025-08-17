@@ -57,7 +57,7 @@ namespace QVR
 		VkDescriptorSet m_convertDescriptors;
 
 		// Output properties
-		uint32_t m_faceSize{ 512 };
+		uint32_t m_faceSize{ 1024 };
 		VkFormat m_cubeFormat{ VK_FORMAT_R16G16B16A16_SFLOAT };
 	};
 }

@@ -13,6 +13,9 @@ namespace QVR
 
 		delete m_depth;
 		m_depth = nullptr;
+
+		delete m_pipeline;
+		m_pipeline = nullptr;
 	}
 
 	void DepthPrePass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)

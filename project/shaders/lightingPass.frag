@@ -40,6 +40,8 @@ layout(std140, set=0, binding= 7 ) uniform LightCounts {
 
 layout(std430, set=0, binding=8) readonly buffer directionBuffer { DirectionalLightGPU dir[]; };
 layout(std430, set=0, binding=9) readonly buffer pointBuffer     { PointLightGPU       point[]; };
+layout(set = 0, binding = 10) uniform samplerCube uEnvironment;
+
 
 // IO
 layout(location = 0) in vec2 vUV;
@@ -79,8 +81,42 @@ float V_SmithGGX(float NoV, float NoL, float alpha)
     return gv * gl;
 }
 
+vec3 worldDirFromUV(vec2 uv)
+{
+    vec4 clip = vec4(uv * 2.0 - 1.0, 1.0, 1.0);            
+    vec4 wpos = uInvViewProj.invViewProjection * clip;     
+    vec3 farPosWS = wpos.xyz / wpos.w;
+    return normalize(farPosWS - uCamera.cameraPosition);   
+}
+
+// Remap a world-space dir from Z-up world to Y-up cubemap space.
+vec3 worldToCube(vec3 dWS)
+{
+    return  normalize(vec3(-dWS.y, -dWS.x, -dWS.z));
+}
+
+
+vec3 worldDirFromNDC(vec2 ndcXY, float depth)
+{
+    // clip-space position (z = depth; for standard non-linear depth this works
+    // because invViewProj will unproject correctly from clip)
+    vec4 clip = vec4(ndcXY, depth, 1.0);
+    vec4 world = uInvViewProj.invViewProjection * clip;
+    world.xyz /= world.w;
+    return normalize(world.xyz - uCamera.cameraPosition);
+}
+
+
+vec3 worldToEnvDir(vec3 dWS)
+{
+    return normalize(vec3(dWS.x,  dWS.y , -dWS.z));
+}
+
+
 void main()
 {
+    
+
     // Fetch G-buffer values
     vec3  albedo     = texture(albedoInput,    vUV).rgb;
     vec3  encNormal  = texture(normalInput,    vUV).rgb;
@@ -103,6 +139,20 @@ void main()
     vec3 baseReflectivity = mix(vec3(0.04), albedo, metallic);
 
     vec3 totalLighting = vec3(0.0);
+
+
+     //env
+    if (depth01 >= 0.9999) 
+    {          
+    vec2 ndc = vUV * 2.0 - 1.0;
+    vec3 dir = worldDirFromNDC(ndc, 1.0);
+
+    dir = worldToEnvDir(dir);
+
+    vec3 sky = texture(uEnvironment, dir).rgb;
+    outHdr = vec4(sky, 1.0);
+    return;
+    }
 
     // Directional Lights
     for (uint i = 0u; i < uLightCount.dirCount; ++i)

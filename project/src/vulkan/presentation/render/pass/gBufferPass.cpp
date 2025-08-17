@@ -8,6 +8,8 @@ namespace QVR
 		: m_vulkanContext(context), m_scene(scene), m_camera(camera)
 	{
 		m_depth = depth;
+
+	
 		createPass();
 	}
 
@@ -37,6 +39,8 @@ namespace QVR
 			delete img;
 		}
 
+		delete m_pipeline;
+		m_pipeline = nullptr;
 	}
 
 	void GBufferPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)

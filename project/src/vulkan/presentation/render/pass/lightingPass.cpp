@@ -4,8 +4,9 @@ namespace QVR
 {
 	LightingPass::LightingPass(VulkanContext& context, std::vector<helper::Image*> albedoInputs,
 		std::vector<helper::Image*> normalInputs, std::vector<helper::Image*> roughnessInputs,
-		std::vector<helper::Image*> metallicInputs, scene::Scene* scene, Camera* camera, helper::Image* depthInput)
+		std::vector<helper::Image*> metallicInputs, scene::Scene* scene, Camera* camera, helper::Image* depthInput, helper::Image* environment)
 		:m_vulkanContext(context), m_albedoInputs(albedoInputs), m_normalInputs(normalInputs), m_roughnessInputs(roughnessInputs), m_metallicInputs(metallicInputs), m_scene(scene), m_camera(camera), m_depthInput(depthInput)
+	,m_environment(environment)
 	{
 		createPass();
 	}
@@ -14,11 +15,16 @@ namespace QVR
 	{
 		delete m_sampler;
 		m_sampler = nullptr;
+		delete m_envSampler;
+		m_envSampler = nullptr;
 
 		for (auto img : m_hdrLightingOutputs)
 		{
 			delete img;
 		}
+
+		delete m_pipeline;
+		m_pipeline = nullptr;
 	}
 
 	void LightingPass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
@@ -83,6 +89,7 @@ namespace QVR
 			writer.writeBuffer(descriptors::lightSet::lightCount, *m_scene->getlightCountBuffer(), 0, m_scene->getlightCountBuffer()->getSize());
 			writer.writeBuffer(descriptors::lightSet::directionalLights, *m_scene->getDirectionalLightBuffer(), 0, m_scene->getDirectionalLightBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+			writer.writeImage(descriptors::lightSet::environmentMap, *m_environment, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 			writer.update(m_lightDescriptors[i], lightLayout.getDescription());
 		}
@@ -144,6 +151,7 @@ namespace QVR
 	{
 
 		m_sampler = new helper::Sampler(&m_vulkanContext);
+		m_envSampler = new helper::Sampler(&m_vulkanContext, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
 
 		std::vector<ImageInput> hdrLightingInputs;
 		m_colorImages.clear();
@@ -176,11 +184,13 @@ namespace QVR
 			for (auto& buffer : m_invViewProjBuffer)
 			{
 				buffer->destroy();
+				delete buffer;
 			}
 			m_invViewProjBuffer.clear();
 			for (auto& buffer : m_cameraPosition)
 			{
 				buffer->destroy();
+				delete buffer;
 
 			}
 			m_cameraPosition.clear();

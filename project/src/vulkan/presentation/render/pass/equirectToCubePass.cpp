@@ -18,6 +18,9 @@ namespace QVR
 
 		delete m_sampler;
 		m_sampler = nullptr;
+
+		delete m_pipeline;
+		m_pipeline = nullptr;
 	}
 
 	void EquirectToCubePass::draw(VkCommandBuffer commandBuffer, uint32_t imageIndex)
@@ -51,7 +54,11 @@ namespace QVR
 		vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
 			m_pipeline->getPipelineLayout(), 0, 1, &set, 0, nullptr);
 
-		struct Push { int face; } pc{ int(face) };
+		struct Push
+		{
+			int face;
+			int faceSize;
+		} pc{ int(face), int(m_faceSize)};
 		vkCmdPushConstants(cmd, m_pipeline->getPipelineLayout(),
 			VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push), &pc);
 
@@ -112,7 +119,7 @@ namespace QVR
 		VkPushConstantRange range{};
 		range.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 		range.offset = 0;
-		range.size = sizeof(int); 
+		range.size = sizeof(int) * 2; 
 		specs.pushConstantRanges = { range };
 
 		m_pipeline = new Pipeline(

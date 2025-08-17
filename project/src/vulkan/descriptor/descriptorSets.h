@@ -36,6 +36,7 @@ namespace QVR
 			constexpr uint32_t lightCount = 7;
 			constexpr uint32_t directionalLights = 8;
 			constexpr uint32_t pointLights = 9;
+			constexpr uint32_t environmentMap = 10;
 
 
 			DescriptorSetLayout& Light(VulkanContext& context);

@@ -59,12 +59,13 @@ namespace QVR
 
 		m_scene->fillGpuLightBuffer(m_vulkanContext); 
 
-		m_equirectToCubePass = new EquirectToCubePass(*m_vulkanContext, skybox->getImage(), 512);
+		m_equirectToCubePass = new EquirectToCubePass(*m_vulkanContext, skybox->getImage(), 1024);
 		m_depthPrePass = new DepthPrePass(*m_vulkanContext, m_scene, m_camera);
 
 		m_gBufferPass = new GBufferPass(*m_vulkanContext, m_scene, m_camera, m_depthPrePass->getDepthImage());
 
-		m_lightPass = new LightingPass(*m_vulkanContext,m_gBufferPass->getAlbedoOutputs(), m_gBufferPass->getNormalOutputs(), m_gBufferPass->getRoughnessOutputs(), m_gBufferPass->getMetallicOutputs(), m_scene, m_camera, m_depthPrePass->getDepthImage());
+		m_lightPass = new LightingPass(*m_vulkanContext,m_gBufferPass->getAlbedoOutputs(), m_gBufferPass->getNormalOutputs(), 
+			m_gBufferPass->getRoughnessOutputs(), m_gBufferPass->getMetallicOutputs(), m_scene, m_camera, m_depthPrePass->getDepthImage(), m_equirectToCubePass->getCubeImage());
 
 		m_blitPass = new BlitPass(*m_vulkanContext, m_lightPass->getHdrLightingOutputs());
 

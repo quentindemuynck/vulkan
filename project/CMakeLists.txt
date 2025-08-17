@@ -13,7 +13,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(FetchContent)
 
 # ─── Download & extract textures/models as a ZIP ───────────────────────
-
 set(ASSETS_URL      "https://github.com/QuentinDemuynck-DAE/VulkanProjectFiles/archive/refs/heads/main.zip")
 set(ASSETS_ZIP      "${CMAKE_BINARY_DIR}/VulkanAssets.zip")
 set(ASSETS_DIR      "${CMAKE_BINARY_DIR}/VulkanAssets")
@@ -21,16 +20,9 @@ set(ASSETS_ROOTDir  "${ASSETS_DIR}/VulkanProjectFiles-main")
 
 if (NOT EXISTS "${ASSETS_ROOTDir}")
   message(STATUS "Downloading Vulkan assets from ${ASSETS_URL}")
-  file(DOWNLOAD
-    "${ASSETS_URL}"
-    "${ASSETS_ZIP}"
-    SHOW_PROGRESS
-  )
+  file(DOWNLOAD "${ASSETS_URL}" "${ASSETS_ZIP}" SHOW_PROGRESS)
   message(STATUS "Extracting Vulkan assets to ${ASSETS_DIR}")
-  file(ARCHIVE_EXTRACT
-    INPUT   "${ASSETS_ZIP}"
-    DESTINATION "${ASSETS_DIR}"
-  )
+  file(ARCHIVE_EXTRACT INPUT "${ASSETS_ZIP}" DESTINATION "${ASSETS_DIR}")
 endif()
 
 # ─── GLM ───────────────────────────────────────────────────────────────────
@@ -61,10 +53,9 @@ FetchContent_MakeAvailable(vma)
 FetchContent_Declare(
   assimp
   GIT_REPOSITORY https://github.com/assimp/assimp.git
-  GIT_TAG        v5.2.5           # or any recent stable tag that supports glTF
+  GIT_TAG        v5.2.5
 )
 FetchContent_MakeAvailable(assimp)
-
 
 # ─── executable & sources ──────────────────────────────────────────────
 set(SOURCES
@@ -134,21 +125,17 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     src/vulkan/syncObjects
     src/vulkan/descriptor
     src/scene
-
-
-
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )
 
 
-# link GLFW so its include dirs (GLFW/glfw3.h) are added
+# ─── link deps ──────────────────────────────────────────────────────────────
 target_link_libraries(${PROJECT_NAME} PRIVATE glfw)
-
 target_include_directories(${PROJECT_NAME} PUBLIC ${assimp_SOURCE_DIR}/include)
 target_link_libraries(${PROJECT_NAME} PRIVATE assimp)
 
-# ─── Find & link Vulkan SDK ────────────────────────────────────────────────
+# ─── Vulkan ─────────────────────────────────────────────────────────────────
 find_package(Vulkan REQUIRED)
 if (Vulkan_FOUND)
     target_include_directories(${PROJECT_NAME} PUBLIC ${Vulkan_INCLUDE_DIRS})
@@ -164,87 +151,55 @@ if (NOT EXISTS ${GLSLC})
     message(FATAL_ERROR "glslc not found at ${GLSLC}")
 endif()
 
-# ─── Shader directories ─────────────────────────────────────────────────────
+# ─── Shaders ────────────────────────────────────────────────────────────────
 set(SHADER_DIR        "${CMAKE_SOURCE_DIR}/project/shaders")
 set(SPIRV_OUTPUT_DIR  "${CMAKE_BINARY_DIR}/shaders")
 file(MAKE_DIRECTORY "${SPIRV_OUTPUT_DIR}")
 
-# ─── Collect all .vert and .frag files under ${SHADER_DIR} ────────────────
 file(GLOB_RECURSE ALL_SHADER_SOURCES
      RELATIVE "${SHADER_DIR}"
      "${SHADER_DIR}/*.vert"
      "${SHADER_DIR}/*.frag"
 )
 
-# ─── For each shader source, generate a .spv target in ${SPIRV_OUTPUT_DIR} ─
 set(SPIRV_TARGETS "")
 foreach(SHADER_SRC IN LISTS ALL_SHADER_SOURCES)
-    # SHADER_SRC is e.g. "depthPrepass.vert" or "lighting.frag"
-    get_filename_component(SHADER_NAME "${SHADER_SRC}" NAME)        # e.g. "depthPrepass.vert"
-    get_filename_component(BASE_NAME "${SHADER_NAME}" NAME_WE)      # e.g. "depthPrepass"
-    get_filename_component(EXT      "${SHADER_NAME}" EXT)            # e.g. ".vert"
-    string(REPLACE "." "" EXT_CLEAN "${EXT}")                        # e.g. "vert" or "frag"
+    get_filename_component(SHADER_NAME "${SHADER_SRC}" NAME)
+    get_filename_component(BASE_NAME "${SHADER_NAME}" NAME_WE)
+    get_filename_component(EXT      "${SHADER_NAME}" EXT)
+    string(REPLACE "." "" EXT_CLEAN "${EXT}")
 
     set(OUT_FILE "${SPIRV_OUTPUT_DIR}/${BASE_NAME}.${EXT_CLEAN}.spv")
     list(APPEND SPIRV_TARGETS "${OUT_FILE}")
 
     add_custom_command(
         OUTPUT "${OUT_FILE}"
-        COMMAND "${GLSLC}"
-                "${SHADER_DIR}/${SHADER_SRC}"
-                -o "${OUT_FILE}"
+        COMMAND "${GLSLC}" "${SHADER_DIR}/${SHADER_SRC}" -o "${OUT_FILE}"
         DEPENDS "${SHADER_DIR}/${SHADER_SRC}"
         COMMENT "Compiling ${SHADER_SRC} to ${BASE_NAME}.${EXT_CLEAN}.spv"
         VERBATIM
     )
 endforeach()
 
-# ─── Glue them into a single “Shaders” target ───────────────────────────────
-add_custom_target(Shaders ALL
-    DEPENDS ${SPIRV_TARGETS}
-)
-
-# Make sure your main executable target depends on “Shaders” so these run first
+add_custom_target(Shaders ALL DEPENDS ${SPIRV_TARGETS})
 add_dependencies(${PROJECT_NAME} Shaders)
 
-# ─── Post-build: copy shaders, textures & models ────────────────────────────
+# ─── Post-build: copy assets ────────────────────────────────────────────────
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    # 1) Copy entire SPIR-V folder
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${SPIRV_OUTPUT_DIR}"
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${SPIRV_OUTPUT_DIR}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders"
 
-    # 2) Copy textures
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${ASSETS_ROOTDir}/textures"
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${ASSETS_ROOTDir}/textures" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/textures"
 
-    # 3) Copy models
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/models"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${ASSETS_ROOTDir}/models"
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/models"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/models"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${ASSETS_ROOTDir}/models" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/models"
 
-              # 3) Copy scenes
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/scenes"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${ASSETS_ROOTDir}/scenes"
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/scenes"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/scenes"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${ASSETS_ROOTDir}/scenes" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/scenes"
 
-                          # 3) Copy scenes
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/hdrImages"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${ASSETS_ROOTDir}/hdrImages"
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/hdrImages"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/hdrImages"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${ASSETS_ROOTDir}/hdrImages" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/hdrImages"
 
-    COMMENT "Copying SPIR-V, textures & models to output directory"
+    COMMENT "Copying SPIR-V, textures, models & scenes to output directory"
 )
-
-

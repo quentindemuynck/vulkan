@@ -11,7 +11,7 @@ namespace QVR
 		class Sampler final
 		{
 		public:
-			Sampler(VulkanContext* context);
+			Sampler(VulkanContext* context, VkSamplerAddressMode adressMode = VK_SAMPLER_ADDRESS_MODE_REPEAT);
 			~Sampler() = default;
 			Sampler(const Sampler&) = delete;
 			Sampler(Sampler&&) = delete;

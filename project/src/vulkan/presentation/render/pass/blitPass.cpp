@@ -16,6 +16,9 @@ namespace QVR
 		delete m_sampler;
 		m_sampler = nullptr;
 
+		delete m_pipeline;
+		m_pipeline = nullptr;
+
 	}
 
 	void BlitPass::freeImages()

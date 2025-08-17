@@ -142,6 +142,12 @@ namespace QVR
 							 VK_SHADER_STAGE_FRAGMENT_BIT
 						});
 
+					d.bindings.push_back({
+						descriptors::lightSet::environmentMap,
+						descriptors::BindingType::CombinedImageSampler, 1,
+						VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
 					g_lighting = new descriptors::DescriptorSetLayout(
 						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
 					});

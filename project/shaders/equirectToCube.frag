@@ -1,42 +1,57 @@
 #version 450
 #extension GL_KHR_vulkan_glsl : enable
 
-layout(set = 0, binding = 0) uniform sampler2D uEquirect;
-layout(location = 0) in  vec2 vUV;
-layout(location = 0) out vec4 outColor;
+layout(location = 0) out vec4 fragColor;
 
-layout(push_constant) uniform PC { int face; } pc;
+layout(set=0, binding=0) uniform sampler2D uEquirect;
 
-// Face order is 0:+X, 1:-X, 2:+Y, 3:-Y, 4:+Z, 5:-Z.
-vec3 faceDir(int f, vec2 uv01)
-{
-    float u = 2.0 * uv01.x - 1.0;
-    float v = 2.0 * uv01.y - 1.0;
+layout(push_constant) uniform Push {
+    int  face;        // 0..5 in Vulkan order: +X,-X,+Y,-Y,+Z,-Z
+    int  faceSize;    // resolution of the cubemap face (e.g., 512)
+} pc;
 
-    
-    if (f == 0) return normalize(vec3( 1.0,  v, -u)); // +X
-    if (f == 1) return normalize(vec3(-1.0,  v,  u)); // -X
-    if (f == 2) return normalize(vec3(  u,  1.0, -v)); // +Y
-    if (f == 3) return normalize(vec3(  u, -1.0,  v)); // -Y
-    if (f == 4) return normalize(vec3(  u,  v,  1.0)); // +Z
-                return normalize(vec3(-u,  v, -1.0)); // -Z
+const float PI = 3.14159265359;
+
+vec3 faceUVToDir(int face, vec2 uv) {
+    // uv in [-1,1], +u = right, +v = up
+    float u = uv.x;
+    float v = uv.y;
+
+    if (face == 0) return normalize(vec3( 1.0,  v, -u)); // +X
+    if (face == 1) return normalize(vec3(-1.0,  v,  u)); // -X
+    if (face == 2) return normalize(vec3( u,  1.0, -v)); // +Y
+    if (face == 3) return normalize(vec3( u, -1.0,  v)); // -Y
+    if (face == 4) return normalize(vec3( u,  v,  1.0)); // +Z
+    return           normalize(vec3(-u,  v, -1.0));      // -Z
 }
 
-vec2 dirToEquirect(vec3 d)
-{
-    float phi   = atan(d.z, d.x);                       
-    float theta = asin(clamp(d.y, -1.0, 1.0));         
-    float u = 0.5 + phi / (2.0 * 3.141592653589793);
-    float v = 0.5 - theta / 3.141592653589793;
-    return vec2(u, v);
+// rotate so a Y-up HDR becomes Z-up in your world
+vec3 yUp_to_zUp(vec3 d) {
+    return vec3(d.x, -d.z, d.y); // +90° about +X
 }
 
-void main()
-{
-    vec3 dir = faceDir(pc.face, vUV);
-    vec2 uv  = dirToEquirect(dir);
+vec3 sampleEquirect(vec3 dir) {
+    dir = normalize(dir);
+    float phi   = atan(dir.z, dir.x);                 // [-pi, pi]
+    float theta = acos(clamp(dir.y, -1.0, 1.0));      // [0, pi]
+    vec2 uv = vec2((phi + PI) / (2.0*PI), theta / PI);
+    return texture(uEquirect, uv).rgb;
+}
 
-    vec3 hdr = texture(uEquirect, uv).rgb;
+void main() {
+    // pixel coords
+    vec2 pix = gl_FragCoord.xy;
 
-    outColor = vec4(hdr, 1.0);
+    // to NDC [-1,1]. use faceSize from push constants
+    float s = float(pc.faceSize);
+    vec2 ndc = 2.0 * ((pix + 0.5) / vec2(s)) - 1.0;
+
+    // image V grows down; flip so +v is up
+    ndc.y = -ndc.y;
+
+    vec3 dir = faceUVToDir(pc.face, ndc);
+    dir = yUp_to_zUp(dir); // remove this if you prefer to rotate at sample time
+
+    vec3 col = sampleEquirect(dir);
+    fragColor = vec4(col, 1.0);
 }
