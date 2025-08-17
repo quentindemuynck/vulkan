@@ -5,12 +5,13 @@
 
 namespace
 {
-	std::once_flag g_onceMvp, g_onceMat, g_onceLighting, g_onceBlit;
+	std::once_flag g_onceMvp, g_onceMat, g_onceLighting, g_onceBlit, g_onceEquirectToCube;
 
 	QVR::descriptors::DescriptorSetLayout* g_blit = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_mvp = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_material = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_lighting = nullptr;
+	QVR::descriptors::DescriptorSetLayout* g_equirectToCube = nullptr;
 }
 
 namespace QVR
@@ -167,5 +168,26 @@ namespace QVR
 				return *g_blit;
 			}
 		}
+
+		namespace equirectToCubeSet
+		{
+			DescriptorSetLayout& EquirectToCubeSet(VulkanContext& context)
+			{
+				std::call_once(g_onceEquirectToCube, [&] {
+					descriptors::SetlayoutDescription d{};
+					d.setIndex = 4;
+					d.bindings.push_back({
+					  descriptors::equirectToCubeSet::imageToConvert,
+					  descriptors::BindingType::CombinedImageSampler, 1,
+					  VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
+					g_equirectToCube = new descriptors::DescriptorSetLayout(
+						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
+					});
+				return *g_equirectToCube;
+			}
+		}
+		
 	}
 }

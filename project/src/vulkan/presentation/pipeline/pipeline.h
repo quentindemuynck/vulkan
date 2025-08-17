@@ -22,6 +22,9 @@ namespace QVR
 		VkFormat stencilFormat = VK_FORMAT_UNDEFINED;       
 		uint32_t viewMask = 0;
 		bool culling = true;
+		bool vertexInputEnabled = true;
+
+		std::vector<VkPushConstantRange> pushConstantRanges{};
 	};
 
 	class Pipeline final

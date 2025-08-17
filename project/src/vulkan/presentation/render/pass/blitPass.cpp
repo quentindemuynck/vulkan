@@ -66,6 +66,7 @@ namespace QVR
 		specs.colorAttachmentFormats = { m_vulkanContext.getSwapChain()->getSwapChainImageFormat() };
 		specs.stencilFormat = VK_FORMAT_UNDEFINED;
 		specs.culling = false;
+		specs.vertexInputEnabled = false;
 
 		m_pipeline = new Pipeline(m_vulkanContext.getDeletionQueue(),
 			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),

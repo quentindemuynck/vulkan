@@ -50,6 +50,8 @@ namespace QVR
 
 		namespace equirectToCubeSet
 		{
+			constexpr uint32_t imageToConvert = 0;
+
 			DescriptorSetLayout& EquirectToCubeSet(VulkanContext& context);
 		}
 	}

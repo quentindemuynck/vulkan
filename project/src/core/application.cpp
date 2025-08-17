@@ -50,12 +50,16 @@ namespace QVR
 
 		dirLight.color = glm::vec3{ 1.0f, 0.95f, 0.9f };   
 		dirLight.intensity = 0.5f;                          
-		dirLight.direction = glm::normalize(glm::vec3{ -0.2f, -1.0f, -0.3f }); 
+		dirLight.direction = glm::normalize(glm::vec3{ -0.2f, -1.0f, -0.3f });
+
+		scene::Texture* skybox = new scene::Texture(m_vulkanContext, "hdrImages/lateAfternoon.hdr", scene::TextureSemantic::IBL, scene::ChannelPack::KeepRGBA());
+		m_textures.push_back(skybox);
 
 		m_scene->addDirectionalLight(dirLight);
 
 		m_scene->fillGpuLightBuffer(m_vulkanContext); 
 
+		m_equirectToCubePass = new EquirectToCubePass(*m_vulkanContext, skybox->getImage(), 512);
 		m_depthPrePass = new DepthPrePass(*m_vulkanContext, m_scene, m_camera);
 
 		m_gBufferPass = new GBufferPass(*m_vulkanContext, m_scene, m_camera, m_depthPrePass->getDepthImage());
@@ -64,6 +68,7 @@ namespace QVR
 
 		m_blitPass = new BlitPass(*m_vulkanContext, m_lightPass->getHdrLightingOutputs());
 
+		m_renderer->addPass(m_equirectToCubePass);
 		m_renderer->addPass(m_depthPrePass); 
 		m_renderer->addPass(m_gBufferPass);
 		m_renderer->addPass(m_lightPass); 
@@ -82,6 +87,7 @@ namespace QVR
 		m_gBufferPass->freeImages();
 		m_lightPass->freeImages();
 		m_blitPass->freeImages();
+		m_equirectToCubePass->freeImages();
 
 		for (auto tex : m_textures)
 		{
@@ -107,6 +113,9 @@ namespace QVR
 
 		delete m_gBufferPass;
 		m_gBufferPass = nullptr;
+
+		delete m_equirectToCubePass;
+		m_equirectToCubePass = nullptr;
 
 		delete m_lightPass;
 		m_lightPass = nullptr;

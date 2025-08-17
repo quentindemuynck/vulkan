@@ -14,6 +14,17 @@ namespace QVR
 	};
 	enum class DepthAccess { None, Write, ReadOnly };
 
+	struct RenderTargetPlan
+	{
+		helper::Image* image = nullptr;            // output image
+		uint32_t       layers = 1;                 
+		VkExtent2D     extent{ 0,0 };                
+		VkImageLayout  writeLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+		VkImageLayout  finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+		VkClearValue   clearValue{ {{0.f,0.f,0.f,1.f}} };
+		VkAttachmentLoadOp loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+	};
+
 
 	class IPass
 	{
@@ -47,6 +58,10 @@ namespace QVR
 		virtual void update(VkCommandBuffer commandBuffer, uint32_t imageIndex) {}
 
 		virtual void freeImages(){};
+
+		virtual bool hasOffscreenPlan() const { return false; }
+		virtual RenderTargetPlan offscreenTarget() const { return {}; }
+		virtual void record(VkCommandBuffer command, uint32_t layerIndex) {}
 
 	protected:
 		Pipeline* m_pipeline{ nullptr };

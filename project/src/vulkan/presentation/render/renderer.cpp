@@ -41,8 +41,9 @@ namespace QVR
 
 		for (auto& pass : m_passes)
 		{
+			if (!pass) continue;
 			
-			if (pass)
+			if (!pass->hasOffscreenPlan())
 			{
 				beginPass(pass);
 
@@ -52,7 +53,8 @@ namespace QVR
 			}
 			else
 			{
-				std::cerr << "Warning: Encountered a null pass in the renderer." << std::endl;
+				const auto plan = pass->offscreenTarget();
+				renderPlan(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), *pass, plan);
 			}
 		}
 
@@ -274,6 +276,55 @@ namespace QVR
 	void Renderer::endPass()
 	{
 		vkCmdEndRendering(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame));
+	}
+
+	void Renderer::renderPlan(VkCommandBuffer cmd, IPass& pass, const RenderTargetPlan& plan)
+	{
+		if (!plan.image || plan.extent.width == 0 || plan.extent.height == 0) return;
+
+		plan.image->cmdTransition(cmd, plan.writeLayout);
+
+		VkViewport vp{ 0, 0, float(plan.extent.width), float(plan.extent.height), 0.0f, 1.0f };
+		VkRect2D   sc{ {0,0}, plan.extent };
+		vkCmdSetViewport(cmd, 0, 1, &vp);
+		vkCmdSetScissor(cmd, 0, 1, &sc);
+
+		const bool isCube = plan.image->isCube();
+		for (uint32_t layer = 0; layer < plan.layers; ++layer)
+		{
+			VkImageView layerView = VK_NULL_HANDLE;
+			if (plan.layers == 1) {
+				layerView = plan.image->getImageView();
+			}
+			else if (isCube && plan.layers == 6) {
+				layerView = plan.image->getFaceImageView(layer);
+			}
+			else {
+				// if later support 2D arrays, add getArrayLayerView(layer).
+				layerView = plan.image->getImageView(); 
+			}
+
+			VkRenderingAttachmentInfo color{};
+			color.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+			color.imageView = layerView;
+			color.imageLayout = plan.writeLayout;
+			color.loadOp = plan.loadOp;
+			color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+			color.clearValue = plan.clearValue;
+
+			VkRenderingInfo ri{};
+			ri.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+			ri.renderArea = { {0,0}, plan.extent };
+			ri.layerCount = 1;
+			ri.colorAttachmentCount = 1;
+			ri.pColorAttachments = &color;
+
+			vkCmdBeginRendering(cmd, &ri);
+			pass.record(cmd, layer);               
+			vkCmdEndRendering(cmd);
+		}
+
+		plan.image->cmdTransition(cmd, plan.finalLayout);
 	}
 
 }

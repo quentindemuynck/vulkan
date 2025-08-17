@@ -11,7 +11,7 @@ namespace QVR
 		EquirectToCubePass(VulkanContext& context,
 			helper::Image* equirectInput,
 			uint32_t faceSize,
-			VkFormat cubeFormat = VK_FORMAT_R16G16B16A16_SFLOAT);
+			VkFormat cubeFormat = VK_FORMAT_R32G32B32A32_SFLOAT);
 
 		EquirectToCubePass(const EquirectToCubePass&) = delete;
 		EquirectToCubePass(EquirectToCubePass&&) = delete;
@@ -29,6 +29,10 @@ namespace QVR
 		helper::Image* getCubeImage() const { return m_cubeMap; }
 		virtual void freeImages() override;
 
+		bool hasOffscreenPlan() const override { return true; }
+		RenderTargetPlan offscreenTarget() const override;
+		void record(VkCommandBuffer cmd, uint32_t face) override;
+
 	private:
 		// Build all resources for the pass
 		void createPass() override;
@@ -37,7 +41,6 @@ namespace QVR
 		void writeDescriptors();
 		void createPipeline();
 
-	private:
 		VulkanContext& m_vulkanContext;
 
 		// Input
@@ -50,8 +53,8 @@ namespace QVR
 		helper::Sampler* m_sampler{ nullptr };
 
 		// Descriptor sets & layouts
-		std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts;
-		std::vector<VkDescriptorSet> m_convertDescriptors;
+		descriptors::DescriptorSetLayout* m_descriptorSetLayouts;
+		VkDescriptorSet m_convertDescriptors;
 
 		// Output properties
 		uint32_t m_faceSize{ 512 };

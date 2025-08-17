@@ -51,10 +51,8 @@ namespace QVR
         stbi_image_free(src);
 
         // float format (you can keep your pick logic)
-        fmt = (pack.channelCount==1)? VK_FORMAT_R16_SFLOAT :
-              (pack.channelCount==2)? VK_FORMAT_R16G16_SFLOAT :
-              (pack.channelCount==3)? VK_FORMAT_R16G16B16_SFLOAT :
-                                      VK_FORMAT_R16G16B16A16_SFLOAT;
+        ColorSpace cs = spaceFor(semantic);
+        fmt = pickFormat(pack.channelCount, cs);
     }
             else {
                 // --- LDR 8-bit load ---

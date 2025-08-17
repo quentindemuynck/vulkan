@@ -28,6 +28,8 @@ namespace QVR
 	
 		void beginPass(IPass* pass);
 		void endPass();
+		void renderPlan(VkCommandBuffer cmd, IPass& pass, const RenderTargetPlan& plan);
+
 
 		void createSharedBuffers();
 

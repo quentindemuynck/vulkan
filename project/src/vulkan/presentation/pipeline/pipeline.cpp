@@ -137,15 +137,29 @@ namespace QVR
 
 		// Vertex input state
 
-		auto bindingDescription = util::Vertex::getBindingDescription();
-		auto attributeDescriptions = util::Vertex::getAttributeDescriptions();
-
-		VkPipelineVertexInputStateCreateInfo vertexInputInfo{}; // Will refactor this later to be able to add some but for now I am leaving it like this
+		// Vertex input state
+		VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
 		vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-		vertexInputInfo.vertexBindingDescriptionCount = 1;
-		vertexInputInfo.pVertexBindingDescriptions = &bindingDescription; // Optional
-		vertexInputInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size());
-		vertexInputInfo.pVertexAttributeDescriptions = attributeDescriptions.data(); // Optional
+
+
+
+		if (specs.vertexInputEnabled) {
+			auto bindingDescription = util::Vertex::getBindingDescription();
+			auto attributeDescriptions = util::Vertex::getAttributeDescriptions();
+
+			vertexInputInfo.vertexBindingDescriptionCount = 1;
+			vertexInputInfo.pVertexBindingDescriptions = &bindingDescription;
+			vertexInputInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size());
+			vertexInputInfo.pVertexAttributeDescriptions = attributeDescriptions.data();
+		}
+		else {
+			// fullscreen triangle: no VBOs, no attributes
+			vertexInputInfo.vertexBindingDescriptionCount = 0;
+			vertexInputInfo.pVertexBindingDescriptions = nullptr;
+			vertexInputInfo.vertexAttributeDescriptionCount = 0;
+			vertexInputInfo.pVertexAttributeDescriptions = nullptr;
+		}
+
 
 		// Input assembly state
 		VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
@@ -259,8 +273,10 @@ namespace QVR
 		pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 		pipelineLayoutInfo.setLayoutCount = static_cast<uint32_t>(descriptorSetLayouts.size());
 		pipelineLayoutInfo.pSetLayouts = descriptorSetLayouts.data();
-		pipelineLayoutInfo.pushConstantRangeCount = 0; // Optional
-		pipelineLayoutInfo.pPushConstantRanges = nullptr; // Optional
+		pipelineLayoutInfo.pushConstantRangeCount =
+			static_cast<uint32_t>(specs.pushConstantRanges.size());
+		pipelineLayoutInfo.pPushConstantRanges =
+			specs.pushConstantRanges.empty() ? nullptr : specs.pushConstantRanges.data();
 
 		if (vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &m_pipelineLayout) != VK_SUCCESS) 
 		{
