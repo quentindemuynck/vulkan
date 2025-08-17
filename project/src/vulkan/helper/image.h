@@ -1,5 +1,6 @@
 #pragma once
 #include <vulkan/vulkan_core.h>
+#include <array>
 
 #include "buffer.h"
 #include "swapChain.h"
@@ -18,6 +19,7 @@ namespace QVR
 			TransferSourceImage,
 			TransferDestinationImage,
 			OneDimentional,
+			CubeMap
 		};
 		enum class ImageUsageFlags
 		{
@@ -46,13 +48,13 @@ namespace QVR
 			case ImageType::Color:
 			case ImageType::Depth:
 			case ImageType::SwapChainImage:
-				return VK_IMAGE_TYPE_2D;
-			case ImageType::OneDimentional:
-				return VK_IMAGE_TYPE_1D;
 			case ImageType::StorageImage:
 			case ImageType::TransferSourceImage:
 			case ImageType::TransferDestinationImage:
+			case ImageType::CubeMap:
 				return VK_IMAGE_TYPE_2D;
+			case ImageType::OneDimentional:
+				return VK_IMAGE_TYPE_1D;
 			default:
 				throw std::runtime_error("Unsupported image type");
 			}
@@ -69,6 +71,7 @@ namespace QVR
 			case ImageType::TransferDestinationImage:
 			case ImageType::Color:
 			case ImageType::SwapChainImage:
+			case ImageType::CubeMap:
 				return hdr ? VK_FORMAT_R32G32B32A32_SFLOAT : VK_FORMAT_R8G8B8A8_SRGB;
 			default:
 				throw std::runtime_error("Unsupported image type for format");
@@ -106,13 +109,13 @@ namespace QVR
 			{
 			case ImageType::Color:
 			case ImageType::SwapChainImage:
-				return VK_IMAGE_ASPECT_COLOR_BIT;
-			case ImageType::Depth:
-				return VK_IMAGE_ASPECT_DEPTH_BIT;
 			case ImageType::StorageImage:
 			case ImageType::TransferSourceImage:
 			case ImageType::TransferDestinationImage:
+			case ImageType::CubeMap:
 				return VK_IMAGE_ASPECT_COLOR_BIT;
+			case ImageType::Depth:
+				return VK_IMAGE_ASPECT_DEPTH_BIT;
 			default:
 				throw std::runtime_error("Unsupported image type for aspect flags");
 			}
@@ -137,10 +140,15 @@ namespace QVR
 			Image& operator=(Image&&) = delete;
 			VkImage getImage() const { return m_image; }
 			VkImageView getImageView() const { return m_imageView; }
+			VkImageView getFaceImageView(uint32_t face) const {
+				return (m_isCube && face < 6) ? m_faceViews[face] : VK_NULL_HANDLE;
+			}
 			VkFormat getFormat() const { return m_format; }
 			ImageType getType() const { return m_type; }
 			ImageUsageFlags getUsageFlags() const { return m_usageFlags; }
 			VkImageLayout getImageLayout() const { return m_imageLayout; }
+			uint32_t getArrayLayers() const { return m_arrayLayers; }
+			bool isCube() const { return m_isCube; }
 
 			void transitionImageLayout(VkImageLayout newLayout);
 
@@ -149,8 +157,21 @@ namespace QVR
 				VkImageLayout oldLayout, VkImageLayout newLayout,
 				VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage,
 				VkAccessFlags srcAccess, VkAccessFlags dstAccess);
+			// 
+			void cmdBarrierLayers(VkCommandBuffer cmd,
+				VkImageLayout oldLayout, VkImageLayout newLayout,
+				VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage,
+				VkAccessFlags srcAccess, VkAccessFlags dstAccess,
+				uint32_t baseArrayLayer, uint32_t layerCount);
+
 			void copyFromBuffer(Buffer* buffer);
+
+			// Cube helpers
+			void copyFromBufferFace(Buffer* buffer, uint32_t face, VkDeviceSize offset = 0);
+			void copyFromBufferAllFaces(Buffer* buffer, VkDeviceSize faceStride);
+
 			void createView();
+			void createFaceViews(); // only for cubes
 			void recreateView();
 			void recreate(glm::uvec2 newSize,
 				VkFormat formatOverride = VK_FORMAT_UNDEFINED,
@@ -168,6 +189,10 @@ namespace QVR
 
 			VkImage m_image{ VK_NULL_HANDLE };
 			VkImageView m_imageView{ VK_NULL_HANDLE };
+			std::array<VkImageView, 6> m_faceViews{
+				VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE,
+				VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE
+			};
 			VkFormat m_format{ VK_FORMAT_UNDEFINED };
 			ImageType m_type{ ImageType::Color };
 			ImageUsageFlags m_usageFlags{ ImageUsageFlags::ColorAttachment };
@@ -179,6 +204,9 @@ namespace QVR
 			VkImageLayout m_imageLayout{ VK_IMAGE_LAYOUT_UNDEFINED };
 			glm::vec2 m_size{ 0.0f, 0.0f };
 			bool m_hdr{ false };
+			uint32_t m_arrayLayers{1};
+			bool m_isCube{false};
+			bool m_isEquirect{ false };
 
 			//Usage
 			DeviceAllocator* m_allocator{ nullptr };

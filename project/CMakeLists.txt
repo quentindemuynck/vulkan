@@ -84,6 +84,7 @@ set(SOURCES
     src/vulkan/presentation/pipeline/renderPass.cpp 
     src/vulkan/presentation/render/pass/Ipass.h 
     src/vulkan/presentation/render/pass/simpleShaderPass.cpp
+    src/vulkan/presentation/render/pass/equirectToCubePass.cpp
     src/vulkan/presentation/render/renderer.cpp
     src/vulkan/commands/commandPool.cpp 
     src/vulkan/syncObjects/fence.cpp 
@@ -110,7 +111,7 @@ set(SOURCES
     src/vulkan/presentation/render/pass/gBufferPass.cpp 
     src/vulkan/presentation/render/pass/lightingPass.cpp 
     src/vulkan/presentation/render/pass/blitPass.cpp
-    src/scene/light.cpp)
+    src/scene/light.cpp )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -235,6 +236,13 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${ASSETS_ROOTDir}/scenes"
             "$<TARGET_FILE_DIR:${PROJECT_NAME}>/scenes"
+
+                          # 3) Copy scenes
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/hdrImages"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${ASSETS_ROOTDir}/hdrImages"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/hdrImages"
 
     COMMENT "Copying SPIR-V, textures & models to output directory"
 )

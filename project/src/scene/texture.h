@@ -8,7 +8,7 @@ namespace QVR
 	namespace scene
 	{
 		enum class Channel { R, G, B, A, ONE, ZERO };
-		enum class ColorSpace { UNORM, SRGB };
+		enum class ColorSpace { UNORM, SRGB, SFLOAT };
 
 		struct ChannelPack
 		{
@@ -40,37 +40,52 @@ namespace QVR
 			Roughness,   
 			Metallic,
 			Specular,
+			IBL,
 		};
 
 		static ColorSpace spaceFor(TextureSemantic s)
 		{
 			switch (s) {
 			case TextureSemantic::Normal: return ColorSpace::UNORM;
+			case TextureSemantic::IBL: return ColorSpace::SFLOAT;
 			default:                        return ColorSpace::SRGB; 
 			}
 		}
 
 		static VkFormat pickFormat(uint32_t channels, ColorSpace cs)
 		{
-			if (cs == ColorSpace::SRGB)
+			switch (cs)
 			{
+			case ColorSpace::SRGB:
 				switch (channels) {
-				case 1:  return VK_FORMAT_R8_SRGB;
-				case 2:  return VK_FORMAT_R8G8_SRGB;
+				case 1:  return VK_FORMAT_R8_SRGB;            
+				case 2:  return VK_FORMAT_R8G8_SRGB;          
 				case 3:  return VK_FORMAT_R8G8B8_SRGB;
 				case 4:  return VK_FORMAT_R8G8B8A8_SRGB;
-				default:  break;
+				default: return VK_FORMAT_R8G8B8A8_SRGB;
+				}
+
+			case ColorSpace::UNORM:
+				switch (channels) {
+				case 1:  return VK_FORMAT_R8_UNORM;
+				case 2:  return VK_FORMAT_R8G8_UNORM;
+				case 3:  return VK_FORMAT_R8G8B8_UNORM;
+				case 4:  return VK_FORMAT_R8G8B8A8_UNORM;
+				default: return VK_FORMAT_R8G8B8A8_UNORM;
+				}
+
+			case ColorSpace::SFLOAT:
+				switch (channels)
+				{
+				case 1:  return VK_FORMAT_R32_SFLOAT;
+				case 2:  return VK_FORMAT_R32G32_SFLOAT;
+				case 3:  return VK_FORMAT_R32G32B32_SFLOAT;     
+				case 4:  return VK_FORMAT_R32G32B32A32_SFLOAT;
+				default: return VK_FORMAT_R32G32B32A32_SFLOAT;
 				}
 			}
-
-			switch (channels)
-			{
-			case 1:  return VK_FORMAT_R8_UNORM;
-			case 2:  return VK_FORMAT_R8G8_UNORM;
-			case 3:  return VK_FORMAT_R8G8B8_UNORM;
-			case 4:  return VK_FORMAT_R8G8B8A8_UNORM;
-			default: return VK_FORMAT_R8G8B8A8_UNORM;
-			}
+			// Fallback
+			return VK_FORMAT_R8G8B8A8_UNORM;
 		}
 
 		class Texture final
@@ -93,6 +108,11 @@ namespace QVR
 			helper::Sampler* m_sampler;
 
 			VulkanContext* m_context{ nullptr }; // Vulkan context for resource management
+			bool m_isHDR;
+			float m_width;
+			float m_height;
+	
+			bool m_isEquirect;
 		};
 	}
 }

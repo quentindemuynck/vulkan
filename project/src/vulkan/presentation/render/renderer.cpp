@@ -64,7 +64,6 @@ namespace QVR
 	{
 		m_syncObjects->getInFlightFences().at(m_currentFrame)->wait();
 
-
 		VkResult result = vkAcquireNextImageKHR(
 			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
 			m_vulkanContext.getSwapChain()->getSwapChain(),
@@ -73,12 +72,15 @@ namespace QVR
 			VK_NULL_HANDLE,
 			&m_imageIndex);
 
-		if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
-		{
+		if (result == VK_ERROR_OUT_OF_DATE_KHR) {
 			m_vulkanContext.getSwapChain()->recreateSwapChain();
+			return false;
 		}
-		else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-		{
+		else if (result == VK_SUBOPTIMAL_KHR) {
+			m_vulkanContext.getSwapChain()->recreateSwapChain();
+			return false;
+		}
+		else if (result != VK_SUCCESS) {
 			throw std::runtime_error("failed to acquire swap chain image!");
 		}
 

@@ -34,15 +34,15 @@ namespace QVR
 		m_scene->addPointLight(light);
 
 		light.color = glm::vec3{ 0.2f ,0.3f ,0.8f };
-		light.intensity = 200.0f;
-		light.position = glm::vec3{ 8.0f, 0.2f, 0.0f };
-		light.range = 1.0f;
+		light.intensity = 250.0f;
+		light.position = glm::vec3{ 8.0f, 0.0f, 0.5f };
+		light.range = 6.0f;
 
 		m_scene->addPointLight(light);
 
 		light.color = glm::vec3{ 0.3f ,0.9f ,0.2f };
-		light.intensity = 200.0f;
-		light.position = glm::vec3{ -9.0f, 0.2f, 0.0f };
+		light.intensity = 50.0f;
+		light.position = glm::vec3{ -10.5, 0.2f, 0.3f };
 		light.range = 1.0f;
 
 		m_scene->addPointLight(light);

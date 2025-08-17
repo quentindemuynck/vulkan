@@ -34,7 +34,12 @@ namespace QVR
 		 if (appWindow)
 		 {
 			 appWindow->m_swapChain->setFrameBuffersResized(true);
-			 appWindow->m_camera->setAspectRatio(static_cast<float>(width) / static_cast<float>(height));
+
+			if (!(width == 0 || height == 0)) // otherwise / 0
+			{
+				appWindow->m_camera->setAspectRatio(static_cast<float>(width) / static_cast<float>(height)); 
+
+			}
 		 }
 		 else
 		 {

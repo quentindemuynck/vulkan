@@ -143,6 +143,9 @@ namespace QVR
 			VkComponentMapping swizzle)
 			: m_allocator(allocator), m_commandPool(commandPool), m_deletionQueue(deletionQueue), m_deviceManager(logicalDeviceManager), m_type(type), m_usageFlags(usage), m_size(size), m_hdr(hdr)
 		{
+			m_isCube = (m_type == ImageType::CubeMap);
+			m_arrayLayers = m_isCube ? 6u : 1u;
+
 			m_count++;
 			std::cout << "image created with count :  " << m_count  << std::endl;
 
@@ -153,7 +156,7 @@ namespace QVR
 			imageInfo.extent.height = static_cast<uint32_t>(size.y);
 			imageInfo.extent.depth = 1;
 			imageInfo.mipLevels = 1;
-			imageInfo.arrayLayers = 1;
+			imageInfo.arrayLayers = m_arrayLayers;
 
 			imageInfo.format = (formatOverride == VK_FORMAT_UNDEFINED)
 				? chooseFormat(type, hdr)
@@ -163,7 +166,7 @@ namespace QVR
 			imageInfo.usage = toVkUsage(usage);
 			imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 			imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
-			imageInfo.flags = 0;
+			imageInfo.flags = m_isCube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
 
 			VmaAllocationCreateInfo allocInfo{};
 			allocInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
@@ -198,7 +201,7 @@ namespace QVR
 			barrier.subresourceRange.baseMipLevel = 0;
 			barrier.subresourceRange.levelCount = 1;
 			barrier.subresourceRange.baseArrayLayer = 0;
-			barrier.subresourceRange.layerCount = 1;
+			barrier.subresourceRange.layerCount = m_arrayLayers;
 	
 			VkPipelineStageFlags srcStage, dstStage;
 			if (m_imageLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
@@ -245,12 +248,39 @@ namespace QVR
 			barrier.subresourceRange.baseMipLevel = 0;
 			barrier.subresourceRange.levelCount = 1;
 			barrier.subresourceRange.baseArrayLayer = 0;
-			barrier.subresourceRange.layerCount = 1;
+			barrier.subresourceRange.layerCount = m_arrayLayers;
 			barrier.srcAccessMask = srcAccess;
 			barrier.dstAccessMask = dstAccess;
 
 			vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 			m_imageLayout = newLayout;
+		}
+
+		void Image::cmdBarrierLayers(VkCommandBuffer cmd,
+			VkImageLayout oldLayout, VkImageLayout newLayout,
+			VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage,
+			VkAccessFlags srcAccess, VkAccessFlags dstAccess,
+			uint32_t baseArrayLayer, uint32_t layerCount)
+		{
+			if (oldLayout == newLayout) return;
+
+			VkImageMemoryBarrier barrier{};
+			barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+			barrier.oldLayout = oldLayout;
+			barrier.newLayout = newLayout;
+			barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			barrier.image = m_image;
+			barrier.subresourceRange.aspectMask = toVkAspectFlags(m_type);
+			barrier.subresourceRange.baseMipLevel = 0;
+			barrier.subresourceRange.levelCount = 1;
+			barrier.subresourceRange.baseArrayLayer = baseArrayLayer;
+			barrier.subresourceRange.layerCount = layerCount;
+			barrier.srcAccessMask = srcAccess;
+			barrier.dstAccessMask = dstAccess;
+
+			vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+			m_imageLayout = newLayout; // global layout tracking
 		}
 
 		void Image::copyFromBuffer(Buffer* buffer)
@@ -267,7 +297,7 @@ namespace QVR
 			region.imageSubresource.aspectMask = toVkAspectFlags(m_type);
 			region.imageSubresource.mipLevel = 0;
 			region.imageSubresource.baseArrayLayer = 0;
-			region.imageSubresource.layerCount = 1;
+			region.imageSubresource.layerCount = m_arrayLayers;
 			region.imageOffset = { 0, 0, 0 };
 			region.imageExtent.width = static_cast<uint32_t>(m_size.x);
 			region.imageExtent.height = static_cast<uint32_t>(m_size.y);
@@ -276,18 +306,68 @@ namespace QVR
 			m_commandPool->endSingleUse(cmd, m_deviceManager->getGraphicsQueue());
 		}
 
+		void Image::copyFromBufferFace(Buffer* buffer, uint32_t face, VkDeviceSize offset)
+		{
+			if (!m_isCube) throw std::runtime_error("copyFromBufferFace only valid for cube maps");
+			if (!buffer || buffer->getBuffer() == VK_NULL_HANDLE)
+				throw std::runtime_error("Buffer is not initialized.");
+			if (face >= 6) throw std::runtime_error("Cube face index out of range");
+
+			VkCommandBuffer cmd = m_commandPool->beginSingleUse();
+			VkBufferImageCopy r{};
+			r.bufferOffset = offset;
+			r.bufferRowLength = 0;
+			r.bufferImageHeight = 0;
+			r.imageSubresource.aspectMask = toVkAspectFlags(m_type);
+			r.imageSubresource.mipLevel = 0;
+			r.imageSubresource.baseArrayLayer = face;
+			r.imageSubresource.layerCount = 1;
+			r.imageOffset = { 0, 0, 0 };
+			r.imageExtent.width = static_cast<uint32_t>(m_size.x);
+			r.imageExtent.height = static_cast<uint32_t>(m_size.y);
+			r.imageExtent.depth = 1;
+			vkCmdCopyBufferToImage(cmd, buffer->getBuffer(), m_image, m_imageLayout, 1, &r);
+			m_commandPool->endSingleUse(cmd, m_deviceManager->getGraphicsQueue());
+		}
+
+		void Image::copyFromBufferAllFaces(Buffer* buffer, VkDeviceSize faceStride)
+		{
+			if (!m_isCube) throw std::runtime_error("copyFromBufferAllFaces only valid for cube maps");
+			if (!buffer || buffer->getBuffer() == VK_NULL_HANDLE)
+				throw std::runtime_error("Buffer is not initialized.");
+
+			VkCommandBuffer cmd = m_commandPool->beginSingleUse();
+			VkBufferImageCopy regions[6]{};
+			for (uint32_t i = 0; i < 6; ++i) {
+				auto& r = regions[i];
+				r.bufferOffset = faceStride * i;
+				r.bufferRowLength = 0;
+				r.bufferImageHeight = 0;
+				r.imageSubresource.aspectMask = toVkAspectFlags(m_type);
+				r.imageSubresource.mipLevel = 0;
+				r.imageSubresource.baseArrayLayer = i;
+				r.imageSubresource.layerCount = 1;
+				r.imageOffset = { 0, 0, 0 };
+				r.imageExtent.width = static_cast<uint32_t>(m_size.x);
+				r.imageExtent.height = static_cast<uint32_t>(m_size.y);
+				r.imageExtent.depth = 1;
+			}
+			vkCmdCopyBufferToImage(cmd, buffer->getBuffer(), m_image, m_imageLayout, 6, regions);
+			m_commandPool->endSingleUse(cmd, m_deviceManager->getGraphicsQueue());
+		}
+
 		void Image::createView()
 		{
 			VkImageViewCreateInfo viewInfo{};
 			viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 			viewInfo.image = m_image;
-			viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+			viewInfo.viewType = m_isCube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
 			viewInfo.format = m_format;
 			viewInfo.subresourceRange.aspectMask = toVkAspectFlags(m_type);
 			viewInfo.subresourceRange.baseMipLevel = 0;
 			viewInfo.subresourceRange.levelCount = 1;
 			viewInfo.subresourceRange.baseArrayLayer = 0;
-			viewInfo.subresourceRange.layerCount = 1;
+			viewInfo.subresourceRange.layerCount = m_arrayLayers;
 			viewInfo.components = m_swizzle;
 
 			if (vkCreateImageView(m_deviceManager->getLogicalDevice(), &viewInfo, nullptr, &m_imageView) != VK_SUCCESS) {
@@ -298,13 +378,42 @@ namespace QVR
 			auto imageView = m_imageView;
 		}
 
+		void Image::createFaceViews()
+		{
+			if (!m_isCube) return;
+			VkImageViewCreateInfo v{};
+			v.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+			v.image = m_image;
+			v.viewType = VK_IMAGE_VIEW_TYPE_2D;
+			v.format = m_format;
+			v.subresourceRange.aspectMask = toVkAspectFlags(m_type);
+			v.subresourceRange.baseMipLevel = 0;
+			v.subresourceRange.levelCount = 1;
+			v.subresourceRange.layerCount = 1;
+			v.components = m_swizzle;
+
+			for (uint32_t i = 0; i < 6; ++i) {
+				v.subresourceRange.baseArrayLayer = i;
+				if (vkCreateImageView(m_deviceManager->getLogicalDevice(), &v, nullptr, &m_faceViews[i]) != VK_SUCCESS) {
+					throw std::runtime_error("failed to create cube face image view!");
+				}
+			}
+		}
+
 		void Image::recreateView()
 		{
 			if (m_imageView != VK_NULL_HANDLE) {
 				vkDestroyImageView(m_deviceManager->getLogicalDevice(), m_imageView, nullptr);
 				m_imageView = VK_NULL_HANDLE;
 			}
+			for (auto& fv : m_faceViews) {
+				if (fv != VK_NULL_HANDLE) {
+					vkDestroyImageView(m_deviceManager->getLogicalDevice(), fv, nullptr);
+					fv = VK_NULL_HANDLE;
+				}
+			}
 			createView();
+			createFaceViews();
 		}
 
 		void Image::recreate(glm::uvec2 newSize, VkFormat formatOverride, VkComponentMapping swizzle)
@@ -318,6 +427,7 @@ namespace QVR
 
 			createImageAndAlloc(formatOverride, swizzle);
 			createView();
+			createFaceViews();
 
 			auto device = m_deviceManager->getLogicalDevice();
 			auto alloc = m_allocation;
@@ -335,14 +445,14 @@ namespace QVR
 			imageInfo.extent.height = static_cast<uint32_t>(m_size.y);
 			imageInfo.extent.depth = 1;
 			imageInfo.mipLevels = 1;
-			imageInfo.arrayLayers = 1;
+			imageInfo.arrayLayers = m_arrayLayers;
 			imageInfo.format = (formatOverride == VK_FORMAT_UNDEFINED) ? chooseFormat(m_type, m_hdr) : formatOverride;
 			imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
 			imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 			imageInfo.usage = toVkUsage(m_usageFlags);
 			imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 			imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
-			imageInfo.flags = 0;
+			imageInfo.flags = m_isCube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
 
 			VmaAllocationCreateInfo allocInfo{};
 			allocInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
@@ -367,6 +477,12 @@ namespace QVR
 			if (m_imageView != VK_NULL_HANDLE) {
 				vkDestroyImageView(device, m_imageView, nullptr);
 				m_imageView = VK_NULL_HANDLE;
+			}
+			for (auto& fv : m_faceViews) {
+				if (fv != VK_NULL_HANDLE) {
+					vkDestroyImageView(device, fv, nullptr);
+					fv = VK_NULL_HANDLE;
+				}
 			}
 			if (m_image != VK_NULL_HANDLE) {
 				vmaDestroyImage(allocator, m_image, m_allocation);

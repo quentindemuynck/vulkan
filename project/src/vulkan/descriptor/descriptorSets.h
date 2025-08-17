@@ -47,5 +47,10 @@ namespace QVR
 
 			DescriptorSetLayout& Blit(VulkanContext& context);
 		}
+
+		namespace equirectToCubeSet
+		{
+			DescriptorSetLayout& EquirectToCubeSet(VulkanContext& context);
+		}
 	}
 }
