@@ -41,6 +41,8 @@ layout(std140, set=0, binding= 7 ) uniform LightCounts {
 layout(std430, set=0, binding=8) readonly buffer directionBuffer { DirectionalLightGPU dir[]; };
 layout(std430, set=0, binding=9) readonly buffer pointBuffer     { PointLightGPU       point[]; };
 layout(set = 0, binding = 10) uniform samplerCube uEnvironment;
+layout(set = 0, binding = 11) uniform samplerCube uPrefilteredIrradiance;
+
 
 
 // IO
@@ -87,12 +89,6 @@ vec3 worldDirFromUV(vec2 uv)
     vec4 wpos = uInvViewProj.invViewProjection * clip;     
     vec3 farPosWS = wpos.xyz / wpos.w;
     return normalize(farPosWS - uCamera.cameraPosition);   
-}
-
-// Remap a world-space dir from Z-up world to Y-up cubemap space.
-vec3 worldToCube(vec3 dWS)
-{
-    return  normalize(vec3(-dWS.y, -dWS.x, -dWS.z));
 }
 
 
@@ -227,5 +223,23 @@ void main()
         }
     }
 
-    outHdr = vec4(totalLighting, 1.0);
+   vec3 N   = normal;
+   vec3 V   = viewDirection;
+   float NoV = max(dot(N, V), 0.0);
+   
+   vec3 envN = worldToEnvDir(N);
+   
+   vec3 diffuseIrradiance = texture(uPrefilteredIrradiance, envN).rgb;
+   
+   // Fresnel at view angle 
+   vec3 F  = fresnelSchlick(NoV, baseReflectivity);
+   vec3 kS = F;
+   vec3 kD = (vec3(1.0) - kS) * (1.0 - metallic);
+   
+   vec3 diffuseIBL  = diffuseIrradiance * albedo;
+   const float exposureCompensation = 1.0;
+
+   totalLighting += kD * diffuseIBL * exposureCompensation;
+
+   outHdr = vec4(totalLighting, 1.0);
 }

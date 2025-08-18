@@ -4,9 +4,11 @@ namespace QVR
 {
 	LightingPass::LightingPass(VulkanContext& context, std::vector<helper::Image*> albedoInputs,
 		std::vector<helper::Image*> normalInputs, std::vector<helper::Image*> roughnessInputs,
-		std::vector<helper::Image*> metallicInputs, scene::Scene* scene, Camera* camera, helper::Image* depthInput, helper::Image* environment)
-		:m_vulkanContext(context), m_albedoInputs(albedoInputs), m_normalInputs(normalInputs), m_roughnessInputs(roughnessInputs), m_metallicInputs(metallicInputs), m_scene(scene), m_camera(camera), m_depthInput(depthInput)
-	,m_environment(environment)
+		std::vector<helper::Image*> metallicInputs, scene::Scene* scene, Camera* camera, helper::Image* depthInput, helper::Image* environment, helper::Image* irradiance)
+		:m_vulkanContext(context), m_albedoInputs(albedoInputs), m_normalInputs(normalInputs),
+	m_roughnessInputs(roughnessInputs), m_metallicInputs(metallicInputs),
+	m_scene(scene), m_camera(camera), m_depthInput(depthInput)
+	,m_environment(environment), m_irradianceMap(irradiance)
 	{
 		createPass();
 	}
@@ -90,6 +92,8 @@ namespace QVR
 			writer.writeBuffer(descriptors::lightSet::directionalLights, *m_scene->getDirectionalLightBuffer(), 0, m_scene->getDirectionalLightBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 			writer.writeImage(descriptors::lightSet::environmentMap, *m_environment, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::irradianceMap, *m_irradianceMap, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
 
 			writer.update(m_lightDescriptors[i], lightLayout.getDescription());
 		}
