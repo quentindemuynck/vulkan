@@ -200,6 +200,14 @@ namespace QVR
 				return *g_equirectToCube;
 			}
 		}
-		
+
+		void DestroyGlobalDescriptorLayouts()
+		{
+			delete g_equirectToCube;  g_equirectToCube = nullptr;
+			delete g_blit;            g_blit = nullptr;
+			delete g_lighting;        g_lighting = nullptr;
+			delete g_material;        g_material = nullptr;
+			delete g_mvp;             g_mvp = nullptr;
+		}
 	}
 }

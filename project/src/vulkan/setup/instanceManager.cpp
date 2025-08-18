@@ -5,6 +5,17 @@
 #include <GLFW/glfw3.h>
 
 #include "debugMessenger.h"
+namespace {
+	inline void QuietImplicitLayers(bool onlyImplicit = true)
+	{
+#if defined(_WIN32)
+		if (onlyImplicit) { _putenv_s("VK_LOADER_LAYERS_DISABLE", "~implicit~"); }
+#else
+		if (onlyImplicit) { setenv("VK_LOADER_LAYERS_DISABLE", "~implicit~", 1); }
+
+#endif
+	}
+}
 
 namespace QVR
 {
@@ -45,6 +56,11 @@ namespace QVR
 
 	void InstanceManager::init()
 	{
+
+		if (m_enableValidation)
+		{
+			QuietImplicitLayers(true);
+		}
 		createInstance();
 		getAvailableExtensions();
 	}

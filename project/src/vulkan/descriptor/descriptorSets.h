@@ -56,5 +56,7 @@ namespace QVR
 
 			DescriptorSetLayout& EquirectToCubeSet(VulkanContext& context);
 		}
+
+		void DestroyGlobalDescriptorLayouts();
 	}
 }

@@ -1,5 +1,9 @@
 ﻿cmake_minimum_required(VERSION 3.31.5)
 
+
+option(USE_VLD "Enable Visual Leak Detector in Debug builds (MSVC only)" ON)
+
+
 # Workaround for third-party CMakeLists that declare <3.5
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE INTERNAL
     "Override minimum policy version for sub-projects")
@@ -128,6 +132,22 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     ${glm_SOURCE_DIR}
     ${vma_SOURCE_DIR}/include
 )
+
+if (MSVC AND CMAKE_BUILD_TYPE MATCHES "Debug")
+  set(VLD_ROOT "C:/Program Files (x86)/Visual Leak Detector")
+
+  set(VLD_INCLUDE_DIR "${VLD_ROOT}/include")
+  set(VLD_LIBRARY_DIR "${VLD_ROOT}/lib/Win64")
+
+  if (EXISTS "${VLD_INCLUDE_DIR}/vld.h" AND EXISTS "${VLD_LIBRARY_DIR}/vld.lib")
+    message(STATUS "Using VLD from ${VLD_ROOT}")
+    target_include_directories(${PROJECT_NAME}  PRIVATE "${VLD_INCLUDE_DIR}")
+    target_link_libraries(${PROJECT_NAME}  PRIVATE "${VLD_LIBRARY_DIR}/vld.lib")
+    target_compile_definitions(${PROJECT_NAME}  PRIVATE HAVE_VLD=1)
+  else()
+    message(STATUS "VLD not found; building without it.")
+  endif()
+endif()
 
 
 # ─── link deps ──────────────────────────────────────────────────────────────

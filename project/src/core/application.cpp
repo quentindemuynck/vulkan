@@ -106,7 +106,6 @@ namespace QVR
 		delete m_vulkanContext;
 		m_vulkanContext = nullptr;
 
-		glfwTerminate();
 
 		delete m_window;
 		m_window = nullptr;
@@ -150,6 +149,7 @@ namespace QVR
 			delete m_scene;
 			m_scene = nullptr;
 		}
+		descriptors::DestroyGlobalDescriptorLayouts();
 
 		QVR::Input::shutdown();
 	}

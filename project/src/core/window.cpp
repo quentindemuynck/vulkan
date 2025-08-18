@@ -8,7 +8,6 @@ namespace QVR
 	 Window::Window(std::string title, const glm::ivec2 windowSize, Camera* cam, bool resizable):
 		 m_title(title), WINDOW_SIZE(windowSize), m_camera(cam)
 	{
-		 glfwInit();
 
 		 int resize = resizable ? GLFW_TRUE : GLFW_FALSE;
 
