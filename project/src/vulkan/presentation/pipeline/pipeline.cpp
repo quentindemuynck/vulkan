@@ -141,11 +141,11 @@ namespace QVR
 		VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
 		vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
 
-
+		auto bindingDescription = util::Vertex::getBindingDescription();
+		auto attributeDescriptions = util::Vertex::getAttributeDescriptions();
 
 		if (specs.vertexInputEnabled) {
-			auto bindingDescription = util::Vertex::getBindingDescription();
-			auto attributeDescriptions = util::Vertex::getAttributeDescriptions();
+			
 
 			vertexInputInfo.vertexBindingDescriptionCount = 1;
 			vertexInputInfo.pVertexBindingDescriptions = &bindingDescription;
@@ -233,27 +233,25 @@ namespace QVR
 		std::vector<VkPipelineColorBlendAttachmentState> blendAttachments(
 			specs.colorAttachmentFormats.size());
 
-		// Color blending state
-		int count{ 0 };
-		for (auto& b : blendAttachments) {
-			b.colorWriteMask =
-				getColorWriteMaskForFormat(specs.colorAttachmentFormats.at(0));
-			b.blendEnable = VK_FALSE;          // enable and set factors/ops if you need blending
-			b.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
-			b.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
-			b.colorBlendOp = VK_BLEND_OP_ADD;
-			b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-			b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
-			b.alphaBlendOp = VK_BLEND_OP_ADD;
-			count++;
+		if (!blendAttachments.empty()) {
+			for (size_t i = 0; i < blendAttachments.size(); ++i) {
+				auto& b = blendAttachments[i];
+				b.colorWriteMask = getColorWriteMaskForFormat(specs.colorAttachmentFormats[i]);
+				b.blendEnable = VK_FALSE;
+				b.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+				b.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+				b.colorBlendOp = VK_BLEND_OP_ADD;
+				b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+				b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+				b.alphaBlendOp = VK_BLEND_OP_ADD;
+			}
 		}
-
 		VkPipelineColorBlendStateCreateInfo colorBlending{};
 		colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
 		colorBlending.logicOpEnable = VK_FALSE;
 		colorBlending.logicOp = VK_LOGIC_OP_COPY; // Optional
 		colorBlending.attachmentCount = static_cast<uint32_t>(blendAttachments.size());
-		colorBlending.pAttachments = blendAttachments.data();
+		colorBlending.pAttachments = blendAttachments.empty() ? nullptr : blendAttachments.data();
 		colorBlending.blendConstants[0] = 0.0f; // Optional
 		colorBlending.blendConstants[1] = 0.0f; // Optional
 		colorBlending.blendConstants[2] = 0.0f; // Optional
@@ -272,7 +270,7 @@ namespace QVR
 		VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
 		pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 		pipelineLayoutInfo.setLayoutCount = static_cast<uint32_t>(descriptorSetLayouts.size());
-		pipelineLayoutInfo.pSetLayouts = descriptorSetLayouts.data();
+		pipelineLayoutInfo.pSetLayouts = descriptorSetLayouts.empty() ? nullptr : descriptorSetLayouts.data();
 		pipelineLayoutInfo.pushConstantRangeCount =
 			static_cast<uint32_t>(specs.pushConstantRanges.size());
 		pipelineLayoutInfo.pPushConstantRanges =
@@ -286,8 +284,10 @@ namespace QVR
 		// rendering create info
 		VkPipelineRenderingCreateInfo renderingInfo{};
 		renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-		renderingInfo.colorAttachmentCount = static_cast<uint32_t>(specs.colorAttachmentFormats.size());
-		renderingInfo.pColorAttachmentFormats = specs.colorAttachmentFormats.data();
+		renderingInfo.colorAttachmentCount =
+			static_cast<uint32_t>(specs.colorAttachmentFormats.size());
+		renderingInfo.pColorAttachmentFormats =
+			specs.colorAttachmentFormats.empty() ? nullptr : specs.colorAttachmentFormats.data();
 		renderingInfo.depthAttachmentFormat = specs.depthFormat;
 		renderingInfo.stencilAttachmentFormat = specs.stencilFormat;
 		renderingInfo.viewMask = specs.viewMask;
