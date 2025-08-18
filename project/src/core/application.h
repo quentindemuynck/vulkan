@@ -36,6 +36,8 @@ namespace QVR
 		DepthPrePass* m_depthPrePass{ nullptr };
 		GBufferPass* m_gBufferPass{ nullptr };
 		EquirectToCubePass* m_equirectToCubePass{ nullptr };
+		EquirectToCubePass* m_irradianceConvolution{ nullptr };
+
 		LightingPass* m_lightPass{ nullptr };
 		BlitPass* m_blitPass{ nullptr };
 

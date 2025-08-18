@@ -39,5 +39,6 @@ namespace QVR
 	
 		uint32_t m_imageIndex;
 		uint32_t m_currentFrame = 0;
+		bool m_offScreenPassesCalled = false;
 	};  
 }

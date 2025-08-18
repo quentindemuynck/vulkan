@@ -51,13 +51,13 @@ namespace QVR
 
 				endPass();
 			}
-			else
+			else if (!m_offScreenPassesCalled)
 			{
 				const auto plan = pass->offscreenTarget();
 				renderPlan(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), *pass, plan);
 			}
 		}
-
+		m_offScreenPassesCalled = true;
 		endDrawing(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame));
 
 	}

@@ -11,6 +11,7 @@ namespace QVR
 		EquirectToCubePass(VulkanContext& context,
 			helper::Image* equirectInput,
 			uint32_t faceSize,
+			const std::string& fragShader,
 			VkFormat cubeFormat = VK_FORMAT_R32G32B32A32_SFLOAT);
 
 		EquirectToCubePass(const EquirectToCubePass&) = delete;
@@ -59,5 +60,7 @@ namespace QVR
 		// Output properties
 		uint32_t m_faceSize{ 1024 };
 		VkFormat m_cubeFormat{ VK_FORMAT_R16G16B16A16_SFLOAT };
+
+		std::string m_fragmentShaderPath;
 	};
 }

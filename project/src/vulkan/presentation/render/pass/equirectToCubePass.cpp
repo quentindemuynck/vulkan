@@ -4,9 +4,9 @@
 
 namespace QVR
 {
-	EquirectToCubePass::EquirectToCubePass(VulkanContext& context, helper::Image* equirectInput, uint32_t faceSize,
+	EquirectToCubePass::EquirectToCubePass(VulkanContext& context, helper::Image* equirectInput, uint32_t faceSize, const std::string& fragShader,
 		VkFormat cubeFormat)
-			:m_vulkanContext(context) , m_equirectInput(equirectInput), m_faceSize(faceSize), m_cubeFormat(cubeFormat)
+			:m_vulkanContext(context) , m_equirectInput(equirectInput), m_faceSize(faceSize), m_cubeFormat(cubeFormat), m_fragmentShaderPath(fragShader)
 	{
 		createPass();
 	}
@@ -126,7 +126,7 @@ namespace QVR
 			m_vulkanContext.getDeletionQueue(),
 			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
 			*m_vulkanContext.getSwapChain(),
-			"../shaders/fullscreen.vert.spv", "../shaders/equirectToCube.frag.spv",
+			"../shaders/fullscreen.vert.spv", m_fragmentShaderPath,
 			specs,
 			"EquirectToCubePass");
 	}
