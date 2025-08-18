@@ -12,8 +12,8 @@ layout(push_constant) uniform Push {
 
 const float PI = 3.14159265359;
 
-vec3 faceUVToDir(int face, vec2 uv) {
-    // uv in [-1,1], +u = right, +v = up
+vec3 faceUVToDir(int face, vec2 uv) 
+{
     float u = uv.x;
     float v = uv.y;
 
@@ -25,11 +25,7 @@ vec3 faceUVToDir(int face, vec2 uv) {
     return           normalize(vec3(-u,  v, -1.0));      // -Z
 }
 
-// rotate
-vec3 yUp_to_zUp(vec3 d) 
-{
-    return vec3(d.x, -d.z, d.y);
-}
+
 
 vec3 sampleEquirect(vec3 dir) {
     dir = normalize(dir);
@@ -45,11 +41,9 @@ void main() {
 
     float s = float(pc.faceSize);
     vec2 ndc = 2.0 * ((pix + 0.5) / vec2(s)) - 1.0;
-
     ndc.y = -ndc.y;
 
     vec3 dir = faceUVToDir(pc.face, ndc);
-    dir = yUp_to_zUp(dir); 
 
     vec3 col = sampleEquirect(dir);
     fragColor = vec4(col, 1.0);

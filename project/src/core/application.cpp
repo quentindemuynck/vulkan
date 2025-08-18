@@ -52,7 +52,7 @@ namespace QVR
 		dirLight.intensity = 0.5f;                          
 		dirLight.direction = glm::normalize(glm::vec3{ -0.2f, -1.0f, -0.3f });
 
-		scene::Texture* skybox = new scene::Texture(m_vulkanContext, "hdrImages/lateAfternoon.hdr", scene::TextureSemantic::IBL, scene::ChannelPack::KeepRGBA());
+		scene::Texture* skybox = new scene::Texture(m_vulkanContext, "hdrImages/circus.hdr", scene::TextureSemantic::IBL, scene::ChannelPack::KeepRGBA());
 		m_textures.push_back(skybox);
 
 		m_scene->addDirectionalLight(dirLight);

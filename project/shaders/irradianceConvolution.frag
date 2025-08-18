@@ -28,11 +28,6 @@ vec3 faceUVToDir(int face, vec2 uv)
     return           normalize(vec3(-u,  v, -1.0));      // -Z
 }
 
-// rotate
-vec3 yUp_to_zUp(vec3 d) 
-{
-    return vec3(d.x, -d.z, d.y);
-}
 
 // Simple tangent basis from normal
 void tangentBasis(in vec3 n, out vec3 t, out vec3 b)
@@ -47,9 +42,8 @@ void main()
     vec2 pix = gl_FragCoord.xy;
     float s  = float(pc.faceSize);
     vec2 ndc = 2.0 * ((pix + 0.5) / vec2(s)) - 1.0;
-    ndc = vec2(ndc.y, ndc.x);
 
-    vec3 N = yUp_to_zUp(faceUVToDir(pc.face, ndc));
+    vec3 N = faceUVToDir(pc.face, ndc);
     N = normalize(N);
 
     vec3 up = (abs(N.y) < 0.999) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);

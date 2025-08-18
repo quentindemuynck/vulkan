@@ -105,7 +105,7 @@ vec3 worldDirFromNDC(vec2 ndcXY, float depth)
 
 vec3 worldToEnvDir(vec3 dWS)
 {
-    return normalize(vec3(dWS.x,  dWS.y , -dWS.z));
+    return normalize(vec3(dWS.x,  dWS.z , dWS.y));
 }
 
 
