@@ -12,7 +12,8 @@ namespace QVR
 		LightingPass(VulkanContext& context, std::vector<helper::Image*> albedoInputs, 
 			std::vector<helper::Image*> normalInputs, std::vector<helper::Image*> roughnessInputs, 
 			std::vector<helper::Image*> metallicInputs, scene::Scene* scene, Camera* camera,
-			helper::Image* depthInput, helper::Image* environment, helper::Image* irradiance);
+			helper::Image* depthInput, helper::Image* environment, helper::Image* irradiance
+			, std::vector<helper::Image*> shadowMaps);
 		LightingPass(const LightingPass&) = delete;
 		LightingPass(LightingPass&&) = delete;
 		LightingPass& operator=(const LightingPass&) = delete;
@@ -54,6 +55,7 @@ namespace QVR
 		helper::Image* m_depthInput{ nullptr }; // Depth input for lighting pass, used for depth testing
 		helper::Image* m_environment{ nullptr };
 		helper::Image* m_irradianceMap{ nullptr };
+		std::vector<helper::Image*> m_shadowMaps; // Inputs for metallic
 
 
 		// OUTPUT

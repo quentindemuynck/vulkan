@@ -77,7 +77,9 @@ namespace QVR
                 m_gpuLightBufferData.pointLights.push_back(pl.gpu());
 
             for (const auto& dl : m_directionalLights)
+            {
                 m_gpuLightBufferData.directionLights.push_back(dl.gpu());
+            }
 
             // counts header
             m_gpuLightBufferData.header.pointCount = static_cast<uint32_t>(m_gpuLightBufferData.pointLights.size());
@@ -136,11 +138,85 @@ namespace QVR
 
         }
 
+        void Scene::updateGpuBuffers_NoResize(VulkanContext* context)
+        {
+            // rebuild CPU-side light data if your CPU structs changed
+            m_gpuLightBufferData.pointLights.clear();
+            m_gpuLightBufferData.directionLights.clear();
+
+            for (const auto& pl : m_pointLights)        m_gpuLightBufferData.pointLights.push_back(pl.gpu());
+            for (const auto& dl : m_directionalLights)  m_gpuLightBufferData.directionLights.push_back(dl.gpu());
+
+            m_gpuLightBufferData.header.pointCount = static_cast<uint32_t>(m_gpuLightBufferData.pointLights.size());
+            m_gpuLightBufferData.header.dirCount = static_cast<uint32_t>(m_gpuLightBufferData.directionLights.size());
+
+            const size_t dirBytes = m_gpuLightBufferData.directionLights.size() * sizeof(DirectionalLightGPU);
+            const size_t pointBytes = m_gpuLightBufferData.pointLights.size() * sizeof(PointLightGPU);
+            const size_t countBytes = sizeof(LightHeaderGPU);
+
+            auto upload = [&](helper::Buffer* dst, const void* src, size_t bytes)
+                {
+                    if (!dst || bytes == 0) return;
+                    // WARNING: no size checks by design (must be large enough already)
+                    helper::Buffer staging(
+                        bytes,
+                        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                        VMA_MEMORY_USAGE_CPU_ONLY,
+                        context->getDeviceAllocator()
+                    );
+                    staging.upload(src, bytes);
+                    dst->copyData(&staging, bytes, *context->getCommandPool(), *context->getLogicalDeviceManager());
+                    staging.destroy();
+                };
+
+            // lights
+            if (m_lightCountBuffer)       upload(m_lightCountBuffer, &m_gpuLightBufferData.header, countBytes);
+            if (m_directionalLightBuffer) upload(m_directionalLightBuffer, m_gpuLightBufferData.directionLights.data(), dirBytes);
+            if (m_pointLightsBuffer)      upload(m_pointLightsBuffer, m_gpuLightBufferData.pointLights.data(), pointBytes);
+        }
+
+
+        void Scene::calculateAABBB()
+        {
+            m_sceneAABB.min = { FLT_MAX,  FLT_MAX,  FLT_MAX };
+            m_sceneAABB.max = { -FLT_MAX, -FLT_MAX, -FLT_MAX };
+
+            if (m_models.empty()) return;
+
+            for (const auto& model : m_models)
+            {
+                const glm::mat4 M = model->getModelMatrix();
+
+
+                std::vector<glm::vec3> vertices;
+                for (auto vert : model->getVertices())
+                {
+                    vertices.push_back(vert.pos);
+                }
+
+                const AABB local = computeLocalAABBFromVertices(vertices);
+
+                // Transform the 8 corners
+                glm::vec3 corners[8];
+                getAABBCorners(local, corners);
+
+                for (int i = 0; i < 8; ++i)
+                {
+                    const glm::vec4 wp = M * glm::vec4(corners[i], 1.0f);
+                    m_sceneAABB.expand(glm::vec3(wp));
+                }
+            }
+        }
+
+        AABB Scene::getAABB()
+        {
+            return m_sceneAABB;
+        }
 
         void Scene::loadFromFile(VulkanContext* context,
-            const std::string& filePath,
-            std::vector<Material*>& materials,
-            std::vector<Texture*>& textureVector)
+                                 const std::string& filePath,
+                                 std::vector<Material*>& materials,
+                                 std::vector<Texture*>& textureVector)
         {
             Assimp::Importer importer;
             const aiScene* aiscene = importer.ReadFile(
@@ -352,6 +428,13 @@ namespace QVR
                 glm::vec3(1, 0, 0));
 
             processNode(aiscene->mRootNode, yUpToZUp);
+        }
+
+        AABB Scene::computeLocalAABBFromVertices(const std::vector<glm::vec3>& verts)
+        {
+            AABB a;
+            for (const auto& v : verts) a.expand(v);
+            return a;
         }
 
 

@@ -38,6 +38,8 @@ namespace QVR
 			constexpr uint32_t pointLights = 9;
 			constexpr uint32_t environmentMap = 10;
 			constexpr uint32_t irradianceMap = 11;
+			constexpr uint32_t shadowMap = 12;
+
 
 
 			DescriptorSetLayout& Light(VulkanContext& context);
@@ -55,6 +57,16 @@ namespace QVR
 			constexpr uint32_t imageToConvert = 0;
 
 			DescriptorSetLayout& EquirectToCubeSet(VulkanContext& context);
+		}
+
+		namespace shadowMapping
+		{
+			constexpr uint32_t lightViewProjection = 0;
+			constexpr uint32_t lightView = 1;
+			constexpr uint32_t lightProjection = 2;
+
+			DescriptorSetLayout& shadowMapping(VulkanContext& context);
+
 		}
 
 		void DestroyGlobalDescriptorLayouts();

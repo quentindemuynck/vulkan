@@ -8,6 +8,7 @@ namespace QVR
 		VkFormat cubeFormat)
 			:m_vulkanContext(context) , m_equirectInput(equirectInput), m_faceSize(faceSize), m_cubeFormat(cubeFormat), m_fragmentShaderPath(fragShader)
 	{
+
 		createPass();
 	}
 

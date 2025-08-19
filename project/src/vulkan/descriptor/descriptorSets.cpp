@@ -5,13 +5,15 @@
 
 namespace
 {
-	std::once_flag g_onceMvp, g_onceMat, g_onceLighting, g_onceBlit, g_onceEquirectToCube;
+	std::once_flag g_onceMvp, g_onceMat, g_onceLighting, g_onceBlit, g_onceEquirectToCube, g_onceShadowMapping;
 
 	QVR::descriptors::DescriptorSetLayout* g_blit = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_mvp = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_material = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_lighting = nullptr;
 	QVR::descriptors::DescriptorSetLayout* g_equirectToCube = nullptr;
+	QVR::descriptors::DescriptorSetLayout* g_shadowMapping = nullptr;
+
 }
 
 namespace QVR
@@ -154,6 +156,12 @@ namespace QVR
 						VK_SHADER_STAGE_FRAGMENT_BIT
 						});
 
+					d.bindings.push_back({
+						descriptors::lightSet::shadowMap,
+						descriptors::BindingType::CombinedImageSampler, 1,
+						VK_SHADER_STAGE_FRAGMENT_BIT
+						});
+
 					g_lighting = new descriptors::DescriptorSetLayout(
 						context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
 					});
@@ -201,6 +209,35 @@ namespace QVR
 			}
 		}
 
+		DescriptorSetLayout& shadowMapping::shadowMapping(VulkanContext& context)
+		{
+			std::call_once(g_onceShadowMapping, [&] {
+				descriptors::SetlayoutDescription d{};
+				d.setIndex = 5;
+				d.bindings.push_back({
+				  descriptors::shadowMapping::lightViewProjection,
+				  descriptors::BindingType::UniformBuffer, 1,
+				  VK_SHADER_STAGE_VERTEX_BIT
+					});
+
+				d.bindings.push_back({
+				  descriptors::shadowMapping::lightView,
+				  descriptors::BindingType::UniformBuffer, 1,
+				  VK_SHADER_STAGE_VERTEX_BIT
+					});
+
+				d.bindings.push_back({
+				  descriptors::shadowMapping::lightProjection,
+				  descriptors::BindingType::UniformBuffer, 1,
+				  VK_SHADER_STAGE_VERTEX_BIT
+					});
+
+				g_shadowMapping = new descriptors::DescriptorSetLayout(
+					context.getLogicalDeviceManager()->getLogicalDevice(), d, context.getDeletionQueue());
+				});
+			return *g_shadowMapping;
+		}
+
 		void DestroyGlobalDescriptorLayouts()
 		{
 			delete g_equirectToCube;  g_equirectToCube = nullptr;
@@ -208,6 +245,7 @@ namespace QVR
 			delete g_lighting;        g_lighting = nullptr;
 			delete g_material;        g_material = nullptr;
 			delete g_mvp;             g_mvp = nullptr;
+			delete g_shadowMapping;	  g_shadowMapping = nullptr;
 		}
 	}
 }

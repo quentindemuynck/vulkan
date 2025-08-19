@@ -9,6 +9,7 @@
 #include "texture.h"
 #include "lightingPass.h"
 #include "equirectToCubePass.h"
+#include "shadowMapping.h"
 
 namespace QVR
 {
@@ -37,7 +38,7 @@ namespace QVR
 		GBufferPass* m_gBufferPass{ nullptr };
 		EquirectToCubePass* m_equirectToCubePass{ nullptr };
 		EquirectToCubePass* m_irradianceConvolution{ nullptr };
-
+		ShadowMapping* m_shadowMap{ nullptr };
 		LightingPass* m_lightPass{ nullptr };
 		BlitPass* m_blitPass{ nullptr };
 

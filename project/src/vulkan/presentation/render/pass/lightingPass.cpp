@@ -4,12 +4,15 @@ namespace QVR
 {
 	LightingPass::LightingPass(VulkanContext& context, std::vector<helper::Image*> albedoInputs,
 		std::vector<helper::Image*> normalInputs, std::vector<helper::Image*> roughnessInputs,
-		std::vector<helper::Image*> metallicInputs, scene::Scene* scene, Camera* camera, helper::Image* depthInput, helper::Image* environment, helper::Image* irradiance)
+		std::vector<helper::Image*> metallicInputs, scene::Scene* scene, Camera* camera,
+		helper::Image* depthInput, helper::Image* environment, helper::Image* irradiance, std::vector<helper::Image*> shadowMaps)
 		:m_vulkanContext(context), m_albedoInputs(albedoInputs), m_normalInputs(normalInputs),
-	m_roughnessInputs(roughnessInputs), m_metallicInputs(metallicInputs),
-	m_scene(scene), m_camera(camera), m_depthInput(depthInput)
-	,m_environment(environment), m_irradianceMap(irradiance)
+		m_roughnessInputs(roughnessInputs), m_metallicInputs(metallicInputs),
+		m_scene(scene), m_camera(camera), m_depthInput(depthInput)
+		, m_environment(environment), m_irradianceMap(irradiance), m_shadowMaps(shadowMaps)
 	{
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+
 		createPass();
 	}
 
@@ -47,6 +50,7 @@ namespace QVR
 		}
 
 		writeDescriptors();
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
 
 	}
 
@@ -57,6 +61,7 @@ namespace QVR
 		m_depthInput->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 		m_hdrLightingOutputs.at(imageIndex)->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		m_shadowMaps.at(imageIndex)->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 	}
 
@@ -93,6 +98,7 @@ namespace QVR
 			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 			writer.writeImage(descriptors::lightSet::environmentMap, *m_environment, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 			writer.writeImage(descriptors::lightSet::irradianceMap, *m_irradianceMap, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::shadowMap, *m_shadowMaps.at(i), m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 
 			writer.update(m_lightDescriptors[i], lightLayout.getDescription());

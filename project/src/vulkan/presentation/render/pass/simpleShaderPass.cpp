@@ -12,6 +12,8 @@ namespace QVR
 	SimpleShaderPass::SimpleShaderPass(VulkanContext& context, scene::Scene* scene, Camera* camera):
 		m_vulkanContext(context), m_scene(scene), m_camera(camera)
 	{
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+
 		createPass();
 		std::cout << "Simple shader pass created!" << std::endl;
 	}

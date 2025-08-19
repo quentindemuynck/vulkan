@@ -44,11 +44,14 @@ namespace QVR
 	{
 		IPass::swapChainRecreation();
 		writeDescriptors();
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+
 	}
 
 	void BlitPass::update(VkCommandBuffer commandBuffer, uint32_t imageIndex)
 	{
 		IPass::update(commandBuffer, imageIndex);
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
 
 		m_inputImages.at(imageIndex)->cmdTransition(commandBuffer, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 	}

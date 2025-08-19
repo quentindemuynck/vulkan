@@ -248,7 +248,7 @@ namespace QVR
 		VkRenderingInfo renderInfo{};
 		renderInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
 		renderInfo.renderArea.offset = { 0, 0 };
-		renderInfo.renderArea.extent = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+		renderInfo.renderArea.extent = pass->getRenderExtent();
 		renderInfo.layerCount = 1;
 		renderInfo.colorAttachmentCount = static_cast<uint32_t>(colorAttachments.size());
 		renderInfo.pColorAttachments = colorAttachments.size() > 0 ? colorAttachments.data() : nullptr;
@@ -261,15 +261,15 @@ namespace QVR
 		VkViewport viewport{};
 		viewport.x = 0.0f;
 		viewport.y = 0.0f;
-		viewport.width = static_cast<float>(m_vulkanContext.getSwapChain()->getSwapChainExtent().width);
-		viewport.height = static_cast<float>(m_vulkanContext.getSwapChain()->getSwapChainExtent().height);
+		viewport.width = static_cast<float>(pass->getRenderExtent().width);
+		viewport.height = static_cast<float>(pass->getRenderExtent().height);
 		viewport.minDepth = 0.0f;
 		viewport.maxDepth = 1.0f;
 		vkCmdSetViewport(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), 0, 1, &viewport);
 
 		VkRect2D scissor{};
 		scissor.offset = { 0, 0 };
-		scissor.extent = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+		scissor.extent = pass->getRenderExtent();
 		vkCmdSetScissor(m_vulkanContext.getCommandPool()->getCommandBuffers().at(m_currentFrame), 0, 1, &scissor);
 	}
 

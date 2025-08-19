@@ -9,7 +9,8 @@ namespace QVR
 	{
 		m_depth = depth;
 
-	
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+
 		createPass();
 	}
 
@@ -88,7 +89,8 @@ namespace QVR
 			image->recreate(size);
 
 		}
-	
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+
 	}
 
 	void GBufferPass::update(VkCommandBuffer commandBuffer, uint32_t imageIndex)

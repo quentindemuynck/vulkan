@@ -63,10 +63,13 @@ namespace QVR
 		virtual RenderTargetPlan offscreenTarget() const { return {}; }
 		virtual void record(VkCommandBuffer command, uint32_t layerIndex) {}
 
+		VkExtent2D getRenderExtent() { return m_renderExtend; }
+
 	protected:
 		Pipeline* m_pipeline{ nullptr };
 		helper::Image* m_depth{ nullptr };
 		std::vector<std::vector<ImageInput>> m_colorImages; // per frame
+		VkExtent2D m_renderExtend{ 800, 600 };
 
 	private:
 		bool m_swapchainUsed{ false }; // Flag to check if the swapchain is used

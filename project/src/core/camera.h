@@ -4,6 +4,10 @@
 
 namespace QVR
 {
+	namespace scene
+	{
+		struct AABB;
+	}
 	class Camera final
 	{
 	public:

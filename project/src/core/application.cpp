@@ -49,18 +49,21 @@ namespace QVR
 
 
 		dirLight.color = glm::vec3{ 1.0f, 0.95f, 0.9f };   
-		dirLight.intensity = 0.5f;                          
-		dirLight.direction = glm::normalize(glm::vec3{ -0.2f, -1.0f, -0.3f });
+		dirLight.intensity = 8.f;                          
+		dirLight.direction = glm::normalize(glm::vec3{ -0.0f, -0.0f, -0.98f });
 
-		scene::Texture* skybox = new scene::Texture(m_vulkanContext, "hdrImages/circus.hdr", scene::TextureSemantic::IBL, scene::ChannelPack::KeepRGBA());
+		scene::Texture* skybox = new scene::Texture(m_vulkanContext, "hdrImages/lateAfternoon.hdr", scene::TextureSemantic::IBL, scene::ChannelPack::KeepRGBA());
 		m_textures.push_back(skybox);
 
 		m_scene->addDirectionalLight(dirLight);
 
-		m_scene->fillGpuLightBuffer(m_vulkanContext); 
+		m_scene->fillGpuLightBuffer(m_vulkanContext);
+		m_scene->calculateAABBB();
+
 
 		m_equirectToCubePass = new EquirectToCubePass(*m_vulkanContext, skybox->getImage(), 1024, "../shaders/equirectToCube.frag.spv");
 		m_irradianceConvolution = new EquirectToCubePass(*m_vulkanContext, m_equirectToCubePass->getCubeImage(), 64, "../shaders/irradianceConvolution.frag.spv");
+		m_shadowMap = new ShadowMapping(*m_vulkanContext, m_scene);
 
 		m_depthPrePass = new DepthPrePass(*m_vulkanContext, m_scene, m_camera);
 
@@ -68,16 +71,19 @@ namespace QVR
 
 		m_lightPass = new LightingPass(*m_vulkanContext,m_gBufferPass->getAlbedoOutputs(), m_gBufferPass->getNormalOutputs(), 
 			m_gBufferPass->getRoughnessOutputs(), m_gBufferPass->getMetallicOutputs(), m_scene, m_camera, m_depthPrePass->getDepthImage(),
-			m_equirectToCubePass->getCubeImage(), m_irradianceConvolution->getCubeImage());
+			m_equirectToCubePass->getCubeImage(), m_irradianceConvolution->getCubeImage(), m_shadowMap->getShadowMap());
 
 		m_blitPass = new BlitPass(*m_vulkanContext, m_lightPass->getHdrLightingOutputs());
 
+
 		m_renderer->addPass(m_equirectToCubePass);
 		m_renderer->addPass(m_irradianceConvolution);
-		m_renderer->addPass(m_depthPrePass); 
+		m_renderer->addPass(m_depthPrePass);
+		m_renderer->addPass(m_shadowMap);
 		m_renderer->addPass(m_gBufferPass);
 		m_renderer->addPass(m_lightPass); 
 		m_renderer->addPass(m_blitPass);
+
 
 		m_window->setSwapChain(m_vulkanContext->getSwapChain()); // Set the swap chain in the window
 		QVR::Input::setCursorLocked(true);
@@ -94,6 +100,7 @@ namespace QVR
 		m_blitPass->freeImages();
 		m_equirectToCubePass->freeImages();
 		m_irradianceConvolution->freeImages();
+		m_shadowMap->freeImages();
 
 		for (auto tex : m_textures)
 		{
@@ -124,6 +131,9 @@ namespace QVR
 
 		delete m_irradianceConvolution;
 		m_irradianceConvolution = nullptr;
+
+		delete m_shadowMap;
+		m_shadowMap = nullptr;
 
 		delete m_lightPass;
 		m_lightPass = nullptr;

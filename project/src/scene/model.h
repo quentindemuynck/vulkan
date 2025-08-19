@@ -50,6 +50,11 @@ namespace QVR
 			VkDescriptorSet getMvpSet(uint32_t frame) const { return m_mvpSets[frame]; }
 			void updateMvpBuffers(uint32_t currentImage, Camera* camera);
 
+			std::vector<util::Vertex> getVertices() const
+			{
+				return m_vertices;
+			}
+
 		private:
 
 			void loadModelFromFile(const std::string& filePath);

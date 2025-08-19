@@ -5,6 +5,8 @@ namespace QVR
 	DepthPrePass::DepthPrePass(VulkanContext& context, scene::Scene* scene, Camera* camera)
 		:m_vulkanContext(context), m_camera(camera), m_scene(scene)
 	{
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+
 		createPass();
 	}
 
@@ -37,6 +39,8 @@ namespace QVR
 	{
 		glm::vec2 size = { m_vulkanContext.getSwapChain()->getSwapChainExtent().width, m_vulkanContext.getSwapChain()->getSwapChainExtent().height };
 		m_depth->recreate(size);
+		m_renderExtend = m_vulkanContext.getSwapChain()->getSwapChainExtent();
+
 	}
 
 	void DepthPrePass::update(VkCommandBuffer commandBuffer, uint32_t imageIndex)
