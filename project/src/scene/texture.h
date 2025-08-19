@@ -101,11 +101,9 @@ namespace QVR
 
 			// Getters
 			helper::Image* getImage() const { return m_image; }
-			helper::Sampler* getSampler() const { return m_sampler; }
 
 		private:
 			helper::Image* m_image; // Image object for the texture
-			helper::Sampler* m_sampler;
 
 			VulkanContext* m_context{ nullptr }; // Vulkan context for resource management
 			bool m_isHDR;

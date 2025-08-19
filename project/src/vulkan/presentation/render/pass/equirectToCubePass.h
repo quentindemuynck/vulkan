@@ -50,9 +50,6 @@ namespace QVR
 		// Output
 		helper::Image* m_cubeMap{ nullptr };
 
-		// Sampling the input
-		helper::Sampler* m_sampler{ nullptr };
-
 		// Descriptor sets & layouts
 		descriptors::DescriptorSetLayout* m_descriptorSetLayouts;
 		VkDescriptorSet m_convertDescriptors;

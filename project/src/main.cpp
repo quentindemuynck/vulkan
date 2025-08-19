@@ -6,7 +6,7 @@
 #include <glm/glm.hpp>
 
 #if defined(_MSC_VER) && !defined(NDEBUG) && defined(HAVE_VLD)
- #include <vld.h>  
+// #include <vld.h>  
 #endif
 
 

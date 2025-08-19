@@ -24,7 +24,6 @@ namespace QVR
         void freeImages() override;
 
         std::vector<helper::Image*> getShadowMap()        const { return m_shadowMap; }
-        helper::Sampler* getCompareSampler()   const { return m_compareSampler; }
         const scene::LightMatrices& getLightMatrices() const { return m_cachedMatrices; }
 
     private:
@@ -45,16 +44,15 @@ namespace QVR
 
         // resources
         std::vector<helper::Image*> m_shadowMap{};        // depth-only image (DSA + sampled)
-        helper::Sampler* m_compareSampler{ nullptr };   // comparison sampler for PCF
 
         // descriptor plumbing
         std::vector<descriptors::DescriptorSetLayout*> m_descriptorSetLayouts{};
         std::vector < std::vector<VkDescriptorSet> >                  m_shadowDescriptors{};
 
-        // per-frame buffers (light VP, optionally view/proj separately)
+        // per-frame buffers 
         std::vector < std::vector<helper::Buffer*>> m_lightVPBuffer{};     // mat4 lightViewProj
-        std::vector < std::vector<helper::Buffer*>> m_lightViewBuffer{};   // optional: mat4
-        std::vector < std::vector<helper::Buffer*>>  m_lightProjBuffer{};   // optional: mat4
+        std::vector < std::vector<helper::Buffer*>> m_lightViewBuffer{};  
+        std::vector < std::vector<helper::Buffer*>>  m_lightProjBuffer{};   
 
         // cached data
         scene::LightMatrices m_cachedMatrices{};    // last computed sun matrices

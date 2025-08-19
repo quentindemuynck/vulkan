@@ -1,6 +1,7 @@
 #include  "blitPass.h"
 #include "descriptorSets.h"
 #include "descriptorWriter.h"
+#include "samplers.h"
 
 namespace QVR
 {
@@ -13,9 +14,6 @@ namespace QVR
 
 	BlitPass::~BlitPass()
 	{
-		delete m_sampler;
-		m_sampler = nullptr;
-
 		delete m_pipeline;
 		m_pipeline = nullptr;
 
@@ -82,8 +80,6 @@ namespace QVR
 
 	void BlitPass::createDescriptors()
 	{
-		m_sampler = new helper::Sampler(&m_vulkanContext);
-
 		m_descriptorSetLayouts.clear();
 		auto& descriptorSetLayout = descriptors::blitSet::Blit(m_vulkanContext);
 		m_descriptorSetLayouts.push_back(&descriptorSetLayout);
@@ -106,7 +102,7 @@ namespace QVR
 		for (size_t i = 0; i < m_inputImages.size(); ++i)
 		{
 			descriptors::DescriptorWriter writer{ descriptorSetLayout, m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getPhysicalDeviceManager()->getVulkanLimits() };
-			writer.writeImage(descriptors::blitSet::inputImage, *m_inputImages[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::blitSet::inputImage, *m_inputImages[i], samplers::normalSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 			writer.update(m_descriptorSets.at(i), descriptorSetLayout.getDescription());
 		}
 	}

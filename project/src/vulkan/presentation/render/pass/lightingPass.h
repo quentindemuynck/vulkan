@@ -39,10 +39,6 @@ namespace QVR
 		void updateDescriptor(VkCommandBuffer commandBuffer, uint32_t frameIndex);
 
 		VulkanContext& m_vulkanContext;
-		helper::Sampler* m_sampler{ nullptr }; // Sampler for images
-		helper::Sampler* m_envSampler{ nullptr }; // Sampler for images
-		helper::Sampler* m_comparOpSampler{ nullptr };
-
 
 
 		// INPUT

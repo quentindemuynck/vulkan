@@ -1,4 +1,5 @@
 #include "depthPrePass.h"
+#include <unordered_set>
 
 namespace QVR
 {
@@ -28,8 +29,11 @@ namespace QVR
 			model->updateMvpBuffers(imageIndex, m_camera);
 
 			VkDescriptorSet mvpSet = model->getMvpSet(imageIndex);
+			VkDescriptorSet materialSet = model->getMaterial()->getDescriptorSet();
+			VkDescriptorSet sets[] = { mvpSet, materialSet };
+
 			vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-				m_pipeline->getPipelineLayout(), 0, 1, &mvpSet, 0, nullptr);
+				m_pipeline->getPipelineLayout(), 0, 2, sets, 0, nullptr);
 
 			model->draw(commandBuffer, m_pipeline);
 		}
@@ -72,6 +76,7 @@ namespace QVR
 		specs.colorAttachmentFormats = {}; // no normal
 		specs.depthFormat = m_depth->getFormat();
 		specs.stencilFormat = VK_FORMAT_UNDEFINED;
+		specs.vertexInputEnabled = true;
 
 		m_pipeline = new Pipeline(
 			m_vulkanContext.getDeletionQueue(),
@@ -88,6 +93,20 @@ namespace QVR
 		auto& mvpLayout = descriptors::MVPSet::MVP(m_vulkanContext);
 		m_descriptorSetLayouts.push_back(&mvpLayout);
 
+		auto& material = descriptors::materialSet::Material(m_vulkanContext);
+		m_descriptorSetLayouts.push_back(&material);
+
+		std::unordered_set<scene::Material*> uniqueMaterials;
+		for (auto* mdl : m_scene->getModels())
+		{
+			if (!mdl) continue;
+			auto* mat = mdl->getMaterial();
+
+			if (mat && uniqueMaterials.insert(mat).second)
+			{
+				mat->buildDescriptorSet(material);
+			}
+		}
 	}
 
 	void DepthPrePass::createImages()

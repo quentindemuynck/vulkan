@@ -106,7 +106,9 @@ set(SOURCES
     src/vulkan/presentation/render/pass/gBufferPass.cpp 
     src/vulkan/presentation/render/pass/lightingPass.cpp 
     src/vulkan/presentation/render/pass/blitPass.cpp
-    src/scene/light.cpp  "src/scene/shadowCamera.h" "src/vulkan/presentation/render/pass/shadowMapping.cpp")
+    src/scene/light.cpp   
+    src/vulkan/presentation/render/pass/shadowMapping.cpp 
+    src/vulkan/helper/samplers.cpp)
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 

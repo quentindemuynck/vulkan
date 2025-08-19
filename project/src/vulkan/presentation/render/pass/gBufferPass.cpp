@@ -164,17 +164,6 @@ namespace QVR
 		auto& materialLayout = descriptors::materialSet::Material(m_vulkanContext);
 		m_descriptorSetLayouts.push_back(&materialLayout);
 
-		std::unordered_set<scene::Material*> uniqueMaterials;
-		for (auto* mdl : m_scene->getModels())
-		{
-			if (!mdl) continue;
-			auto* mat = mdl->getMaterial();
-
-			if (mat && uniqueMaterials.insert(mat).second)
-			{
-				mat->buildDescriptorSet(*m_descriptorSetLayouts[1]);
-			}
-		}
 	}
 
 	void GBufferPass::createImages()

@@ -5,6 +5,7 @@
 #include "simpleShaderPass.h"
 #include "buffer.h"
 #include "input.h"
+#include "samplers.h"
 
 namespace QVR
 {
@@ -49,10 +50,10 @@ namespace QVR
 
 
 		dirLight.color = glm::vec3{ 1.0f, 0.95f, 0.9f };   
-		dirLight.intensity = 8.f;                          
+		dirLight.intensity = 4.f;                          
 		dirLight.direction = glm::normalize(glm::vec3{ -0.0f, -0.0f, -0.98f });
 
-		scene::Texture* skybox = new scene::Texture(m_vulkanContext, "hdrImages/lateAfternoon.hdr", scene::TextureSemantic::IBL, scene::ChannelPack::KeepRGBA());
+		scene::Texture* skybox = new scene::Texture(m_vulkanContext, "hdrImages/city.hdr", scene::TextureSemantic::IBL, scene::ChannelPack::KeepRGBA());
 		m_textures.push_back(skybox);
 
 		m_scene->addDirectionalLight(dirLight);
@@ -160,6 +161,7 @@ namespace QVR
 			m_scene = nullptr;
 		}
 		descriptors::DestroyGlobalDescriptorLayouts();
+		samplers::DeleteStaticSamplers();
 
 		QVR::Input::shutdown();
 	}
