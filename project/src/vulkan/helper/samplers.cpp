@@ -44,7 +44,7 @@ namespace QVR
 			return g_shadowSampler;
 		}
 
-		void DeleteStaticSamplers()
+		void DeleteGlobalSamplers()
 		{
 			delete g_normalSampler;
 			delete g_cubemapSampler;

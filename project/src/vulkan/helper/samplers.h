@@ -9,6 +9,6 @@ namespace QVR
 		helper::Sampler* cubemapSampler(VulkanContext* context);
 		helper::Sampler* shadowSampler(VulkanContext* context);
 
-		void DeleteStaticSamplers();
+		void DeleteGlobalSamplers();
 	}
 }
