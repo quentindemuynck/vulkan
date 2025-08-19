@@ -8,19 +8,20 @@ This project is a real-time rendering pipeline built using Vulkan, developed as 
 ## Features
 
 - **Physically-Based Rendering (PBR)**:
-  - Supports models with **albedo**, **normal**, and **metalness** maps.
+  - Supports models with **albedo**, **normal**, **roughness** , and **metalness** maps.
 - **Lighting**:
   - Integrated **directional** and **point light** support.
-  - Lighting results are accumulated and output to an **HDR framebuffer**.
+  - Lighting results are accumulated and output to an **HDR image**.
 - **Modular Pipeline**:
   - Clean separation of Vulkan objects and rendering stages (pipeline, descriptor sets, command buffers, etc.).
 - **Scene Loading**:
-  - Basic model loading and material setup from external assets.
+  - Basic model loading and material setup from external assets. and gltf scene loading.
+- **IBL**
+  - diffuse irradiance from HDRi images + skybox
+- **Shadow maps for directional lights**
+- **deffered rendering pipeline**
+-**converts HDRi images to cubemaps**
 
-## What I still wanted to do
-
-- Fix the descriptor sets
-- Fix broken normals
-- IBL
-- Shadows
-
+## expected updates
+- improving performance + resource management
+- shadow cubemaps for point lights
