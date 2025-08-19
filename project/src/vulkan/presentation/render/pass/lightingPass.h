@@ -41,6 +41,7 @@ namespace QVR
 		VulkanContext& m_vulkanContext;
 		helper::Sampler* m_sampler{ nullptr }; // Sampler for images
 		helper::Sampler* m_envSampler{ nullptr }; // Sampler for images
+		helper::Sampler* m_comparOpSampler{ nullptr };
 
 
 

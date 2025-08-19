@@ -115,6 +115,7 @@ namespace QVR
 		specs.stencilFormat = VK_FORMAT_UNDEFINED;
 		specs.culling = true;
 		specs.vertexInputEnabled = true;
+		specs.depthBias = true;
 
 
 		m_pipeline = new Pipeline(

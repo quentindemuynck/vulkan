@@ -4,7 +4,7 @@ namespace QVR
 {
 	namespace helper
 	{
-		Sampler::Sampler(VulkanContext* context, VkSamplerAddressMode adressMode)
+		Sampler::Sampler(VulkanContext* context, VkSamplerAddressMode adressMode, VkBool32 compareOp)
 			: m_context(context)
 		{
 			VkSamplerCreateInfo samplerInfo{};
@@ -18,8 +18,8 @@ namespace QVR
 			samplerInfo.maxAnisotropy = m_context->getPhysicalDeviceManager()->getVulkanLimits().maxAnisotropy;
 			samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
 			samplerInfo.unnormalizedCoordinates = VK_FALSE;
-			samplerInfo.compareEnable = VK_FALSE;
-			samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+			samplerInfo.compareEnable = compareOp;
+			samplerInfo.compareOp = compareOp ? VK_COMPARE_OP_LESS_OR_EQUAL : VK_COMPARE_OP_ALWAYS;
 			samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
 			samplerInfo.mipLodBias = 0.0f;
 			samplerInfo.minLod = 0.0f;

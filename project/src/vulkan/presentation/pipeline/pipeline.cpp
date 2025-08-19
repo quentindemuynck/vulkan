@@ -198,10 +198,10 @@ namespace QVR
 		rasterizer.cullMode = specs.culling ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE; // Cull back faces
 		rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
 
-		rasterizer.depthBiasEnable = VK_FALSE;
-		rasterizer.depthBiasConstantFactor = 0.0f; // Optional
-		rasterizer.depthBiasClamp = 0.0f; // Optional
-		rasterizer.depthBiasSlopeFactor = 0.0f; // Optional
+		rasterizer.depthBiasEnable = specs.depthBias ? VK_TRUE : VK_FALSE;
+		rasterizer.depthBiasConstantFactor = specs.depthBiasConstantFactor; // Optional
+		rasterizer.depthBiasClamp = specs.depthBiasClamp; // Optional
+		rasterizer.depthBiasSlopeFactor = specs.depthBiasSlope; // Optional
 
 		// Multisampling state
 		VkPipelineMultisampleStateCreateInfo multisampling{};

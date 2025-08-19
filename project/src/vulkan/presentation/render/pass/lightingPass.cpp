@@ -22,6 +22,8 @@ namespace QVR
 		m_sampler = nullptr;
 		delete m_envSampler;
 		m_envSampler = nullptr;
+		delete m_comparOpSampler;
+		m_comparOpSampler = nullptr;
 
 		for (auto img : m_hdrLightingOutputs)
 		{
@@ -98,7 +100,7 @@ namespace QVR
 			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 			writer.writeImage(descriptors::lightSet::environmentMap, *m_environment, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 			writer.writeImage(descriptors::lightSet::irradianceMap, *m_irradianceMap, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::shadowMap, *m_shadowMaps.at(i), m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::shadowMap, *m_shadowMaps.at(i), m_comparOpSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 
 			writer.update(m_lightDescriptors[i], lightLayout.getDescription());
@@ -162,6 +164,7 @@ namespace QVR
 
 		m_sampler = new helper::Sampler(&m_vulkanContext);
 		m_envSampler = new helper::Sampler(&m_vulkanContext, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+		m_comparOpSampler = new helper::Sampler(&m_vulkanContext, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_TRUE);
 
 		std::vector<ImageInput> hdrLightingInputs;
 		m_colorImages.clear();

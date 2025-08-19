@@ -23,6 +23,11 @@ namespace QVR
 		uint32_t viewMask = 0;
 		bool culling = true;
 		bool vertexInputEnabled = true;
+		bool depthBias = false;
+		float depthBiasConstantFactor{ 1.25f };
+		float depthBiasClamp{ 0.0f };
+		float depthBiasSlope{ 1.75f };
+
 
 		std::vector<VkPushConstantRange> pushConstantRanges{};
 	};

@@ -43,7 +43,7 @@ layout(std430, set=0, binding=8) readonly buffer directionBuffer { DirectionalLi
 layout(std430, set=0, binding=9) readonly buffer pointBuffer     { PointLightGPU       point[]; };
 layout(set = 0, binding = 10) uniform samplerCube uEnvironment;
 layout(set = 0, binding = 11) uniform samplerCube uPrefilteredIrradiance;
-layout(set = 0, binding = 12) uniform sampler2D uShadowMap;
+layout(set = 0, binding = 12) uniform sampler2DShadow uShadowMap;
 
 
 
@@ -114,13 +114,11 @@ vec3 worldToEnvDir(vec3 dWS)
 
 float shadowCompare(vec3 worldPosition, DirectionalLightGPU light)
 {
-    // World
     vec4 clip = light.viewProj * vec4(worldPosition, 1.0);
-    vec3 ndc = clip.xyz / max(clip.w, 1e-6);
+    vec3 ndc  = clip.xyz / max(clip.w, 1e-6);
     vec2 shadowUV = ndc.xy * 0.5 + 0.5;
 
-    float shadowDepth = texture(uShadowMap, shadowUV).r;
-    return (ndc.z <= shadowDepth) ? 1.0 : 0.0;
+    return texture(uShadowMap, vec3(shadowUV, ndc.z));
 }
 
 void main()
