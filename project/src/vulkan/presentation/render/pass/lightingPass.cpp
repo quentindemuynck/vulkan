@@ -1,4 +1,5 @@
 #include "lightingPass.h"
+#include "samplers.h"
 
 namespace QVR
 {
@@ -18,12 +19,6 @@ namespace QVR
 
 	LightingPass::~LightingPass()
 	{
-		delete m_sampler;
-		m_sampler = nullptr;
-		delete m_envSampler;
-		m_envSampler = nullptr;
-		delete m_comparOpSampler;
-		m_comparOpSampler = nullptr;
 
 		for (auto img : m_hdrLightingOutputs)
 		{
@@ -90,17 +85,17 @@ namespace QVR
 			writer.writeBuffer(descriptors::lightSet::invViewProjection, *m_invViewProjBuffer.at(i), 0, sizeof(glm::mat4));
 			writer.writeBuffer(descriptors::lightSet::cameraPosition, *m_cameraPosition.at(i), 0, sizeof(glm::vec3));
 
-			writer.writeImage(descriptors::lightSet::albedoInput, *m_albedoInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::normalInput, *m_normalInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::roughnessInput, *m_roughnessInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::metallicInput, *m_metallicInputs[i], m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::depthInput, *m_depthInput, m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::albedoInput, *m_albedoInputs[i], samplers::normalSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::normalInput, *m_normalInputs[i], samplers::normalSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::roughnessInput, *m_roughnessInputs[i], samplers::normalSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::metallicInput, *m_metallicInputs[i], samplers::normalSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::depthInput, *m_depthInput, samplers::normalSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 			writer.writeBuffer(descriptors::lightSet::lightCount, *m_scene->getlightCountBuffer(), 0, m_scene->getlightCountBuffer()->getSize());
 			writer.writeBuffer(descriptors::lightSet::directionalLights, *m_scene->getDirectionalLightBuffer(), 0, m_scene->getDirectionalLightBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 			writer.writeBuffer(descriptors::lightSet::pointLights, *m_scene->getPointLightsBuffer(), 0, m_scene->getPointLightsBuffer()->getSize(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-			writer.writeImage(descriptors::lightSet::environmentMap, *m_environment, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::irradianceMap, *m_irradianceMap, m_envSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-			writer.writeImage(descriptors::lightSet::shadowMap, *m_shadowMaps.at(i), m_comparOpSampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::environmentMap, *m_environment, samplers::cubemapSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::irradianceMap, *m_irradianceMap, samplers::cubemapSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			writer.writeImage(descriptors::lightSet::shadowMap, *m_shadowMaps.at(i), samplers::shadowSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 
 			writer.update(m_lightDescriptors[i], lightLayout.getDescription());
@@ -161,11 +156,6 @@ namespace QVR
 
 	void LightingPass::createImages()
 	{
-
-		m_sampler = new helper::Sampler(&m_vulkanContext);
-		m_envSampler = new helper::Sampler(&m_vulkanContext, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-		m_comparOpSampler = new helper::Sampler(&m_vulkanContext, VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_TRUE);
-
 		std::vector<ImageInput> hdrLightingInputs;
 		m_colorImages.clear();
 		m_hdrLightingOutputs.clear();

@@ -1,4 +1,7 @@
 #include "deviceAllocator.h"
+
+#include <fstream>
+
 #include "logicalDeviceManager.h"
 #include "physicalDeviceManager.h"
 #include <stdexcept>
@@ -58,6 +61,16 @@ namespace QVR
 			{
 				vmaFreeMemory(m_allocator, memory);
 			}
+		}
+
+		void DeviceAllocator::printStats()
+		{
+			char* statsString = nullptr;
+			vmaBuildStatsString(m_allocator, &statsString, true);
+			std::ofstream file("vma_stats.json");
+			file << statsString;
+			vmaFreeStatsString(m_allocator, statsString);
+
 		}
 
 		VmaAllocator DeviceAllocator::getAllocator() const

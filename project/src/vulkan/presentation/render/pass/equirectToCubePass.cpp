@@ -1,7 +1,7 @@
 #include "equirectToCubePass.h"
 #include "descriptorSets.h"
 #include "descriptorWriter.h"
-
+#include "samplers.h"
 namespace QVR
 {
 	EquirectToCubePass::EquirectToCubePass(VulkanContext& context, helper::Image* equirectInput, uint32_t faceSize, const std::string& fragShader,
@@ -17,8 +17,6 @@ namespace QVR
 		delete m_cubeMap;
 		m_cubeMap = nullptr;
 
-		delete m_sampler;
-		m_sampler = nullptr;
 
 		delete m_pipeline;
 		m_pipeline = nullptr;
@@ -80,8 +78,6 @@ namespace QVR
 		m_cubeMap = new helper::Image(&m_vulkanContext, helper::ImageType::CubeMap, helper::ImageUsageFlags::ColorAttachment |
 			helper::ImageUsageFlags::Sampled, glm::vec2(m_faceSize, m_faceSize), true, m_cubeFormat);
 
-			m_sampler = new helper::Sampler(&m_vulkanContext);
-
 			m_cubeMap->createView();
 			m_cubeMap->createFaceViews();
 	}
@@ -98,7 +94,7 @@ namespace QVR
 	void EquirectToCubePass::writeDescriptors()
 	{
 		descriptors::DescriptorWriter writer{ *m_descriptorSetLayouts, m_vulkanContext.getLogicalDeviceManager(), m_vulkanContext.getPhysicalDeviceManager()->getVulkanLimits() };
-		writer.writeImage(descriptors::equirectToCubeSet::imageToConvert, *m_equirectInput, m_sampler->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+		writer.writeImage(descriptors::equirectToCubeSet::imageToConvert, *m_equirectInput, samplers::normalSampler(&m_vulkanContext)->getSampler(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 		writer.update(m_convertDescriptors, m_descriptorSetLayouts->getDescription());
 	}
 

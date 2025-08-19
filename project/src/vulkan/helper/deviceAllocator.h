@@ -18,6 +18,7 @@ namespace QVR
 			~DeviceAllocator() = default;
 			VkResult allocateMemory(VkMemoryRequirements memoryRequirements, VkMemoryPropertyFlags properties, VmaAllocation* memory);
 			void freeMemory(VmaAllocation memory);
+			void printStats();
 			VmaAllocator getAllocator() const;
 		private:
 			LogicalDeviceManager* m_device;

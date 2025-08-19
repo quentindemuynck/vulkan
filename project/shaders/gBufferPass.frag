@@ -23,7 +23,12 @@ vec3 decodeNormalMap(vec3 c)
 
 void main() 
 {
-   vec3  baseColor = texture(albedo,   fragTexCoord).rgb;
+   vec4  baseColor = texture(albedo,   fragTexCoord).rgba;
+
+   if(baseColor.a < 0.95)
+   {
+        discard;
+   }
 
    vec3  n      = decodeNormalMap(texture(normals,  fragTexCoord).rgb);
    float r         = texture(rougness, fragTexCoord).r;
@@ -34,7 +39,7 @@ void main()
 
     vec3 nEnc = nWorld * 0.5 + 0.5;
 
-   gAlbedo = vec4(baseColor, 1.0);
+   gAlbedo = vec4(baseColor.rgb, 1.0);
    gNormal = vec4(nEnc, 1.0);
    gRoughness = vec2(r, 0.0);
    gMetallic = vec2(m, 0.0);

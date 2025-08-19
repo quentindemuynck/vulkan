@@ -122,7 +122,7 @@ namespace QVR
 			m_vulkanContext.getDeletionQueue(),
 			m_vulkanContext.getLogicalDeviceManager()->getLogicalDevice(),
 			*m_vulkanContext.getSwapChain(),
-			"../shaders/shadow.vert.spv", "../shaders/depthPrePass.frag.spv",
+			"../shaders/shadow.vert.spv", "../shaders/empty.frag.spv",
 			specs,
 			"ShadowMapping");
 	}

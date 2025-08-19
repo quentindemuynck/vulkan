@@ -13,7 +13,11 @@ layout(set =0, binding = 0) uniform MVP
     mat4 proj;
 } mvp;
 
+layout(location = 0) out vec2 outFragCoord;
+
 void main() 
 {
     gl_Position = mvp.proj * mvp.view * mvp.model * vec4(inPosition, 1.0);
+    outFragCoord = inTexCoord;
+
 }

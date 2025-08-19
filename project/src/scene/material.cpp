@@ -1,4 +1,5 @@
 #include "material.h"
+#include "samplers.h"
 
 namespace QVR
 {
@@ -58,22 +59,22 @@ namespace QVR
 			writer.writeImage(
 				descriptors::materialSet::diffuseTexture,
 				*m_diffuseTexture->getImage(),
-				m_diffuseTexture->getSampler()->getSampler());
+				samplers::normalSampler(m_context)->getSampler());
 
 			writer.writeImage(
 				descriptors::materialSet::normalTexture,
 				*m_normalTexture->getImage(),
-				m_normalTexture->getSampler()->getSampler());
+				samplers::normalSampler(m_context)->getSampler());
 
 			writer.writeImage(
 				descriptors::materialSet::roughnessTexture,
 				*m_roughnessTexture->getImage(),
-				m_roughnessTexture->getSampler()->getSampler());
+				samplers::normalSampler(m_context)->getSampler());
 
 			writer.writeImage(
 				descriptors::materialSet::metallicTexture,
 				*m_metallicTexture->getImage(),
-				m_metallicTexture->getSampler()->getSampler());
+				samplers::normalSampler(m_context)->getSampler());
 
 			writer.update(m_materialSet, layout.getDescription());
 		}

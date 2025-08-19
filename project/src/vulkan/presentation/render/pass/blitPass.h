@@ -29,7 +29,6 @@ namespace QVR
 		std::vector<VkDescriptorSet> m_descriptorSets;
 
 		std::vector<helper::Image*> m_inputImages{ nullptr }; // Input image to blit
-		helper::Sampler* m_sampler{ nullptr }; // Sampler for images
 	};
 
 }

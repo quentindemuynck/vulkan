@@ -108,9 +108,6 @@ namespace QVR
                 m_context->getDeviceAllocator());
             staging.upload(hdr ? (void*)cpu32.data() : (void*)cpu8.data(), byteSize);
 
-            m_sampler = new helper::Sampler(m_context);
-
-    
         	m_image = new helper::Image(
                      m_context,
                      helper::ImageType::Color,
@@ -193,7 +190,6 @@ namespace QVR
                 m_context->getDeviceAllocator());
             staging.upload(cpu.data(), cpu.size());
 
-            m_sampler = new helper::Sampler(m_context);
 
             m_image = new helper::Image(
                 m_context,
@@ -220,9 +216,6 @@ namespace QVR
             delete m_image;
             m_image = nullptr;
 
-
-            delete m_sampler;
-            m_sampler = nullptr;
 		}
 	}
 }
