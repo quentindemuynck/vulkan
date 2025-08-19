@@ -72,9 +72,9 @@ float CalculateEV100FromAverageLuminance(in float averageLuminance)
 
 #define INDOOR
 
-#define Uncharted2ToneMapping
+//#define Uncharted2ToneMapping
 //#define ReinhardToneMapping
-//#define ACESFilmToneMapping
+#define ACESFilmToneMapping
 
 
 void main()
@@ -113,7 +113,7 @@ void main()
 
     #ifdef Uncharted2ToneMapping
     mapped = Uncharted2ToneMapping(hdrColor * exposure);
-    #elif ReinhardToneMapping
+    #elifdef ReinhardToneMapping
     mapped = ReinhardToneMapping(hdrColor * exposure);
     #endif
 
